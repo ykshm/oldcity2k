@@ -44,16 +44,18 @@ export class Camera implements Place {
 
   private glide: { from: Place; to: Place; time: number; length: number } | null = null;
   private flick: { x: number; y: number } | null = null;
-  private readonly center: { x: number; y: number };
-  private readonly reach: { x: number; y: number };
+  private center = { x: 0, y: 0 };
+  private reach = { x: 1, y: 1 };
 
-  /** `corners` are the outer corners of the land. */
-  constructor(corners: [number, number][]) {
+  /** Take another city, and look at its middle. `corners` are the outer corners of the land. */
+  enter(corners: [number, number][]): void {
+    this.stop();
     const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
     const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     this.center = { x: (left + right) / 2, y: (top + bottom) / 2 };
     this.reach = { x: (right - left) / 2, y: (bottom - top) / 2 };
     Object.assign(this, this.center);
+    this.clamp();
   }
 
   get moving(): boolean {

@@ -252,13 +252,24 @@ export interface Query extends Record<(typeof QUERY)[number], number> {
 }
 
 export class Engine {
-  private constructor(private readonly wasm: Exports) {}
+  private readonly wasm: Exports;
+
+  private constructor(
+    instance: WebAssembly.Instance,
+    private readonly module: WebAssembly.Module,
+  ) {
+    this.wasm = instance.exports as Exports;
+    this.wasm.rs_init();
+  }
 
   static async load(url: string): Promise<Engine> {
-    const { instance } = await WebAssembly.instantiateStreaming(fetch(url));
-    const engine = new Engine(instance.exports as Exports);
-    engine.wasm.rs_init();
-    return engine;
+    const { instance, module } = await WebAssembly.instantiateStreaming(fetch(url));
+    return new Engine(instance, module);
+  }
+
+  /** A new engine with a memory of its own: no city, and no graphics. */
+  async another(): Promise<Engine> {
+    return new Engine(await WebAssembly.instantiate(this.module), this.module);
   }
 
   /** The linear memory, which only grows. */

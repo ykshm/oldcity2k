@@ -2,20 +2,31 @@
 import { Builder } from './builder';
 import { Camera } from './camera';
 import { CATEGORIES } from './catalog';
+import { Cities } from './cities';
 import { Clock } from './clock';
 import { Dock } from './dock';
-import { Engine, Question, Speed, type Status, type View } from './engine';
+import { Engine, Question, Speed, type CityEvent, type Status, type View } from './engine';
+import { chooseFile, cityName, exportFile, fileError, readFile } from './files';
 import { holdPage, listen } from './input';
 import { CityMap, SHEET_PIXELS } from './map';
+import { Menu, MENU_KEY } from './menu';
 import { Meter } from './meter';
+import { NewCity } from './newcity';
 import { Overlay } from './overlay';
 import { Pictures } from './pictures';
+import { applyFont, onFontChange, setting } from './settings';
+import { FOUND, SAID, SAMPLE_NAME, SAVING, START } from './texts';
 import { choiceList, queryBody, toolCards } from './toolbox';
 import { Interface } from './ui';
 import { placeName } from './words';
 
 /** A tile is 64 x 32 CSS pixels: large enough for a finger. */
 const FIRST_ZOOM = 2;
+/** A new city has nothing to look at yet: show more land. */
+const NEW_ZOOM = 1;
+const SAMPLE = 'generated-128.SC2';
+/** Set when the engine stopped: the next visit does not open the city by itself. */
+const STOPPED = 'oldcity2k-stopped';
 /** A page that was hidden must not run its missed time at once. */
 const LONGEST_FRAME = 100;
 /** The city changes on the screen at most this often. The things that move do so every 200 ms too. */
@@ -29,13 +40,16 @@ const SLOW_FRAME = 20;
 /** The first painting after a change to the ground or the underground view. */
 const CHANGE_BUDGET = 40;
 const NUMBERS_MS = 500;
+const LONG_TOAST_MS = 6000;
+/** A browser that does not answer about the saved cities must not stop the page. */
+const LONGEST_WAIT = 3000;
 const [QUERY, CHOICE] = ['query', 'choice'];
 const SIZE_NAMES = ['小', '中', '大'];
 
 declare global {
   interface Window {
     /** For the checks in docs/web-port. */
-    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; readonly status: Status };
+    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; readonly status: Status };
   }
 }
 
@@ -53,10 +67,29 @@ async function file(url: string): Promise<ArrayBuffer> {
 /** Let the browser show the page between long calls. */
 const breathe = (): Promise<void> => new Promise((resolve) => setTimeout(resolve));
 
+/** The engine cannot go on: only a new page helps. */
+let stopped = false;
 function fail(error: unknown): void {
   console.error(error);
+  stopped = true;
   root.dataset.state = 'failed';
   document.querySelector('#failure-text')!.textContent = error instanceof Error ? error.message : String(error);
+  try {
+    if (error instanceof Error && error.cause) localStorage.setItem(STOPPED, '1');
+  } catch {
+    // the next visit opens the city again
+  }
+}
+
+/** The engine did not go on in the visit before. This also forgets it. */
+function stoppedBefore(): boolean {
+  try {
+    const known = localStorage.getItem(STOPPED) !== null;
+    localStorage.removeItem(STOPPED);
+    return known;
+  } catch {
+    return false;
+  }
 }
 
 async function start(): Promise<void> {
@@ -67,39 +100,23 @@ async function start(): Promise<void> {
     const begin = performance.now();
     const result = await run();
     meter.loading.push([name, performance.now() - begin]);
-    progress.style.setProperty('--p', String(++done / 6));
+    progress.style.setProperty('--p', String(++done / 5));
     return result;
   };
 
   meter.loading.push(['ページ', performance.now()]);
-  const [engine, graphics, city] = await step('取得', () =>
-    Promise.all([Engine.load('sc2k_web.wasm'), file('graphics.bin'), file('generated-128.SC2')]),
-  );
+  const [engine, graphics] = await step('取得', () => Promise.all([Engine.load('sc2k_web.wasm'), file('graphics.bin')]));
   await step('絵の展開', () => engine.decodeGraphics(graphics));
   await step('絵の縮小', () => engine.deriveGraphics());
-  await step('都市', () => {
-    engine.openCity(city, Date.now());
-    engine.setSpeed(Speed.llama);
-  });
-  await step('描画の準備', () => ([0, 1, 2] as View[]).forEach((view) => engine.openView(view)));
-  await step('最初の絵', () => run(engine, meter));
+  const app = run(engine, meter);
+  await step('都市', () => app.begin());
+  await step('最初の絵', () => app.show());
   root.dataset.state = 'ready';
 }
 
-function run(engine: Engine, meter: Meter): void {
-  const { edge } = engine.status();
-  const [near, far] = [0, edge - 1];
-  const corners = [
-    [near, near],
-    [far, near],
-    [far, far],
-    [near, far],
-  ].flatMap(([x, y]) => engine.tileCorners(x!, y!));
-  const camera = new Camera(corners);
-  camera.zoom = FIRST_ZOOM;
-  const center = engine.cityCenter();
-  const [top, , bottom] = engine.tileCorners(center.x, center.y);
-  camera.goTo(top![0], (top![1] + bottom![1]) / 2);
+/** The parts of the page, and what connects them. */
+function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): void } {
+  const camera = new Camera();
   const map = new CityMap(stage, engine, camera, meter);
 
   const told = new Set<number>();
@@ -120,6 +137,7 @@ function run(engine: Engine, meter: Meter): void {
       changed: () => ui.showTool(builder.tool),
       built: () => {
         clock.refresh();
+        cities.request();
         // show it in the next frame
         [pending, syncedAt] = [true, -SYNC_MS];
       },
@@ -130,7 +148,6 @@ function run(engine: Engine, meter: Meter): void {
         changedView = true;
       },
     },
-    edge,
   );
   const overlay = new Overlay(cover, camera, builder, pictures.sprite);
   const choose = (): void => {
@@ -152,7 +169,11 @@ function run(engine: Engine, meter: Meter): void {
     overlay.ask(engine.tileCorners(tile.x, tile.y));
   };
   const ui = new Interface({
-    setSpeed: (speed) => clock.setSpeed(speed),
+    setSpeed: (speed) => {
+      clock.setSpeed(speed);
+      // the player may be about to go
+      if (speed === Speed.pause) saveNow();
+    },
     zoom: (direction) => {
       if (!camera.step(direction)) ui.toast(direction > 0 ? 'これより大きくできません' : 'これより小さくできません');
     },
@@ -180,6 +201,7 @@ function run(engine: Engine, meter: Meter): void {
       ),
     showUnderground: (underground) => builder.showUnderground(underground),
     sheetClosed: (key) => key === QUERY && overlay.ask(null),
+    menu: () => (ui.sheetOpen === MENU_KEY ? ui.closeSheet() : menu.open()),
   });
   const dock = new Dock(builder, pictures, {
     confirm: () => builder.confirm(),
@@ -199,6 +221,160 @@ function run(engine: Engine, meter: Meter): void {
     tap: (x, y) => (builder.tool ? builder.tap(x, y) : ask(x, y)),
     panned: () => ui.fold(),
   });
+
+  // ---- the cities ----
+
+  /** Every event of the city arrives here, once for each frame. */
+  const happened = (event: CityEvent): void => {
+    if (event.kind === 'month' || event.kind === 'disasterStart' || event.kind === 'disasterEnd') cities.request();
+    // the news, notices and sounds have no place on the page yet
+  };
+
+  const cities = new Cities(engine, {
+    opened: (place, fresh) => {
+      builder.pick(null);
+      ui.closeSheet();
+      told.clear();
+      ([0, 1, 2] as View[]).forEach((view) => engine.openView(view));
+      map.enter();
+      clock.refresh();
+      const far = clock.status.edge - 1;
+      camera.enter([[0, 0], [far, 0], [far, far], [0, far]].flatMap(([x, y]) => engine.tileCorners(x!, y!)));
+      if (place) {
+        camera.zoomAt(place.zoom, 0, 0);
+        camera.goTo(place.x, place.y);
+      } else {
+        const center = fresh ? dryLand(engine) : engine.cityCenter();
+        const [top, , bottom] = engine.tileCorners(center.x, center.y);
+        camera.zoomAt(fresh ? NEW_ZOOM : FIRST_ZOOM, 0, 0);
+        camera.goTo(top![0], (top![1] + bottom![1]) / 2);
+      }
+      phase = 0;
+      firstPicture();
+      founding.hide();
+      if (cities.current) menu.hideStart();
+    },
+    place: () => ({ x: camera.x, y: camera.y, zoom: camera.zoom }),
+    saveFailed: (full) => ui.toast(full ? SAVING.full : SAVING.failed, LONG_TOAST_MS),
+  });
+
+  /** Something that takes the place of the open city. A city that could not be saved is asked about first. */
+  const leave = async (go: () => Promise<void> | void): Promise<void> => {
+    if (await cities.save()) await go();
+    else menu.confirm(SAVING.leaveTitle, SAVING.leave, SAVING.goOn, () => void Promise.resolve(go()).catch(trouble));
+  };
+  /** An error with a cause is a trap: the engine is gone. */
+  const trouble = (error: unknown): void => {
+    if (error instanceof Error && error.cause) fail(error);
+    else {
+      console.warn(error);
+      ui.toast(SAID.broken);
+    }
+  };
+  /** The sample city, behind the first screen or to play. */
+  const loadSample = (): Promise<ArrayBuffer> => (sampleFile ??= file(SAMPLE).catch((error: unknown) => {
+    sampleFile = null;
+    throw error;
+  }));
+  let sampleFile: Promise<ArrayBuffer> | null = null;
+  const showStart = async (message = ''): Promise<void> => {
+    cities.backdrop(await loadSample());
+    await menu.showStart(message);
+  };
+
+  const openSaved = async (id: string): Promise<void> => {
+    const record = await cities.store.get(id).catch(() => undefined);
+    if (!record) return ui.toast(SAID.broken);
+    await leave(() => {
+      const whole = cities.open(record);
+      ui.toast(whole ? SAID.opened(record.name) : SAID.plain);
+    });
+  };
+
+  const openFile = (chosen: File): void => {
+    void (async () => {
+      let bytes: ArrayBuffer;
+      try {
+        bytes = await readFile(chosen);
+        engine.summary(bytes);
+        await cities.try(bytes);
+      } catch (error) {
+        menu.refused(fileError(error));
+        return;
+      }
+      await leave(async () => {
+        await cities.begin(bytes, cityName(chosen));
+        ui.toast(SAID.imported(cities.current!.name));
+      });
+    })().catch(trouble);
+  };
+
+  const menu: Menu = new Menu(ui, cities, {
+    facts: () => clock.status,
+    create: () => {
+      ui.closeSheet();
+      founding.show();
+    },
+    sample: () => {
+      loadSample()
+        .then((bytes) => cities.begin(bytes, SAMPLE_NAME, Speed.llama))
+        .catch((error: unknown) => (error instanceof Error && error.cause ? fail(error) : ui.toast(SAID.noSample)));
+    },
+    open: (id) => void openSaved(id).catch(trouble),
+    copy: (id) => cities.copy(id).then((name) => ui.toast(SAID.copied(name)), () => ui.toast(SAVING.failed)),
+    remove: async (id) => {
+      const own = id === cities.current?.id;
+      const [name, next] = await cities.store.list().then(
+        (list) => [list.find((city) => city.id === id)?.name ?? '', list.find((city) => city.id !== id)] as const,
+        () => ['', undefined] as const,
+      );
+      try {
+        await cities.remove(id);
+        if (own && next) cities.open(next);
+        else if (own) await showStart();
+      } catch (error) {
+        trouble(error);
+        if (!stopped && !cities.current) await showStart().catch(fail);
+        return;
+      }
+      if (menu.starting && (await cities.store.list().catch(() => [])).length === 0) {
+        ui.closeSheet();
+        // it offered the saved cities before
+        await menu.showStart();
+      } else await menu.list();
+      ui.toast(SAID.removed(name));
+    },
+    exportFile: () => {
+      if (clock.status.disaster) return ui.toast(SAID.disaster);
+      exportFile(engine.saveCity(), cities.current!.name).then(
+        (done) => done && ui.toast(SAID.exported),
+        () => ui.toast(SAID.exportFailed),
+      );
+    },
+    importFile: () => chooseFile(openFile),
+  });
+
+  const founding: NewCity = new NewCity(engine, {
+    begin: (values) =>
+      void leave(() => cities.found(values)).catch(trouble),
+    leave: () => {
+      founding.hide();
+      engine.cancelTerrain();
+    },
+    failed: (error) => {
+      if (error instanceof Error && error.cause) fail(error);
+      else ui.toast(FOUND.failed);
+    },
+  });
+
+  // ---- the frames ----
+
+  onFontChange(() => {
+    dock.refit();
+    overlay.refresh();
+    ui.measure();
+  });
+  if (setting('font') === 'pixel') applyFont();
 
   let numbersAt = 0;
   let last = 0;
@@ -225,7 +401,13 @@ function run(engine: Engine, meter: Meter): void {
   };
 
   const frame = (now: number): void => {
+    if (stopped) return;
     request = requestAnimationFrame(frame);
+    // the new city covers the map, and its pictures need the time
+    if (founding.open) {
+      last = 0;
+      return;
+    }
 
     try {
       const begin = performance.now();
@@ -236,6 +418,10 @@ function run(engine: Engine, meter: Meter): void {
       camera.tick(delta);
       builder.tick(delta, now);
       if (clock.advance(delta, now)) pending = true;
+      engine.events().forEach(happened);
+      // no month ends during a disaster
+      if (pending && clock.status.disaster) cities.request();
+      cities.tick(now);
       if (clock.running) phase += delta / 100;
       map.chooseView(Math.floor(phase));
 
@@ -263,9 +449,14 @@ function run(engine: Engine, meter: Meter): void {
     }
   };
 
+  /** The page may never come back. */
+  const saveNow = (): void => {
+    if (!stopped) void cities.save();
+  };
+  window.addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(request);
-    if (document.hidden) return;
+    if (document.hidden) return saveNow();
     last = 0;
     map.refresh();
     request = requestAnimationFrame(frame);
@@ -277,16 +468,51 @@ function run(engine: Engine, meter: Meter): void {
     camera,
     map,
     meter,
+    cities,
     get status() {
       return clock.status;
     },
   };
-  // the first picture is whole before the loading screen goes
-  map.chooseView(0);
-  map.paint(performance.now() + 400, LEAST_CELLS);
-  map.draw();
-  ui.update(clock.status);
-  if (!document.hidden) request = requestAnimationFrame(frame);
+  const firstPicture = (): void => {
+    map.chooseView(0);
+    map.paint(performance.now() + 400, LEAST_CELLS);
+    map.draw();
+    ui.update(clock.status);
+  };
+
+  return {
+    /** Open the city that was played last, or show the first screen. */
+    begin: async () => {
+      const known = stoppedBefore();
+      const waited = new Promise<null>((resolve) => setTimeout(() => resolve(null), LONGEST_WAIT));
+      const record = known ? null : await Promise.race([cities.store.last().catch(() => null), waited]);
+      if (record) {
+        try {
+          if (!cities.open(record)) ui.toast(SAID.plain);
+          return;
+        } catch (error) {
+          if (error instanceof Error && error.cause) throw error;
+        }
+      }
+      await showStart(known ? START.stopped : record ? SAID.broken : '');
+    },
+    show: () => {
+      firstPicture();
+      if (!document.hidden) request = requestAnimationFrame(frame);
+    },
+  };
+}
+
+/** The land nearest to the middle of the map. */
+function dryLand(engine: Engine): { x: number; y: number } {
+  const middle = engine.status().edge / 2;
+  for (let away = 0; away < middle; away += 2) {
+    for (let turn = 0; turn < 8; turn++) {
+      const [x, y] = [Math.cos, Math.sin].map((part) => middle + Math.round(away * part((turn * Math.PI) / 4))) as [number, number];
+      if (engine.query(x, y).ground === 1) return { x, y };
+    }
+  }
+  return { x: middle, y: middle };
 }
 
 holdPage();

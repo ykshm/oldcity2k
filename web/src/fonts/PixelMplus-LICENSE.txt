@@ -1,0 +1,61 @@
+The fonts in this folder, PixelMplus12-OldCity-Regular.woff2 and
+PixelMplus12-OldCity-Bold.woff2, are modified versions of PixelMplus12
+(version 2013.0602), and not the original fonts.
+
+  Original:  https://github.com/itouhiro/PixelMplus
+             (commit d89b95f04eeb95bf98bb09cb9234a2f99d186df5)
+  Copyright: Copyright (C) 2013 itouhiro
+             Copyright (C) 2002-2013 M+ FONTS PROJECT
+  License:   M+ FONT LICENSE, below
+
+What was changed for Old City on 2026-12-30:
+
+  - The outlines were moved onto a grid of exactly 12 dots. The shapes are the
+    same.
+  - The character set was reduced to ASCII, the symbols and kana of JIS X 0208,
+    half-width kana, and the kanji of its first level.
+  - U+2212 (minus) shows the glyph of U+002D, and U+301C (wave dash) that of
+    U+FF5E.
+  - Converted to WOFF2.
+
+The scripts are in scripts/fonts/ of https://github.com/ykshm/oldcity
+
+The original fonts refer to the following texts, LICENSE_E and LICENSE_J, for
+their license.
+
+------------------------------------------------------------------------------
+
+M+ FONTS                                Copyright (C) 2002-2013 M+ FONTS PROJECT
+
+-
+
+LICENSE_E
+
+
+
+
+These fonts are free software.
+Unlimited permission is granted to use, copy, and distribute them, with
+or without modification, either commercially or noncommercially.
+THESE FONTS ARE PROVIDED "AS IS" WITHOUT WARRANTY.
+
+
+http://mplus-fonts.sourceforge.jp/mplus-outline-fonts/
+
+------------------------------------------------------------------------------
+
+M+ FONTS                                Copyright (C) 2002-2013 M+ FONTS PROJECT
+
+-
+
+LICENSE_J
+
+
+
+
+これらのフォントはフリー（自由な）ソフトウエアです。
+あらゆる改変の有無に関わらず、また商業的な利用であっても、自由にご利用、
+複製、再配布することができますが、全て無保証とさせていただきます。
+
+
+http://mplus-fonts.sourceforge.jp/

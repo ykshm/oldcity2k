@@ -55,7 +55,7 @@ export class CityMap {
   view: View = 2;
   underground = false;
   private readonly context: CanvasRenderingContext2D;
-  private readonly layers: Layer[];
+  private readonly layers: Layer[] = [0, 1, 2].map(() => ({ columns: 0, rows: 0, sheets: new Map() }));
   private readonly spare: Sheet[] = [];
   private syncs = 0;
   private drawn = -1;
@@ -73,10 +73,6 @@ export class CityMap {
     private readonly meter: Meter,
   ) {
     this.context = canvas.getContext('2d', { alpha: false })!;
-    this.layers = ([0, 1, 2] as View[]).map((view) => {
-      const { width, height } = engine.viewSize(view);
-      return { columns: Math.ceil(width / SHEET), rows: Math.ceil(height / SHEET), sheets: new Map() };
-    });
   }
 
   get sheetCount(): number {
@@ -99,7 +95,20 @@ export class CityMap {
   showUnderground(underground: boolean): void {
     this.underground = underground;
     this.engine.showUnderground(underground);
+    this.forget();
+  }
 
+  /** Another city is open in the engine. */
+  enter(): void {
+    this.layers.forEach((layer, view) => {
+      const { width, height } = this.engine.viewSize(view as View);
+      Object.assign(layer, { columns: Math.ceil(width / SHEET), rows: Math.ceil(height / SHEET) });
+    });
+    this.forget();
+  }
+
+  /** Every kept picture is old. */
+  private forget(): void {
     for (const { sheets } of this.layers) {
       this.spare.push(...sheets.values());
       sheets.clear();

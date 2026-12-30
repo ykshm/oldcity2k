@@ -9,7 +9,7 @@
 use crate::founding::{Draft, Terrain};
 use crate::game::Game;
 use crate::graphics::{self, Masters};
-use crate::painter::Painter;
+use crate::painter::{Painter, Use};
 use crate::save;
 use crate::screen::{self, Screen};
 use crate::tools::{self, Plan, Request};
@@ -678,7 +678,7 @@ pub extern "C" fn rs_export_open(view: usize) -> i32 {
     run(|state| {
         let game = state.game.as_ref().ok_or("No city is open")?;
         let art = state.art.as_ref().ok_or("No graphics are loaded")?;
-        state.export = Some(Painter::new(&city_of(&game.session.document), art, view)?);
+        state.export = Some(Painter::new(&city_of(&game.session.document), art, view, Use::Export)?);
 
         Ok(())
     })

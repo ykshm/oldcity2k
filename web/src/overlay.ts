@@ -49,6 +49,11 @@ export class Overlay {
     return Math.min(this.camera.density, MOST_DENSITY);
   }
 
+  /** Draw again although nothing changed. */
+  refresh(): void {
+    this.changes++;
+  }
+
   ask(corners: [number, number][] | null): void {
     this.asked = corners;
     this.changes++;

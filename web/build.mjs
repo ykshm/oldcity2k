@@ -66,15 +66,21 @@ await build({
   minify: true,
   format: 'esm',
   target: ['safari16', 'chrome110'],
+  // copied below, and fetched only when the player chooses the font made of dots
+  external: ['*.woff2'],
 });
 for (const name of ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png']) cpSync(join(WEB, 'src', name), join(DIST, name));
 cpSync(join(WEB, 'src/check/export.html'), join(DIST, 'check-export.html'));
 cpSync(join(ROOT, 'game/tests/fixtures/cities/generated-128.SC2'), join(DIST, 'generated-128.SC2'));
+mkdirSync(join(DIST, 'fonts'));
+for (const style of ['Regular', 'Bold']) cpSync(join(WEB, `src/fonts/PixelMplus12-OldCity-${style}.woff2`), join(DIST, `fonts/PixelMplus12-OldCity-${style}.woff2`));
+cpSync(join(WEB, 'src/fonts/PixelMplus-LICENSE.txt'), join(DIST, 'licenses/PixelMplus-LICENSE.txt'));
 pack('graphics.bin', ['masters', 'semantics'], ['pack.json', 'palette.png']);
 // no code reads these yet: animation frames, lightmaps, and interface images
 pack('graphics-extra.bin', ['animation', 'lights', 'ui']);
 cpSync(join(ROOT, 'LICENSE'), join(DIST, 'licenses/LICENSE.txt'));
-cpSync(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(DIST, 'licenses/THIRD_PARTY_NOTICES.md'));
+// as .txt, so that every browser shows it
+cpSync(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(DIST, 'licenses/THIRD_PARTY_NOTICES.txt'));
 cpSync(join(GRAPHICS, 'LICENSE-STATUS.txt'), join(DIST, 'licenses/graphics.txt'));
 cpSync(join(ROOT, 'game/assets/licenses/CC-BY-4.0.txt'), join(DIST, 'licenses/CC-BY-4.0.txt'));
 

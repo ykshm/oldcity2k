@@ -51,7 +51,7 @@ fn run(arguments: &[String], sprites: bool) -> Result<(), String> {
         None => 2,
     };
     let painting = Instant::now();
-    let mut painter = sc2k_web::painter::Painter::new(&city, &art, view)?;
+    let mut painter = sc2k_web::painter::Painter::new(&city, &art, view, sc2k_web::painter::Use::Export)?;
     let mut pixels = Vec::with_capacity(painter.width as usize * painter.height as usize * 4);
 
     for top in (0..painter.height).step_by(BAND as usize) {

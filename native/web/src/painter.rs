@@ -31,8 +31,8 @@ pub struct Painter {
 
 impl Painter {
     /// A painter of `city` in graphics size `view`: 0 small, 1 medium, 2 large.
-    pub fn new(city: &City, art: &CityArt, view: usize) -> Result<Self, String> {
-        let builder = builder(painter_city(city, ALL_ALTITUDES), art, view, Use::Export)?;
+    pub fn new(city: &City, art: &CityArt, view: usize, target: Use) -> Result<Self, String> {
+        let builder = builder(painter_city(city, ALL_ALTITUDES), art, view, target)?;
         let (width, height) = view_size(view, builder.city.edge);
 
         Ok(Self { builder, width, height })

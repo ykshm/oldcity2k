@@ -1,5 +1,5 @@
 #!/bin/bash
-# Repeats the checks of the Rust side of stage 4a. Refer to ../stage4.md.
+# Repeats the checks of stage 4a. Refer to ../stage4.md.
 # Usage: run_checks.sh <output folder>. It needs the release build of sc2k_web
 # and web/dist.
 set -eo pipefail
@@ -19,3 +19,6 @@ mkdir -p "$O"
 "$B/play_city" new "$G" $SEED $DAYS "$O/town.sc2" > "$O/town.log"
 "$B/play_city" run "$O/start-fire.sc2" $FIRE_DAYS "$O/fire.sc2" > "$O/fire.log"
 node "$D/check_city.cjs" "$R/web/dist" "$O" "$O/start-fire.sc2" $SEED $DAYS $FIRE_DAYS
+
+echo "== page"
+node "$D/check_page.cjs" "$R/web/dist" "$O/page" "$O/start-fire.sc2"

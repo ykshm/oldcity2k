@@ -50,9 +50,12 @@ export class Builder {
     private readonly camera: Camera,
     private readonly meter: Meter,
     private readonly events: Events,
-    private readonly edge: number,
   ) {
     this.handles = new Handles(camera, () => this.targets);
+  }
+
+  private get edge(): number {
+    return this.engine.status().edge;
   }
 
   /** The start and the finish are the same tile. */

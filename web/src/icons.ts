@@ -20,6 +20,15 @@ const PATHS = {
   tunnel: '<path d="M3 20v-7a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20"/>',
   ramp: '<path d="M5 21V3M10 21V13c0-4 3-6 9-6M15 3l4 4-4 4"/>',
   subway: '<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M9 14h.01M15 14h.01M8 17l-2 4M16 17l2 4"/>',
+  menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  cities: '<path d="M3 21V10h6v11M9 21V4h7v17M16 21v-9h5v9M2 21h20M12 8h1M12 12h1M12 16h1"/>',
+  fresh: '<path d="M12 3l9 5-9 5-9-5zM3 8v5l6 3.300M21 8v3M17 14v7M13.500 17.500h7"/>',
+  save: '<path d="M12 3v11M8 10.500l4 4 4-4M4 16v4h16v-4"/>',
+  load: '<path d="M12 15V4M8 7.500l4-4 4 4M4 16v4h16v-4"/>',
+  settings: '<path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.800"/><circle cx="9" cy="17" r="2.800"/>',
+  licenses: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 12h6M9.500 16h6"/>',
+  edit: '<path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19zM14 6.500l3.500 3.500"/>',
   anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 14c0 4 4 7 8 7s8-3 8-7"/>',
 } as const;
 

@@ -11,16 +11,15 @@ const MOST_WAITING = 100;
 const BUDGET = 6;
 
 export class Clock {
-  status: Status;
+  /** `refresh` reads it first, when a city is open. */
+  status!: Status;
   private waiting = 0;
 
   constructor(
     private readonly engine: Engine,
     private readonly meter: Meter,
     private readonly asked: (question: number) => void,
-  ) {
-    this.status = engine.status();
-  }
+  ) {}
 
   get running(): boolean {
     return this.status.speed !== Speed.pause && this.status.ended === 0;

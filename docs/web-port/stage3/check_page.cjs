@@ -85,6 +85,9 @@ function helpers() {
     page.on('response', (response) => response.status() >= 400 && problems.push(`HTTP ${response.status()} ${response.url()}`));
     await page.goto(base);
     await page.waitForFunction(() => document.documentElement.dataset.state, null, { timeout: 60000 });
+    // the first screen of stage 4
+    await page.getByRole('button', { name: '見本の都市で始める' }).tap();
+    await page.locator('#start').waitFor({ state: 'hidden' });
     await page.evaluate(helpers);
     const client = await context.newCDPSession(page);
     const own = {

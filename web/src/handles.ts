@@ -1,6 +1,7 @@
 // The handles of docs/web-port/design ("つまみ"): round knobs away from their
 // tile, with a line to it, so that the finger never covers the tile it moves.
 import type { Camera } from './camera';
+import { canvasFont } from './settings';
 
 /** Every size and distance of the handles, in CSS pixels. Change them here. */
 export const HANDLE = {
@@ -56,7 +57,8 @@ const SPOTS = [...DIRECTIONS.map(([x, y, cost]) => ({ x, y, cost, far: 0 })), ..
 /** Look at this many tiles of a plan at most. */
 const MOST_TILES = 300;
 const SIGN = '#0B55A5';
-const FONT = '700 16px system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif';
+/** The size of the letter in a knob. */
+const LETTER = 16;
 
 export type Part = 'a' | 'b';
 type Point = [number, number];
@@ -312,7 +314,7 @@ export class Handles {
       context.stroke();
       return;
     }
-    context.font = FONT;
+    context.font = canvasFont(LETTER, context.getTransform().a);
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.fillText(end ? '終' : '始', x, y + 0.5);

@@ -51,6 +51,9 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
     page.on('response', (response) => response.status() >= 400 && problems.push(`HTTP ${response.status()} ${response.url()}`));
     await page.goto(base);
     await page.waitForFunction(() => document.documentElement.dataset.state, null, { timeout: 60000 });
+    // the first screen of stage 4
+    await page.getByRole('button', { name: '見本の都市で始める' }).tap();
+    await page.locator('#start').waitFor({ state: 'hidden' });
     const client = await context.newCDPSession(page);
     return { page, client };
   };
@@ -220,11 +223,16 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
   }
   await wait(200);
   await shot('page-6-tools');
-  await press('情報');
+  await press('メニュー');
+  await press('ライセンス');
   await wait(300);
   await shot('page-7-info');
-  check(await page.getByText('Electronic Arts および Maxis とは関係がありません').isVisible(), 'the information shows the notices');
-  check((await page.locator('#sheet a').count()) === 5, 'and the license links');
+  check(await page.locator('#sheet').getByText('Electronic Arts、Maxis とは関係がありません').isVisible(), 'the licenses show the notices');
+  check((await page.locator('#sheet a').count()) === 9, 'and the license links');
+  // the licenses leave little of the map to tap
+  await press('閉じる');
+  await press('情報');
+  await wait(300);
   await touch([[200, 200, 200, 200]], { steps: 1 });
   await wait(300);
   check(!(await page.locator('#sheet').isVisible()), 'a tap on the map closes the sheet');
@@ -238,9 +246,11 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
   // the numbers
   await press('速さを選ぶ');
   await press('速い');
-  await press('情報');
+  await press('メニュー');
+  await press('設定');
   await wait(300);
   await page.getByRole('switch', { name: '計測の表示' }).tap();
+  await press('閉じる');
   await wait(400);
   for (let at = 0; at < 3; at++) await press('縮小').then(() => wait(280));
   await goHome();
@@ -254,7 +264,7 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
   await press('コピー');
   await wait(200);
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  check(copied.split('\n').length === 23 && !copied.includes('NaN'), 'the numbers can be copied');
+  check(copied.split('\n').length === 22 && !copied.includes('NaN'), 'the numbers can be copied');
   console.log(copied);
 
   // after time has passed, the kept pictures match a new paint of everything

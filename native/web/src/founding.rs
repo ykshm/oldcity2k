@@ -3,9 +3,8 @@
 
 use crate::events::Kind;
 use crate::game::Game;
-use crate::screen::Screen;
+use crate::painter::{Painter, Use};
 use sc2k_game::session::{Session, city_from_document};
-use sc2k_render::Rect;
 use sc2k_sim::formats::document::Document;
 use sc2k_sim::formats::sc2::ORIGINAL_EDGE;
 use sc2k_sim::sim::ids::sc2misc_layout as misc;
@@ -20,6 +19,8 @@ const ORIGINAL_LAYOUT: &str = "classic";
 /// The Godot version plays this sound when the city starts, and opens the first paper.
 const START_SOUND: i64 = 513;
 const FIRST_PAPER: i64 = 0;
+/// The height of the parts of a terrain picture.
+const STRIP_ROWS: i32 = 64;
 
 /// The terrain settings of the original: the sliders are 0 through 47.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,10 +96,16 @@ impl Draft {
 
     /// The RGBA pixels of the whole terrain in graphics size `view`, its width and its height.
     pub fn picture(&self, art: &CityArt, view: usize) -> Result<(Vec<u8>, i32, i32), String> {
-        let mut screen = Screen::new(&city_from_document(&self.document), art, view, false)?;
-        let (width, height) = (screen.width, screen.height);
+        let mut painter = Painter::new(&city_from_document(&self.document), art, view, Use::Screen)?;
+        let (width, height) = (painter.width, painter.height);
+        let mut pixels = Vec::with_capacity((width * height * 4) as usize);
 
-        Ok((screen.paint(Rect::new(0, 0, width, height))?, width, height))
+        // the painter needs several times the memory of what it paints at once
+        for top in (0..height).step_by(STRIP_ROWS as usize) {
+            pixels.extend(painter.rows(top, STRIP_ROWS.min(height - top))?);
+        }
+
+        Ok((pixels, width, height))
     }
 
     /// Start a city on this terrain. `difficulty` is 1 to 3, and `year` 1900,

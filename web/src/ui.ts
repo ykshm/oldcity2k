@@ -5,6 +5,8 @@ import { button, element, find, money, write } from './dom';
 import { Speed, type Status, type Tool } from './engine';
 import type { Area } from './handles';
 import { icon } from './icons';
+import { change, setting } from './settings';
+import { INFO_NOTE, MENU } from './texts';
 
 export interface Actions {
   setSpeed(speed: Speed): void;
@@ -19,6 +21,16 @@ export interface Actions {
   showUnderground(underground: boolean): void;
   /** The sheet with this key went away. */
   sheetClosed(key: string): void;
+  menu(): void;
+}
+
+export interface SheetOptions {
+  /** Where the button at the title goes back to. */
+  back?: () => void;
+  /** It may cover most of the map. */
+  roomy?: boolean;
+  /** It always does: a text field at its top stays above the keyboard. */
+  full?: boolean;
 }
 
 const SPEEDS: [Speed, string][] = [
@@ -41,7 +53,7 @@ const bars = (level: number): string =>
     .join('')}</span>`;
 
 export class Interface {
-  meterShown = false;
+  meterShown = setting('meter');
   private speed: Speed = Speed.pause;
   private running: Speed = Speed.llama;
   private toastTimer = 0;
@@ -50,12 +62,12 @@ export class Interface {
   private readonly choices = find('#speeds');
   private readonly tabs = new Map<string, HTMLButtonElement>();
   private readonly sheet = find('#sheet');
-  private readonly info = find('#info');
-  private readonly meterToggle = find('#meter-toggle');
   private readonly layers: HTMLButtonElement;
   /** What the sheet shows, or nothing when it is closed. */
   private open = '';
-  private measure = (): void => {};
+  private back: (() => void) | undefined;
+  private readonly backButton: HTMLButtonElement;
+  measure = (): void => {};
 
   constructor(private readonly actions: Actions) {
     this.toggle = button('speed-toggle', '', '止める', () => this.choose(this.speed === Speed.pause ? this.running : Speed.pause));
@@ -71,11 +83,12 @@ export class Interface {
     this.layers.setAttribute('aria-label', '地下を表示する');
     find('#layers').append(this.layers);
     this.showLayer(false);
-    this.info.remove();
+    const menu = button('', icon('menu', 22), MENU.title, () => (this.showSpeeds(false), actions.menu()));
+    find('#menu').append(menu);
 
     for (const [name, picture, body] of [
       ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => actions.cards(at)] as const),
-      [INFO, 'info', () => this.info] as const,
+      [INFO, 'info', () => element('p', 'note', INFO_NOTE)] as const,
     ]) {
       const tab = button('tab', `${icon(picture, 26)}<span>${name}</span>`, '', () => {
         this.showSpeeds(false);
@@ -88,10 +101,10 @@ export class Interface {
 
     find('#sheet-close').innerHTML = icon('close');
     find('#sheet-close').addEventListener('click', () => this.closeSheet());
-    this.meterToggle.addEventListener('click', () => {
-      this.showMeter(!this.meterShown);
-      this.closeSheet();
-    });
+    this.backButton = button('', icon('back'), '戻る', () => this.back?.());
+    this.backButton.id = 'sheet-back';
+    find('#sheet-head').prepend(this.backButton);
+    find('#meter').hidden = !this.meterShown;
     find('#meter-close').innerHTML = icon('close', 20);
     find('#meter-close').addEventListener('click', () => this.showMeter(false));
     find('#meter-reset').addEventListener('click', () => actions.resetMeter());
@@ -109,7 +122,7 @@ export class Interface {
       sizes = now;
       const low = dock.height ? dock.top : tools.top;
       find('#game').style.setProperty('--low', `${whole.bottom - low}px`);
-      const blocks = ['#zoom', '#layers', '#meter'].map(box).filter((area) => area.height > 0);
+      const blocks = ['#zoom', '#layers', '#menu', '#meter'].map(box).filter((area) => area.height > 0);
       actions.covered({ left: 0, top: covered.top, right: whole.width, bottom: low - whole.top }, blocks.map(({ left, top, right, bottom }) => ({ left: left - whole.left, top: top - whole.top, right: right - whole.left, bottom: bottom - whole.top })));
     };
     const observer = new ResizeObserver(() => this.measure());
@@ -163,12 +176,12 @@ export class Interface {
   }
 
   /** A short message. An empty one takes the old one away. */
-  toast(text: string): void {
+  toast(text: string, time = TOAST_MS): void {
     const toast = find('#toast');
     if (text) toast.textContent = text;
     toast.classList.toggle('on', text !== '');
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => toast.classList.remove('on'), TOAST_MS);
+    this.toastTimer = window.setTimeout(() => toast.classList.remove('on'), time);
   }
 
   showNumbers(rows: [string, string][]): void {
@@ -212,8 +225,12 @@ export class Interface {
     if (shown) this.closeSheet();
   }
 
-  openSheet(key: string, title: string, body: HTMLElement): void {
+  openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false }: SheetOptions = {}): void {
     find('#toast').classList.remove('on');
+    this.back = back;
+    this.backButton.hidden = !back;
+    this.sheet.classList.toggle('roomy', roomy);
+    this.sheet.classList.toggle('full', full);
     const before = this.open;
     this.open = key;
     if (before && before !== key) this.actions.sheetClosed(before);
@@ -235,13 +252,15 @@ export class Interface {
   private showOpen(): void {
     this.sheet.classList.toggle('open', this.open !== '');
     this.sheet.inert = this.open === '';
+    // a text field in a closed sheet must not keep the keyboard
+    if (!this.open && this.sheet.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     for (const [name, tab] of this.tabs) tab.classList.toggle('open', name === this.open);
   }
 
-  private showMeter(shown: boolean): void {
+  showMeter(shown: boolean): void {
     this.meterShown = shown;
+    change('meter', shown);
     find('#meter').hidden = !shown;
-    this.meterToggle.setAttribute('aria-checked', String(shown));
     if (shown) this.actions.resetMeter();
   }
 

@@ -21,6 +21,15 @@
   - **持ち主の指示(2026-12-30 の夜)**: 方針を了承。原作の文言は、提案どおり作業ツリーから削除する。持ち主が寝ている間は、段階の終わりで止まらずに続ける。主の会話の読み替え: 画面は見本での選択を省き、案1の形(下のバー、下からのシート)に合わせて主の会話が1案に決めて本物を作り、持ち主が触ってから直す。既存の部品の変更は wasm32 のときだけ効くものに限り、前後を朝に報告する。3回失敗した項目は止めて別の項目へ進む。順番: 原作の文言の削除 → 4a(保存と再開、新しい都市、メニュー、ライセンスの表示)→ 4b(予算、グラフ、地図の表示切替、災害、知らせ)→ 5a(効果音)→ 5b(動く絵、回転、文字の入力)。今夜は行わない: `main` へのマージ、Cloudflare の設定、サイトの名前、上流への連絡、始める前の地形の編集、原作の新聞の本文の使用。
   - **原作の文言の削除は実施済み**(`docs/web-port/original-text-removal.md`)。`game/assets/localization/` の `*.po` 6個と `messages.pot`(約8.6MB)を作業ツリーから削除し、`THIRD_PARTY_NOTICES.md` に記載した。cargo の check と test、Web版のビルドと確認は通る。Godot 版は起動するが、どの言語の設定でも英語の表示になり、上流の翻訳の検査2つは通らない。履歴には残っている。**持ち主の判断が要る残り**: (1) GDScript に原作の英文が約180件残る(`game/src/ui/shell/button_help.gd` のほぼ全体、`game/src/view/budget_advice.gd` の33文、`game/src/application/reports.gd` の10文など。GDScript は変更しない決まりなので残した)。(2) `.github/screenshots/` の2枚に原作の新聞の文章が写っている。(3) 施設の既定の名前(`SimPark System` など約35語)が既存の crate `facilities.rs` にあり、`sc2k_web.wasm` にも入る。
   - **追加の削除も実施済み(持ち主の決定: GDScript の原作の英文は消す、代わりの文は入れない。原作の文章が写った画像は消す。施設の既定の名前は残す)。** GDScript 6ファイルの文と表を空にした(`button_help.gd` 80件、`budget_advice.gd` 33文、`reports.gd` 10文、`demolish/constants.gd` 1文、新聞の句を選ぶ表)。`.github/screenshots/` の24枚(原作の街やボタンの絵、新聞が写るもの)を削除し、`README.md` の「Screenshots」の節を取り除いた。Godot の読み込みと起動のエラーは前後とも0、`cargo check` は通る。Godot 版ではヘルプが開かず、助言と一部の知らせの文が空になる。上流のテスト `simulation_suspension_test` は失敗が増え、`control_dispatch_test` も不合格の見込み。**残り(持ち主に報告する)**: 出どころの記述が無い5文ほど(`NUISANCE_OBJECTION`、債券の4文)、`german-translation/budget.png`(判断に迷い残した)、`native/core` の `query/strings.rs` の名前の表、上のテストの期待値にある原作の文3つの引用。
+  - **4a(保存と再開、新しい都市、メニュー、ライセンスの表示、字体の設定)は完了**(`docs/web-port/stage4.md`。前半が Rust 側、後半が画面側)。
+    - Rust 側(`native/web` の `events.rs`、`save.rs`、`founding.rs`): 知らせと音の番号を画面に渡す、保存と再開(`.sc2` と、`.sc2` に入らない値 `state` 約440バイト)、新しい都市の作成。災害の最中に保存しても続きから再開できる。壊れたファイルは失敗が返り、開いている都市は変わらない。
+    - 画面側(`web/src` の `menu.ts`、`cities.ts`、`store.ts`、`files.ts`、`newcity.ts`、`settings.ts`、`texts.ts`): はじめの画面、右の列のメニューのボタン、都市の一覧(複製を残す、削除)、新しい都市(予告の絵、海、川、山・水・木の量、難易度、始める年)、ファイルの書き出しと読み込み、設定(文字の形、計測の表示)、ライセンス。都市は IndexedDB に自動で保存する(月の変わり目、確定の後、災害の始まりと終わり、止めた時、ページが隠れる時)。
+    - 字体: 「なめらか」(初期値)と「ドット」(PixelMplus12 の加工版。`ykshm/oldcity` と同じファイル)。初期値は `web/src/index.html` の `data-default-font` の1か所。`THIRD_PARTY_NOTICES.md` に記載した。
+    - 主の会話の確認: ビルドと、`stage2`・`stage3`・`stage4` の `run_checks.sh` を再実行し、すべて通った(58、428、212項目。cargo test 15件。コンソールは空)。wasm のメモリは新しい都市30回と読み込み30回で 67.8 MiB のまま。`web/dist` は5.2MB、最大のファイルは1.8MB。
+    - CPUを4分の1にした測定は、遅れたこまが9割(平均40〜48ms)。作業役が変更前と交互に測り、差はばらつきの範囲と報告した。通常のCPUでは遅れは0%。iPhone の計測の表示(設定で出す)で確かめる必要がある。
+    - 未確認: iPhone の Safari(見る点は `stage4.md` の「iPhone で確かめる点」)。Safari が保存を消す条件(`webkit.org` に届かない)。
+    - 仮に置いたもの: サイトの名前の表示は `oldcity2k`(`web/src/texts.ts` の `SITE`。名前は持ち主が決める)。
+  - **次は 4b**(予算、グラフ、地図の表示切替、災害、知らせ、質問の画面)。Rust 側 → 画面側の順。今は年の予算と軍の基地の申し出に自動で答えている(`stage4.md` の「今、自動で答えている場面」)。
   - 経過(判断の前の記録): 上流から取り込んだ `game/assets/localization/`(8.3MB。`*.po` など)に、原作の各国語版から取り出した文言と新聞の句が入っている(上流の `docs/localization-sources.md` の記述)。「原作データを入れない」に当たる可能性がある。公開サイト(`web/dist`)には入っていない。英語の原文がどのファイルに入っているかは未確認。
   - **残り: 持ち主の iPhone の Safari での確認。** 見る点は `stage3.md` の「iPhone で確かめてほしい点」。その結果で段階3の合否を決め、了承を得てから段階4へ進む。
   - 分かっている制限: 「元に戻す」は出していない。看板、競技場のチーム選び、施設の名前は未対応。整地は一度に20×20マスまで。地下の撤去は空のマスでも$1。住民の反対で確定が断られることがある(資金は減らない)。問い合わせの枠は押した1マスだけ。
@@ -101,6 +110,8 @@ Godot 4.7.2(`docs/web-port/stage0-tools.md`)は、合格の条件1の比較を�
 ## 届かなかったホスト
 
 - `oldcity2k.pages.dev`(このセッションのネットワークの設定で拒否される。公開したサイトをこちらから開いて確かめることはできない)。
+
+- `webkit.org`(Safari が保存を消す条件の原文を読めなかった)。
 
 - `sh.rustup.rs`(403)。`web/pages-build.sh` は、公式の配布元 `static.rust-lang.org` から `rustup-init` を取り、sha256 を照合する形にした。
 

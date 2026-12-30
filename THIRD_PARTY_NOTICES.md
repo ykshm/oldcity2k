@@ -170,3 +170,19 @@ licenses, author notices and MuseScore sample-source list are in
 Exact upstream URLs and SHA-256 hashes: `game/assets/soundfonts/manifest.json`.
 The banks are shipped in the game resource pack and extracted to a versioned
 local cache for FluidSynth. No Windows/macOS system sound banks are copied.
+
+## Pixel font of the web version
+
+Added in this derived repository. `web/src/fonts/PixelMplus12-OldCity-Regular.woff2`
+and `web/src/fonts/PixelMplus12-OldCity-Bold.woff2` are modified versions of
+PixelMplus12 (version 2013.0602), not the original fonts.
+
+- Copyright (C) 2013 itouhiro
+- Copyright (C) 2002-2013 M+ FONTS PROJECT
+- License: M+ FONT LICENSE. The full text and the list of changes are in
+  `web/src/fonts/PixelMplus-LICENSE.txt` (in the web build:
+  `licenses/PixelMplus-LICENSE.txt`; on the page: menu > ライセンス).
+- Original: https://github.com/itouhiro/PixelMplus
+- Changes: outlines moved onto a grid of exactly 12 dots, character set
+  reduced, two glyph substitutions, converted to WOFF2. The modified files and
+  the scripts that made them come from https://github.com/ykshm/oldcity

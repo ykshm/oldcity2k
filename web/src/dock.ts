@@ -96,6 +96,12 @@ export class Dock {
     this.fit(Object.values(text).join());
   }
 
+  /** The texts got another size. */
+  refit(): void {
+    this.fitted = '';
+    this.root.classList.remove('tall');
+  }
+
   /** Texts that need more room get a line of their own, until the plan goes. */
   private fit(texts: string): void {
     if (texts === this.fitted || this.root.classList.contains('tall')) return;
