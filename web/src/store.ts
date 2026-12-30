@@ -1,6 +1,7 @@
 // The cities in the IndexedDB of the browser. Each city is one record, so a write
 // that does not finish leaves the record of before.
 import type { Save } from './engine';
+import type { NewsEntry } from './news';
 
 const DATABASE = 'oldcity2k';
 /** Raise this when the stores change, and move the old records in `onupgradeneeded`. */
@@ -27,6 +28,8 @@ export interface CityRecord extends Save, CityFacts {
   savedAt: number;
   /** Where the screen looked. */
   place: { x: number; y: number; zoom: number } | null;
+  /** What happened, the oldest first. Records from before stage 4b have none. */
+  news?: NewsEntry[];
 }
 
 export class Store {

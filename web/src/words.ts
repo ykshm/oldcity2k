@@ -86,7 +86,7 @@ export function missingText(tool: Tool, name: string): { short: string; long: st
   const rewards = tool.tool >= 60 && tool.tool <= 63;
   if (rewards) return { short: '人口が条件', long: `「${name}」は、人口が増えて条件に届くと建てられます` };
   if (tool.tool >= 65 && tool.tool <= 68) return { short: '条件に未達', long: `「${name}」は、街が大きくなり、発明されると建てられます` };
-  if (tool.tool === 42) return { short: '使えません', long: `「${name}」は、発明されるまでと、条例「核のない街」がある間は使えません` };
+  if (tool.tool === 42) return { short: '使えません', long: `「${name}」は、発明されるまでと、条例「核施設の禁止」がある間は使えません` };
   return { short: '発明前', long: `「${name}」は、まだ発明されていません。年が進むと使えます` };
 }
 
@@ -227,9 +227,10 @@ const NAMES = [
   '居住塔 森林型', '居住塔 ダルコ型', '居住塔 打ち上げ型', 'ラマ・ドーム',
 ];
 
+export const buildingName = (building: number): string => NAMES[building - 124] ?? NAMES_BELOW.find(([end]) => building < end)?.[1] ?? '住宅';
+
 export function placeName({ building, ground, zone }: Query): string {
-  if (building >= 124) return NAMES[building - 124]!;
-  if (building > 0) return NAMES_BELOW.find(([end]) => building < end)?.[1] ?? '住宅';
+  if (building > 0) return buildingName(building);
   return ground === 1 && zone > 0 ? '空いている区画' : GROUND[ground] || '空き地';
 }
 

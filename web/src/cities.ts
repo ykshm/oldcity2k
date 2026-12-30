@@ -1,5 +1,6 @@
 // The cities of the player: which one is open, and when it is saved.
 import { Speed, type Engine, type Founding } from './engine';
+import type { NewsEntry } from './news';
 import { FORMAT, Store, type CityRecord } from './store';
 import { copyName, LONGEST_NAME, NEW_NAME } from './texts';
 
@@ -17,8 +18,9 @@ export interface Current {
 
 export interface Hooks {
   /** Another city is open in the engine: show it. */
-  opened(place: CityRecord['place'], fresh: boolean): void;
+  opened(place: CityRecord['place'], fresh: boolean, news: NewsEntry[]): void;
   place(): CityRecord['place'];
+  news(): NewsEntry[];
   /** Called once when saving begins to fail. */
   saveFailed(full: boolean): void;
 }
@@ -80,7 +82,7 @@ export class Cities {
   private record({ id, name }: Current, savedAt: number): CityRecord {
     const { city, state } = this.engine.saveGame();
     const { year, month, population, funds, difficulty } = this.engine.summary(city);
-    return { format: FORMAT, id, name, savedAt, city, state, year, month, population, funds, difficulty, place: this.hooks.place() };
+    return { format: FORMAT, id, name, savedAt, city, state, year, month, population, funds, difficulty, place: this.hooks.place(), news: this.hooks.news() };
   }
 
   rename(name: string): void {
@@ -101,7 +103,7 @@ export class Cities {
   /** Go on with a saved city. False when only the plain city could open. It throws for a broken one. */
   open(record: CityRecord): boolean {
     const whole = this.engine.openGame(record, Date.now());
-    this.enter({ id: record.id, name: record.name, savedAt: record.savedAt }, record.place, false);
+    this.enter({ id: record.id, name: record.name, savedAt: record.savedAt }, record.place, false, record.news);
     return whole;
   }
 
@@ -110,7 +112,7 @@ export class Cities {
     this.current = null;
     this.engine.openCity(file, 1);
     this.engine.setSpeed(Speed.pause);
-    this.hooks.opened(null, false);
+    this.hooks.opened(null, false, []);
   }
 
   /** Begin with a city file. It throws for a broken one. */
@@ -157,10 +159,10 @@ export class Cities {
     }
   }
 
-  private enter(current: Current, place: CityRecord['place'], fresh: boolean): void {
+  private enter(current: Current, place: CityRecord['place'], fresh: boolean, news: NewsEntry[] = []): void {
     this.current = current;
     this.wanted = false;
-    this.hooks.opened(place, fresh);
+    this.hooks.opened(place, fresh, news);
   }
 }
 

@@ -1,0 +1,118 @@
+// The info sheet: a list of pages, each in the same sheet with an arrow back.
+//
+// To add a page, write a file that exports an `InfoPage`, and put it into
+// `INFO_PAGES` below in the place of `notYet(...)`. docs/web-port/stage4.md
+// explains it.
+import { budgetPage } from './budget';
+import { disastersPage } from './disasters';
+import { button, element } from './dom';
+import type { Engine, Place, Status } from './engine';
+import { bondsPage, ordinancesPage } from './finance';
+import { icon, type IconName } from './icons';
+import { ADVICE, INFO_TITLES, NOT_YET, WANTED } from './info-texts';
+import { newsPage, type News } from './news';
+import { INFO, type Interface, type SheetOptions } from './ui';
+
+/** The sheet of a question of the city. */
+export const QUESTION_KEY = 'question';
+
+export interface PageOptions extends Pick<SheetOptions, 'foot'> {
+  /** Where the arrow goes, if not to the page before. */
+  back?: () => void;
+  /** Called each month while the page shows. Change the texts in their places: a new button loses the finger on it. */
+  refresh?: () => void;
+}
+
+/** What a page can use. */
+export interface InfoPlace {
+  readonly engine: Engine;
+  readonly news: News;
+  status(): Status;
+  /** Fill the sheet. */
+  show(title: string, body: HTMLElement, options?: PageOptions): void;
+  /** Open another page of the list, whose arrow goes to `back`. */
+  go(id: InfoPage['id'], back: () => void): void;
+  /** The page changed the city: save it, and show it. */
+  changed(): void;
+  say(text: string): void;
+  /** Close the sheet, and move the map to a tile. */
+  look(x: number, y: number): void;
+  /** The tile in the middle of the screen. */
+  center(): Place;
+  close(): void;
+}
+
+export interface InfoPage {
+  id: keyof typeof INFO_TITLES;
+  title: string;
+  icon: IconName;
+  open(place: InfoPlace): void;
+}
+
+const notYet = (id: InfoPage['id'], picture: IconName): InfoPage => ({
+  id,
+  title: INFO_TITLES[id],
+  icon: picture,
+  open: (place) => place.show(INFO_TITLES[id], element('p', 'note', NOT_YET)),
+});
+
+export const INFO_PAGES: InfoPage[] = [
+  budgetPage,
+  ordinancesPage,
+  bondsPage,
+  notYet('graphs', 'graph'),
+  notYet('maps', 'map'),
+  notYet('population', 'people'),
+  notYet('industries', 'factory'),
+  notYet('neighbors', 'globe'),
+  disastersPage,
+  newsPage,
+];
+
+export type InfoTools = Pick<InfoPlace, 'engine' | 'news' | 'status' | 'changed' | 'look' | 'center'>;
+
+export class Info {
+  private refresh: (() => void) | undefined;
+
+  constructor(
+    private readonly ui: Interface,
+    private readonly tools: InfoTools,
+  ) {}
+
+  /** The list of the pages. */
+  open(): void {
+    const body = element('div', 'stack');
+    const wanted = ADVICE[this.tools.status().advice];
+    if (wanted) body.append(element('p', 'wanted', `${WANTED}<b>${wanted}</b>`));
+    const grid = element('div', 'menu-grid');
+    grid.append(
+      ...INFO_PAGES.map((page) => {
+        const entry = button('menu-entry', `${icon(page.icon, 22)}<span>${page.title}</span>`, '', () => page.open(this.place(false, () => this.open())));
+        entry.dataset.page = page.id;
+        return entry;
+      }),
+    );
+    body.append(grid);
+    this.refresh = undefined;
+    this.ui.openSheet(INFO, INFO, body, { roomy: true });
+  }
+
+  /** What the pages get. The pages of a question stay until its answer. */
+  place(asks: boolean, before?: () => void): InfoPlace {
+    const { ui } = this;
+    return {
+      ...this.tools,
+      show: (title, body, { back = before, foot, refresh } = {}) => {
+        ui.openSheet(asks ? QUESTION_KEY : INFO, title, body, { back, foot, fixed: asks, roomy: true });
+        this.refresh = refresh;
+      },
+      go: (id, back) => INFO_PAGES.find((page) => page.id === id)!.open(this.place(asks, back)),
+      say: (text) => ui.toast(text),
+      close: () => ui.closeSheet(),
+    };
+  }
+
+  month(): void {
+    if (this.ui.sheetOpen === INFO || this.ui.sheetOpen === QUESTION_KEY) this.refresh?.();
+  }
+}

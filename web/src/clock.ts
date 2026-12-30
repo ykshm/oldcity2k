@@ -18,11 +18,11 @@ export class Clock {
   constructor(
     private readonly engine: Engine,
     private readonly meter: Meter,
-    private readonly asked: (question: number) => void,
   ) {}
 
+  /** A question stops the time until the player answers it. */
   get running(): boolean {
-    return this.status.speed !== Speed.pause && this.status.ended === 0;
+    return this.status.speed !== Speed.pause && this.status.ended === 0 && this.status.question === 0;
   }
 
   setSpeed(speed: Speed): void {
@@ -50,14 +50,6 @@ export class Clock {
       this.engine.advance(STEP, now);
       this.status = this.engine.status();
       moved ||= this.status.baseTicks + this.status.days + this.status.disasterTicks > 0;
-
-      if (this.status.question) {
-        const { question } = this.status;
-        this.engine.answer(false);
-        this.status = this.engine.status();
-        this.asked(question);
-        moved = true;
-      }
 
       const last = end;
       end = performance.now();

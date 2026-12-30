@@ -2,8 +2,8 @@
 // sees the plan and its cost, and then confirms. One finger on the map still
 // moves the map; only the handles move the tiles.
 import type { Camera } from './camera';
-import { Known, LAND_SIDE } from './catalog';
-import { PlanQuestion, PlanState, Shape, type Answers, type Engine, type Place, type Plan, type Tool } from './engine';
+import { Known, LAND_SIDE, unitOf } from './catalog';
+import { Mark, PlanQuestion, PlanState, Shape, type Answers, type Engine, type Place, type Plan, type Tool, type Unit } from './engine';
 import { HANDLE, Handles, type Part, type Targets } from './handles';
 import type { Meter } from './meter';
 import { BUILT_NOTICES, PLAN_CHANGED, reasonText, REFUSED_BUILD } from './words';
@@ -19,8 +19,12 @@ export interface Events {
   /** The city changed. */
   built(): void;
   say(text: string): void;
+  /** An edit is done; `notice` is what it leads to, or 0. */
+  noticed(notice: number, place: Place | undefined): void;
   /** The view must show the ground or what lies under it. */
   showUnderground(underground: boolean): void;
+  /** Send a unit against the disaster. True when it went. */
+  send(unit: Unit, place: Place): boolean;
 }
 
 export class Builder {
@@ -61,6 +65,11 @@ export class Builder {
   /** The start and the finish are the same tile. */
   get single(): boolean {
     return this.a.x === this.b.x && this.a.y === this.b.y;
+  }
+
+  /** A finger is on a handle. */
+  get busy(): boolean {
+    return this.held !== null;
   }
 
   get point(): boolean {
@@ -289,8 +298,9 @@ export class Builder {
 
   private compute(): void {
     const start = performance.now();
-    const plan = this.engine.plan(...this.request);
-    this.corners = this.engine.planCorners();
+    const unit = unitOf(this.tool) !== null;
+    const plan = unit ? unitPlan(this.a) : this.engine.plan(...this.request);
+    this.corners = unit ? Float64Array.from(this.engine.tileCorners(this.a.x, this.a.y).flat()) : this.engine.planCorners();
     this.planTime = performance.now() - start;
     this.plannedAt = start;
     this.meter.plan.add(this.planTime);
@@ -307,6 +317,7 @@ export class Builder {
 
   /** The funds of the city changed while a plan shows. */
   fundsChanged(funds: number): void {
+    if (unitOf(this.tool) !== null) return;
     if (this.plan && !this.held && this.plan.state !== PlanState.question && funds < this.plan.cost !== (this.plan.reason === 1)) {
       if (this.plan.state === PlanState.ready || this.plan.reason === 1) this.compute();
     }
@@ -329,6 +340,12 @@ export class Builder {
   confirm(): void {
     const shown = this.plan;
     if (!this.tool || !shown || shown.state !== PlanState.ready) return;
+    const unit = unitOf(this.tool);
+    if (unit !== null) {
+      // a refused unit keeps its place, so that the player can move it
+      if (this.events.send(unit, this.a)) this.clear();
+      return;
+    }
     const start = performance.now();
     // time runs on, so the city can differ from the plan on the screen
     const now = this.engine.plan(...this.request);
@@ -346,6 +363,7 @@ export class Builder {
       this.clear();
       // an empty text takes an older message away
       this.events.say(BUILT_NOTICES[built.notice] ?? '');
+      this.events.noticed(built.notice, shown.tiles[0]);
     } else this.events.say(REFUSED_BUILD[built.reason] ?? reasonText(built.reason, this.tool.tool));
     this.events.built();
   }
@@ -353,7 +371,7 @@ export class Builder {
   /** The building that the plan puts on the map, for its picture: its sprite and first tile. */
   get ghost(): { sprite: number; left: number; bottom: number } | null {
     const { plan, targets, tool } = this;
-    if (!plan || !targets || !tool || !this.point || tool.tool === Known.tunnel) return null;
+    if (!plan || !targets || !tool || !this.point || tool.tool === Known.tunnel || tool.tool < 0) return null;
     if (plan.tiles.length !== tool.size ** 2 || this.waiting) return null;
     const { value } = plan.tiles[0]!;
     // these change what stands there, and give the old building when they cannot
@@ -362,3 +380,22 @@ export class Builder {
     return { sprite: 1000 + value, left: corners[3]![0], bottom: corners[2]![1] + 1 };
   }
 }
+
+/** The place of a unit. The engine tells only when it goes whether it can. */
+const unitPlan = ({ x, y }: Place): Plan => ({
+  state: PlanState.ready,
+  reason: 0,
+  question: PlanQuestion.none,
+  notice: 0,
+  cost: 0,
+  funds: 0,
+  placed: 1,
+  refused: 0,
+  affected: 0,
+  residents: 0,
+  span: 0,
+  optionCount: 0,
+  options: [],
+  sounds: [],
+  tiles: [{ x, y, mark: Mark.placed, reason: 0, value: 0 }],
+});

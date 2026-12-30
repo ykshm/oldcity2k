@@ -122,8 +122,6 @@ export const SETTINGS = {
   meterNote: '計算と描画の時間、メモリを出します',
 };
 
-export const INFO_NOTE = '予算、グラフ、地図の表示は、まだありません。';
-
 const link = (url: string, text: string): string => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
 /** The paragraphs of the licenses, by heading. */
 export const LICENSES: [string, string[]][] = [

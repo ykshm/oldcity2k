@@ -1,6 +1,7 @@
 // The tools as the page shows them: their groups, Japanese names and pictures.
 // The names are from docs/web-port/design/README.md. The costs, the sizes and
 // what the city has come from the engine.
+import type { Tool, Unit } from './engine';
 import type { IconName } from './icons';
 
 export interface Card {
@@ -120,7 +121,12 @@ export const CATEGORIES: Category[] = [
   },
 ];
 
-export const cardOf = (tool: number): Card => CATEGORIES.flatMap(({ groups }) => groups.flatMap(({ tools }) => tools)).find((known) => known.tool === tool)!;
+/** The units against a disaster, by `Unit`. The builder puts them on the map as it does a building of one tile. */
+export const UNITS: Card[] = [card(-1, '警察', 'shield'), card(-2, '消防', 'flame'), card(-3, '軍', 'star')];
+export const unitTool = (unit: Unit): Tool => ({ tool: -1 - unit, group: -1, shape: 0, size: 1, cost: 0, available: 1, underground: 0 });
+export const unitOf = (tool: Tool | null): Unit | null => (tool && tool.tool < 0 ? ((-1 - tool.tool) as Unit) : null);
+
+export const cardOf = (tool: number): Card => UNITS[-1 - tool] ?? CATEGORIES.flatMap(({ groups }) => groups.flatMap(({ tools }) => tools)).find((known) => known.tool === tool)!;
 
 /** The tools that the page treats in a special way. */
 export const Known = { demolish: 0, level: 1, raise: 2, lower: 3, dezone: 4, highway: 73, tunnel: 74, ramp: 75, railToSubway: 88 } as const;

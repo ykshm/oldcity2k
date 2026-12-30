@@ -6,7 +6,8 @@ import { Speed, type Status, type Tool } from './engine';
 import type { Area } from './handles';
 import { icon } from './icons';
 import { change, setting } from './settings';
-import { INFO_NOTE, MENU } from './texts';
+import { ANSWER_FIRST } from './info-texts';
+import { MENU } from './texts';
 
 export interface Actions {
   setSpeed(speed: Speed): void;
@@ -19,6 +20,7 @@ export interface Actions {
   /** The cards of a category of tools. */
   cards(category: number): HTMLElement;
   showUnderground(underground: boolean): void;
+  info(): void;
   /** The sheet with this key went away. */
   sheetClosed(key: string): void;
   menu(): void;
@@ -31,6 +33,10 @@ export interface SheetOptions {
   roomy?: boolean;
   /** It always does: a text field at its top stays above the keyboard. */
   full?: boolean;
+  /** Buttons that stay below the part that scrolls. */
+  foot?: HTMLElement;
+  /** Only its own buttons close it: it asks something. */
+  fixed?: boolean;
 }
 
 const SPEEDS: [Speed, string][] = [
@@ -40,7 +46,8 @@ const SPEEDS: [Speed, string][] = [
   [Speed.cheetah, '速い'],
   [Speed.swallow, '最速'],
 ];
-const INFO = '情報';
+/** The name of the last tab, and the key of its sheet. */
+export const INFO = '情報';
 /** The demand that fills a bar, as in the desktop version. */
 const MOST_DEMAND = 2000;
 const TOAST_MS = 2600;
@@ -66,6 +73,7 @@ export class Interface {
   /** What the sheet shows, or nothing when it is closed. */
   private open = '';
   private back: (() => void) | undefined;
+  private fixed = false;
   private readonly backButton: HTMLButtonElement;
   measure = (): void => {};
 
@@ -86,14 +94,15 @@ export class Interface {
     const menu = button('', icon('menu', 22), MENU.title, () => (this.showSpeeds(false), actions.menu()));
     find('#menu').append(menu);
 
-    for (const [name, picture, body] of [
-      ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => actions.cards(at)] as const),
-      [INFO, 'info', () => element('p', 'note', INFO_NOTE)] as const,
+    for (const [name, picture, show] of [
+      ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => this.openSheet(name, name, actions.cards(at))] as const),
+      [INFO, 'info', () => actions.info()] as const,
     ]) {
       const tab = button('tab', `${icon(picture, 26)}<span>${name}</span>`, '', () => {
         this.showSpeeds(false);
-        if (this.open === name) this.closeSheet();
-        else this.openSheet(name, name, body());
+        if (this.fixed) this.toast(ANSWER_FIRST);
+        else if (this.open === name) this.closeSheet();
+        else show();
       });
       this.tabs.set(name, tab);
       find('#tools').append(tab);
@@ -114,19 +123,22 @@ export class Interface {
     let sizes = '';
     this.measure = (): void => {
       const box = (name: string): DOMRect => find(name).getBoundingClientRect();
+      // the dock lies above the strip of a disaster
+      const alert = box('#alert');
+      find('#game').style.setProperty('--alert', `${alert.height ? alert.height + 8 : 0}px`);
       const [whole, bar, tools, dock] = [box('#game'), box('#bar'), box('#tools'), box('#dock')];
       const covered = { top: bar.bottom - whole.top, bottom: whole.bottom - tools.top };
       const now = [whole.width, whole.height, covered.top, covered.bottom, devicePixelRatio].join();
       // the dock must not move the map
       if (sizes !== now) actions.measured(covered);
       sizes = now;
-      const low = dock.height ? dock.top : tools.top;
+      const low = dock.height ? dock.top : alert.height ? alert.top : tools.top;
       find('#game').style.setProperty('--low', `${whole.bottom - low}px`);
       const blocks = ['#zoom', '#layers', '#menu', '#meter'].map(box).filter((area) => area.height > 0);
       actions.covered({ left: 0, top: covered.top, right: whole.width, bottom: low - whole.top }, blocks.map(({ left, top, right, bottom }) => ({ left: left - whole.left, top: top - whole.top, right: right - whole.left, bottom: bottom - whole.top })));
     };
     const observer = new ResizeObserver(() => this.measure());
-    for (const name of ['#game', '#bar', '#tools', '#dock', '#meter']) observer.observe(find(name));
+    for (const name of ['#game', '#bar', '#tools', '#dock', '#alert', '#meter']) observer.observe(find(name));
     this.measure();
   }
 
@@ -137,9 +149,9 @@ export class Interface {
 
   /** A finger went to the map: fold what covers it. True when something was open. */
   fold(): boolean {
-    const open = this.open !== '' || !this.choices.hidden;
+    const open = (this.open !== '' && !this.fixed) || !this.choices.hidden;
     this.showSpeeds(false);
-    this.closeSheet();
+    if (!this.fixed) this.closeSheet();
     return open;
   }
 
@@ -175,10 +187,15 @@ export class Interface {
     if (this.speed !== status.speed || !this.toggle.innerHTML) this.showSpeed(status.speed as Speed);
   }
 
-  /** A short message. An empty one takes the old one away. */
-  toast(text: string, time = TOAST_MS): void {
+  get toastShown(): boolean {
+    return find('#toast').classList.contains('on');
+  }
+
+  /** A short message, with a button if there is something to do. An empty one takes the old one away. */
+  toast(text: string, time = TOAST_MS, action?: { label: string; run: () => void }): void {
     const toast = find('#toast');
     if (text) toast.textContent = text;
+    if (action) toast.append(button('', action.label, '', () => (this.toast(''), action.run())));
     toast.classList.toggle('on', text !== '');
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => toast.classList.remove('on'), time);
@@ -222,11 +239,16 @@ export class Interface {
   private showSpeeds(shown: boolean): void {
     this.choices.hidden = !shown;
     this.more.setAttribute('aria-expanded', String(shown));
-    if (shown) this.closeSheet();
+    if (shown && !this.fixed) this.closeSheet();
   }
 
-  openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false }: SheetOptions = {}): void {
-    find('#toast').classList.remove('on');
+  openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false, foot, fixed = false }: SheetOptions = {}): void {
+    this.toast('');
+    this.fixed = fixed;
+    find('#sheet-close').hidden = fixed;
+    this.sheet.classList.toggle('fixed', fixed);
+    find('#sheet-foot').hidden = !foot;
+    if (foot) find('#sheet-foot').replaceChildren(foot);
     this.back = back;
     this.backButton.hidden = !back;
     this.sheet.classList.toggle('roomy', roomy);
@@ -245,6 +267,7 @@ export class Interface {
     const before = this.open;
     if (!before) return;
     this.open = '';
+    this.fixed = false;
     this.showOpen();
     this.actions.sheetClosed(before);
   }
@@ -282,7 +305,7 @@ export class Interface {
     let start: number | null = null;
     let distance = 0;
     head.addEventListener('pointerdown', (event) => {
-      if ((event.target as Element).closest('button')) return;
+      if (this.fixed || (event.target as Element).closest('button')) return;
       start = event.clientY;
       distance = 0;
       head.setPointerCapture(event.pointerId);

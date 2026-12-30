@@ -22,6 +22,7 @@ const PATHS = {
   subway: '<rect x="5" y="4" width="14" height="13" rx="3"/><path d="M5 11h14M9 14h.01M15 14h.01M8 17l-2 4M16 17l2 4"/>',
   menu: '<path d="M4 6.500h16M4 12h16M4 17.500h16"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
   cities: '<path d="M3 21V10h6v11M9 21V4h7v17M16 21v-9h5v9M2 21h20M12 8h1M12 12h1M12 16h1"/>',
   fresh: '<path d="M12 3l9 5-9 5-9-5zM3 8v5l6 3.300M21 8v3M17 14v7M13.500 17.500h7"/>',
   save: '<path d="M12 3v11M8 10.500l4 4 4-4M4 16v4h16v-4"/>',
@@ -30,6 +31,18 @@ const PATHS = {
   licenses: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9.500 12h6M9.500 16h6"/>',
   edit: '<path d="M4 20l1-4.500L16.500 4 20 7.500 8.500 19zM14 6.500l3.500 3.500"/>',
   anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 14c0 4 4 7 8 7s8-3 8-7"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M15 8.500C14.5 7.5 13.3 7 12 7c-1.7 0-3 .9-3 2.4 0 3.4 6 1.8 6 5.2 0 1.5-1.3 2.4-3 2.4-1.4 0-2.6-.6-3-1.700M12 5v14"/>',
+  scroll: '<path d="M6 3h12v18H6zM9 8l1.2 1.200L12.5 7M15 8h.5M9 14l1.2 1.2 2.3-2.200M15 14h.5"/>',
+  bond: '<path d="M3 6h18v10H3zM6 20h12M6 9.500h.5M17.500 12.500h.5"/><circle cx="12" cy="11" r="2.300"/>',
+  graph: '<path d="M4 4v16h16M7 15l4-5 3 3 5-7"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.3 3.3 0 0 1 0 6.200M18 14.500c2.2.7 3.5 2.5 3.5 5.5"/>',
+  factory: '<path d="M3 21V11l5 3v-3l5 3V4h4l1 17zM2 21h20"/>',
+  globe: '<path d="M4 21V9l5-3v15M9 21V11l6-3v13M15 21v-9l5 2v7M2 21h20"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.500h7M7 16h4"/>',
+  flame: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1.5 0 3-4 2-9.500z"/>',
+  shield: '<path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6zM8.5 12l2.5 2.5 4.5-5"/>',
+  star: '<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.200L12 17l-5.6 3 1.2-6.200L3 9.500l6.3-.800z"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;

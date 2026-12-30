@@ -2,9 +2,10 @@
 // and the buttons to confirm it. The buttons stay the same elements while the
 // texts change, so that a press is never lost.
 import type { Builder } from './builder';
-import { cardOf } from './catalog';
+import { cardOf, unitOf } from './catalog';
 import { element, find, firmButton, write } from './dom';
 import { PlanQuestion } from './engine';
+import { UNIT } from './info-texts';
 import type { Pictures } from './pictures';
 import { CHOICES, firstHint, planText, priceText } from './words';
 
@@ -29,7 +30,7 @@ export class Dock {
   private readonly cost = element('output', 'dock-cost');
   private readonly again: HTMLButtonElement;
   private readonly action: HTMLButtonElement;
-  private shownTool = -1;
+  private shownTool: number | null = null;
   private chooses = false;
   private fitted = '';
 
@@ -53,12 +54,12 @@ export class Dock {
 
   private readonly leave: HTMLButtonElement;
 
-  /** Runs in each frame. */
-  update(funds: number): void {
+  /** Runs in each frame. `units` tells how many units there are, while one is chosen. */
+  update(funds: number, units: string): void {
     const { tool, plan, answers } = this.builder;
     this.root.hidden = !tool;
     if (!tool) {
-      this.shownTool = -1;
+      this.shownTool = null;
       return;
     }
     const { name } = cardOf(tool.tool);
@@ -73,8 +74,20 @@ export class Dock {
     if (!plan) {
       this.root.classList.remove('tall');
       this.fitted = '';
-      write(this.tool.querySelector('.dock-text span')!, firstHint(tool));
-      write(this.tool.querySelector('b')!, `${name} ${priceText(tool)}`);
+      const unit = unitOf(tool) !== null;
+      write(this.tool.querySelector('.dock-text span')!, unit ? `${UNIT.where}(${units})` : firstHint(tool));
+      write(this.tool.querySelector('b')!, unit ? name : `${name} ${priceText(tool)}`);
+      return;
+    }
+    if (unitOf(tool) !== null) {
+      this.chooses = false;
+      write(this.title, name);
+      this.note.hidden = true;
+      write(this.rest, units);
+      write(this.cost, '');
+      write(this.action, UNIT.send);
+      this.action.disabled = false;
+      this.again.hidden = true;
       return;
     }
 
