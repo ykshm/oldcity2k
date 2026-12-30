@@ -31,6 +31,9 @@ export class Meter {
   readonly work = new Series();
   readonly paint = new Series();
   readonly sync = new Series();
+  /** The plan of an edit, and the edit itself. */
+  readonly plan = new Series();
+  readonly build = new Series();
   readonly loading: [string, number][] = [];
   private readonly day = new Series();
   private mostDay = 0;
@@ -53,13 +56,14 @@ export class Meter {
   }
 
   reset(): void {
-    for (const series of [this.interval, this.work, this.paint, this.sync, this.day]) series.reset();
+    for (const series of [this.interval, this.work, this.paint, this.sync, this.plan, this.build, this.day]) series.reset();
     this.mostDay = this.late = 0;
   }
 
   rows(facts: { memory: number; sheets: number; sheetPixels: number; screen: string; zoom: string }): [string, string][] {
     const ms = (value: number): string => (value < 9.95 ? value.toFixed(1) : value.toFixed(0));
     const both = (series: Series): string => `平均 ${ms(series.mean)} 最大 ${ms(series.most)}`;
+    const counted = (series: Series): string => (series.count ? `${both(series)}(${series.count}回)` : 'まだありません');
     const seconds = this.interval.sum / 1000;
     const pixels = facts.sheets * facts.sheetPixels;
     const total = this.loading.reduce((sum, [, time]) => sum + time, 0);
@@ -73,6 +77,8 @@ export class Meter {
       ['1こまの処理 ms', both(this.work)],
       ['1日の計算 ms', day],
       ['変化の取込 ms', both(this.sync)],
+      ['予定の計算 ms', counted(this.plan)],
+      ['確定 ms', counted(this.build)],
       ['描いた範囲', `${this.paint.count.toLocaleString('en-US')} 個`],
       ['範囲1個 ms', both(this.paint)],
       ['計算のメモリ', `${(facts.memory / 2 ** 20).toFixed(1)} MB`],

@@ -32,6 +32,11 @@ export class Clock {
     this.status = this.engine.status();
   }
 
+  /** Read the status again, after an edit. */
+  refresh(): void {
+    this.status = this.engine.status();
+  }
+
   /** Returns true if the city may look different. */
   advance(delta: number, now: number): boolean {
     if (!this.running) return false;

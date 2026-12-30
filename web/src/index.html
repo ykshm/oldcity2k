@@ -20,6 +20,7 @@
 <body>
 <div id="game">
   <canvas id="map" aria-label="都市の地図"></canvas>
+  <canvas id="overlay" aria-hidden="true"></canvas>
 
   <header id="bar">
     <b id="funds"></b>
@@ -29,6 +30,7 @@
   </header>
   <div id="speeds" hidden></div>
   <div id="zoom"></div>
+  <div id="layers"></div>
 
   <section id="meter" aria-label="計測" hidden>
     <header><h2>計測</h2><button type="button" id="meter-reset">測り直す</button><button type="button" id="meter-copy">コピー</button><button type="button" id="meter-close" aria-label="計測を閉じる"></button></header>
@@ -36,9 +38,10 @@
   </section>
 
   <div id="toast" role="status"></div>
-  <section id="sheet" role="dialog" aria-label="情報" inert>
-    <header id="sheet-head"><i class="grab"></i><h2>情報</h2><button type="button" id="sheet-close" aria-label="閉じる"></button></header>
+  <section id="sheet" role="dialog" inert>
+    <header id="sheet-head"><i class="grab"></i><h2></h2><button type="button" id="sheet-close" aria-label="閉じる"></button></header>
     <div id="sheet-body" data-scroll>
+      <div id="info">
       <button type="button" id="meter-toggle" role="switch" aria-checked="false"><span><b>計測の表示</b><small>計算と描画の時間、メモリを地図の上に出します</small></span><i></i></button>
       <p class="note">予算、グラフ、地図の表示は、後の段階で作ります。</p>
       <h3>このページについて</h3>
@@ -48,8 +51,10 @@
         <p>絵: Reticulating Splines assets、作者 Daniel Gimmer(Realm667)、<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>、<a href="https://github.com/Realm667/Reticulating-Splines" target="_blank" rel="noopener">配布元</a>。縮小した絵を作り、重ねて表示しています(<a href="licenses/graphics.txt" target="_blank" rel="noopener">詳細</a>)</p>
         <p><a href="licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">第三者の権利表記</a></p>
       </div>
+      </div>
     </div>
   </section>
+  <div id="dock" hidden></div>
   <nav id="tools" aria-label="道具の分類"></nav>
 </div>
 

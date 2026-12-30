@@ -14,6 +14,7 @@ export const MAX_SHEETS = 128;
 /** The canvases of the small size stay: they show through where nothing better is painted yet. */
 const BASE: View = 0;
 const BACKGROUND = '#18242c';
+const UNDERGROUND_BACKGROUND = '#fff';
 
 // the state of a cell; a higher number is the sync that made it old
 const EMPTY = 0;
@@ -52,6 +53,7 @@ interface Task {
 
 export class CityMap {
   view: View = 2;
+  underground = false;
   private readonly context: CanvasRenderingContext2D;
   private readonly layers: Layer[];
   private readonly spare: Sheet[] = [];
@@ -91,6 +93,18 @@ export class CityMap {
   /** Draw again although nothing changed: the browser may have dropped the picture. */
   refresh(): void {
     this.changed = true;
+  }
+
+  /** Change between the ground and what lies under it. Every kept picture is old. */
+  showUnderground(underground: boolean): void {
+    this.underground = underground;
+    this.engine.showUnderground(underground);
+
+    for (const { sheets } of this.layers) {
+      this.spare.push(...sheets.values());
+      sheets.clear();
+    }
+    this.open = this.changed = true;
   }
 
   /** Follow the zoom. A size that was away takes the changes of the city now. */
@@ -160,7 +174,7 @@ export class CityMap {
     if (!this.changed && this.drawn === this.camera.revision) return;
     this.changed = false;
     this.drawn = this.camera.revision;
-    this.context.fillStyle = BACKGROUND;
+    this.context.fillStyle = this.underground ? UNDERGROUND_BACKGROUND : BACKGROUND;
     this.context.fillRect(0, 0, this.canvas.width, this.canvas.height);
     this.context.imageSmoothingEnabled = false;
 

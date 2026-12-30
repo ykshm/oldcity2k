@@ -315,6 +315,37 @@ pub extern "C" fn rs_tiles_len() -> usize {
     STATE.with_borrow(|state| state.tiles.len())
 }
 
+/// Put the corners of the surface of each tile of the last plan or edit in the
+/// numbers, as `rs_tile_corners` gives them for one tile.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_tiles_corners() -> i32 {
+    run(|state| {
+        let screen = state.screens.iter().flatten().next().ok_or("No graphics size is open")?;
+        state.numbers = state
+            .tiles
+            .iter()
+            .flat_map(|[x, y, ..]| picking::surface_polygon(screen.surface(), *x, *y))
+            .flat_map(|(x, y)| [x, y])
+            .collect();
+
+        Ok(())
+    })
+}
+
+/// The picture of a sprite of the large size, 1000 through 1499. The numbers
+/// give its width and height, and `rs_pixels_ptr` its RGBA pixels.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_sprite(id: i32) -> i32 {
+    run(|state| {
+        let hd = state.art.as_ref().and_then(|art| art.hd.as_ref()).ok_or("No graphics are loaded")?;
+        let sprite = hd.sprites.get(&i64::from(id)).ok_or_else(|| format!("No sprite {id}"))?;
+        state.numbers = vec![f64::from(sprite.image.width), f64::from(sprite.image.height)];
+        state.pixels = sprite.image.pixels.clone();
+
+        Ok(())
+    })
+}
+
 /// 1 when `rs_undo` can take the last edit back.
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_can_undo() -> i32 {

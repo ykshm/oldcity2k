@@ -1,11 +1,18 @@
 // The page: loads the engine and the city, then runs one frame after another.
+import { Builder } from './builder';
 import { Camera } from './camera';
+import { CATEGORIES } from './catalog';
 import { Clock } from './clock';
+import { Dock } from './dock';
 import { Engine, Question, Speed, type Status, type View } from './engine';
 import { holdPage, listen } from './input';
 import { CityMap, SHEET_PIXELS } from './map';
 import { Meter } from './meter';
+import { Overlay } from './overlay';
+import { Pictures } from './pictures';
+import { choiceList, queryBody, toolCards } from './toolbox';
 import { Interface } from './ui';
+import { placeName } from './words';
 
 /** A tile is 64 x 32 CSS pixels: large enough for a finger. */
 const FIRST_ZOOM = 2;
@@ -19,18 +26,22 @@ const FRAME_BUDGET = 9;
 const LEAST_CELLS = 1;
 /** With a longer usual frame, old cells wait until the finger leaves the map. */
 const SLOW_FRAME = 20;
+/** The first painting after a change to the ground or the underground view. */
+const CHANGE_BUDGET = 40;
 const NUMBERS_MS = 500;
+const [QUERY, CHOICE] = ['query', 'choice'];
 const SIZE_NAMES = ['小', '中', '大'];
 
 declare global {
   interface Window {
-    /** For the checks in docs/web-port/stage2. */
-    oldcity2k?: { camera: Camera; map: CityMap; meter: Meter; readonly status: Status };
+    /** For the checks in docs/web-port. */
+    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; readonly status: Status };
   }
 }
 
 const root = document.documentElement;
 const stage = document.querySelector<HTMLCanvasElement>('#map')!;
+const cover = document.querySelector<HTMLCanvasElement>('#overlay')!;
 const progress = document.querySelector<HTMLElement>('#load')!;
 
 async function file(url: string): Promise<ArrayBuffer> {
@@ -100,6 +111,46 @@ function run(engine: Engine, meter: Meter): void {
     if (question === Question.militaryOffer) ui.toast('軍の基地の提案は、見送りました');
     if (question === Question.end) ui.toast('この都市は、ここで終わりです');
   });
+  const pictures = new Pictures(engine);
+  const builder = new Builder(
+    engine,
+    camera,
+    meter,
+    {
+      changed: () => ui.showTool(builder.tool),
+      built: () => {
+        clock.refresh();
+        // show it in the next frame
+        [pending, syncedAt] = [true, -SYNC_MS];
+      },
+      say: (text) => ui.toast(text),
+      showUnderground: (underground) => {
+        map.showUnderground(underground);
+        ui.showLayer(underground);
+        changedView = true;
+      },
+    },
+    edge,
+  );
+  const overlay = new Overlay(cover, camera, builder, pictures.sprite);
+  const choose = (): void => {
+    const { plan } = builder;
+    if (!plan || plan.question === 0) return;
+    const { title, body } = choiceList(plan, clock.status.funds, (answer) => {
+      builder.answer(answer);
+      // a bridge can lead to the edge of the map, which asks again
+      if (builder.plan?.question) choose();
+      else ui.closeSheet();
+    });
+    ui.openSheet(CHOICE, title, body);
+  };
+  const ask = (x: number, y: number): void => {
+    const tile = engine.tileAt(...camera.toCity(x, y));
+    if (!tile) return;
+    const query = engine.query(tile.x, tile.y);
+    ui.openSheet(QUERY, placeName(query), queryBody(query, pictures));
+    overlay.ask(engine.tileCorners(tile.x, tile.y));
+  };
   const ui = new Interface({
     setSpeed: (speed) => clock.setSpeed(speed),
     zoom: (direction) => {
@@ -112,15 +163,49 @@ function run(engine: Engine, meter: Meter): void {
     measured: (covered) => {
       camera.resize(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1, covered);
       map.resize();
+      overlay.resize();
     },
+    covered: (free, blocks) => builder.handles.place(free, blocks),
+    cards: (category) =>
+      toolCards(
+        CATEGORIES[category]!,
+        engine.tools(),
+        builder.tool,
+        pictures,
+        (tool) => {
+          ui.closeSheet();
+          builder.pick(tool);
+        },
+        (text) => ui.toast(text),
+      ),
+    showUnderground: (underground) => builder.showUnderground(underground),
+    sheetClosed: (key) => key === QUERY && overlay.ask(null),
   });
-  listen(stage, camera, () => ui.mapTouched());
+  const dock = new Dock(builder, pictures, {
+    confirm: () => builder.confirm(),
+    cancel: () => {
+      ui.closeSheet();
+      builder.cancel();
+    },
+    leaveTool: () => builder.pick(null),
+    choose,
+  });
+  listen(stage, camera, {
+    // the next query replaces the one that shows
+    touched: () => ui.sheetOpen === QUERY || !ui.fold(),
+    grab: (x, y) => builder.grab(x, y),
+    pull: (x, y) => builder.pull(x, y),
+    drop: (moved, x, y) => builder.drop(moved, x, y),
+    tap: (x, y) => (builder.tool ? builder.tap(x, y) : ask(x, y)),
+    panned: () => ui.fold(),
+  });
 
   let numbersAt = 0;
   let last = 0;
   let syncedAt = 0;
   let usual = 0;
   let pending = false;
+  let changedView = false;
   /** Tenths of a second of city time, for the marks of a disaster. */
   let phase = 0;
   let request = 0;
@@ -149,6 +234,7 @@ function run(engine: Engine, meter: Meter): void {
       last = now;
       usual += (delta - usual) / 16;
       camera.tick(delta);
+      builder.tick(delta, now);
       if (clock.advance(delta, now)) pending = true;
       if (clock.running) phase += delta / 100;
       map.chooseView(Math.floor(phase));
@@ -161,9 +247,13 @@ function run(engine: Engine, meter: Meter): void {
       }
 
       // a cell must fit in the frame, except that a frame without a sync always paints one
-      map.paint(begin + FRAME_BUDGET, synced ? 0 : LEAST_CELLS, camera.moving && usual > SLOW_FRAME);
+      map.paint(begin + (changedView ? CHANGE_BUDGET : FRAME_BUDGET), synced ? 0 : LEAST_CELLS, camera.moving && usual > SLOW_FRAME);
+      changedView = false;
       map.draw();
       ui.update(clock.status);
+      builder.fundsChanged(clock.status.funds);
+      dock.update(clock.status.funds);
+      overlay.draw();
       if (interval) meter.frame(interval, performance.now() - begin);
       showNumbers(now);
     } catch (error) {
@@ -182,6 +272,8 @@ function run(engine: Engine, meter: Meter): void {
   });
 
   window.oldcity2k = {
+    engine,
+    builder,
     camera,
     map,
     meter,

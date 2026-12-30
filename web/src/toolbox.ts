@@ -1,0 +1,80 @@
+// What the sheet shows: the cards of the tools, a choice, and a query.
+import type { Card, Category } from './catalog';
+import { button, element, money } from './dom';
+import type { Plan, Query, Tool } from './engine';
+import { mark } from './icons';
+import type { Pictures } from './pictures';
+import { CHOICES, missingText, priceText, queryRows } from './words';
+
+/** A long name breaks only between its words: Safari does not know `word-break: auto-phrase`. */
+const breakable = (name: string): string => name.replace(/発電所|淡水化施設|地下の|接続|打ち上げ型|上げる|下げる|出入口/g, '<wbr>$&');
+
+function toolCard(card: Card, tool: Tool, chosen: boolean, pictures: Pictures, name: string | null, pick: (tool: Tool) => void, say: (text: string) => void): HTMLButtonElement {
+  const missing = tool.available ? null : missingText(tool, card.name);
+  const made = button(`tool${chosen ? ' on' : ''}${missing ? ' off' : ''}`, '', name ? card.name : '', () => (missing ? say(missing.long) : pick(tool)));
+  made.dataset.tool = String(tool.tool);
+  if (missing) made.setAttribute('aria-disabled', 'true');
+  const [title, price] = [element('b', '', name ?? breakable(card.name)), element('small', '', missing?.short ?? priceText(tool))];
+  made.append(pictures.art(card, name ? 40 : 46));
+  if (name) {
+    const text = element('div');
+    text.append(title, price);
+    made.append(text);
+  } else made.append(title, price);
+  return made;
+}
+
+export function toolCards(category: Category, tools: Tool[], chosen: Tool | null, pictures: Pictures, pick: (tool: Tool) => void, say: (text: string) => void): HTMLElement {
+  const make = (card: Card, name: string | null): HTMLElement[] => {
+    const tool = tools.find((known) => known.tool === card.tool);
+    return tool ? [toolCard(card, tool, chosen?.tool === tool.tool, pictures, name, pick, say)] : [];
+  };
+  const body = element('div', 'stack');
+
+  for (const { name, icon, tools: cards } of category.groups) {
+    if (icon) {
+      const row = element('div', 'zone-row', `<div>${mark(icon, 26)}<span>${name}</span></div>`);
+      const port = icon === 'anchor';
+      row.append(...cards.flatMap((card, at) => make(card, port ? ['海の港', '空港'][at]! : ['低密度', '高密度'][at]!)));
+      body.append(row);
+    } else {
+      const grid = element('div', 'cards');
+      grid.append(...cards.flatMap((card) => make(card, null)));
+      body.append(element('h3', '', name), grid);
+    }
+  }
+  return body;
+}
+
+/** The answers to a question of a plan, with their costs. */
+export function choiceList(plan: Plan, funds: number, answer: (value: number) => void): { title: string; body: HTMLElement } {
+  const choice = CHOICES[plan.question]!;
+  const body = element('div', 'stack');
+  body.append(element('p', 'note', choice.note));
+
+  for (const option of plan.options) {
+    const short = option.cost > funds;
+    const row = button(
+      'choice',
+      `<span><b>${choice.name(option.answer)}</b><small>${short ? '資金が足りません' : choice.detail(option.answer)}</small></span><output>${money(option.cost)}</output>`,
+      '',
+      () => answer(option.answer),
+    );
+    row.disabled = short;
+    row.dataset.answer = String(option.answer);
+    body.append(row);
+  }
+  return { title: choice.title, body };
+}
+
+export function queryBody(query: Query, pictures: Pictures): HTMLElement {
+  const { building, ground, zone } = query;
+  // a tile of land shows its zone; the numbers of the ground sprites are in the painter
+  const sprite = building > 0 ? 1000 + building : ground === 1 ? (zone > 0 ? 1290 + zone : 1256) : 1270;
+  const body = element('div', 'query', '<div class="query-art"></div>');
+  body.firstElementChild!.append(pictures.picture(sprite, 84));
+  const list = element('dl');
+  for (const [name, value] of queryRows(query)) list.append(element('dt', '', name), element('dd', '', value));
+  body.append(list);
+  return body;
+}

@@ -1,9 +1,9 @@
-// Fingers, mouse and wheel on the map. One finger always moves the map, two
-// fingers move and zoom it.
+// Fingers, mouse and wheel on the map. One finger moves the map unless it is on
+// a handle, two fingers move and zoom it, and a finger that stays taps.
 import type { Camera } from './camera';
 
 /** A finger that moves less than this still taps. */
-const SLOP = 6;
+const SLOP = 9;
 /** The end of a drag that gives a flick its speed, in milliseconds. */
 const TRAIL = 90;
 
@@ -12,11 +12,26 @@ interface Point {
   y: number;
 }
 
-export function listen(map: HTMLElement, camera: Camera, touched: () => void): void {
+export interface Touches {
+  /** A finger went to the map. False when this only closes something, so it does not tap. */
+  touched(): boolean;
+  /** A finger went to a place. True when it holds a handle there. */
+  grab(x: number, y: number): boolean;
+  pull(x: number, y: number): void;
+  /** The finger left the handle; `moved` is false when it only tapped it. */
+  drop(moved: boolean, x: number, y: number): void;
+  tap(x: number, y: number): void;
+  /** One finger begins to move the map. */
+  panned(): void;
+}
+
+export function listen(map: HTMLElement, camera: Camera, touches: Touches): void {
   const fingers = new Map<number, Point>();
   let trail: { time: number; span: number; dx: number; dy: number }[] = [];
   let movedAt = 0;
   let start: Point | null = null;
+  let grip: { x: number; y: number; moved: boolean } | null = null;
+  let taps = false;
   let pinch: { zoom: number; distance: number; x: number; y: number } | null = null;
 
   const pair = (): Point & { distance: number } => {
@@ -40,18 +55,32 @@ export function listen(map: HTMLElement, camera: Camera, touched: () => void): v
     // a third finger does nothing
     if (fingers.size >= 2) return;
     fingers.set(event.pointerId, { x: event.offsetX, y: event.offsetY });
+    // a finger that stops the running map does not tap
+    const stops = camera.flicking;
     camera.stop();
     camera.held = true;
-    touched();
+    taps = touches.touched() && !stops && fingers.size === 1;
     trail = [];
     movedAt = event.timeStamp;
-    if (fingers.size === 2) beginPinch();
+    if (fingers.size === 2) {
+      if (grip) touches.drop(true, event.offsetX, event.offsetY);
+      grip = null;
+      beginPinch();
+    } else if (touches.grab(event.offsetX, event.offsetY)) grip = { x: event.offsetX, y: event.offsetY, moved: false };
     else start = { x: event.offsetX, y: event.offsetY };
   });
 
   map.addEventListener('pointermove', (event) => {
     const finger = fingers.get(event.pointerId);
     if (!finger) return;
+
+    if (grip) {
+      Object.assign(finger, { x: event.offsetX, y: event.offsetY });
+      grip.moved ||= Math.hypot(finger.x - grip.x, finger.y - grip.y) >= SLOP;
+      touches.pull(finger.x, finger.y);
+      return;
+    }
+
     let [dx, dy] = [event.offsetX - finger.x, event.offsetY - finger.y];
 
     if (pinch) {
@@ -69,6 +98,8 @@ export function listen(map: HTMLElement, camera: Camera, touched: () => void): v
       // begin without a jump: leave out the slop itself
       [dx, dy] = [dx, dy].map((value) => value * (1 - SLOP / distance)) as [number, number];
       start = null;
+      taps = false;
+      touches.panned();
     }
 
     camera.pan(dx, dy);
@@ -90,6 +121,15 @@ export function listen(map: HTMLElement, camera: Camera, touched: () => void): v
       return;
     }
 
+    if (grip) {
+      touches.drop(grip.moved || event.type !== 'pointerup', event.offsetX, event.offsetY);
+      grip = null;
+      return;
+    }
+
+    if (start && taps && event.type === 'pointerup') touches.tap(start.x, start.y);
+    start = null;
+
     const live = trail.filter((step) => event.timeStamp - step.time <= TRAIL);
     if (event.type === 'pointerup' && live[0]) {
       const span = Math.max(16, event.timeStamp - live[0].time + live[0].span);
@@ -107,7 +147,7 @@ export function listen(map: HTMLElement, camera: Camera, touched: () => void): v
     (event) => {
       event.preventDefault();
       camera.stop();
-      touched();
+      touches.touched();
       const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
       camera.zoomAt(camera.zoom * Math.exp((-event.deltaY * lines) / 400), event.offsetX, event.offsetY);
       clearTimeout(still);

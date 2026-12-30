@@ -1,14 +1,24 @@
 // The parts around the map: layout 1 of docs/web-port/design (status bar on
 // top, tool groups below).
-import { Speed, type Status } from './engine';
-import { icon, type IconName } from './icons';
+import { CATEGORIES } from './catalog';
+import { button, element, find, money, write } from './dom';
+import { Speed, type Status, type Tool } from './engine';
+import type { Area } from './handles';
+import { icon } from './icons';
 
 export interface Actions {
   setSpeed(speed: Speed): void;
   zoom(direction: 1 | -1): void;
   resetMeter(): void;
-  /** Called when the parts change their size. */
+  /** Called when the bars change their size. */
   measured(covered: { top: number; bottom: number }): void;
+  /** Called when that or something else over the map changes: what is free, and what lies in it. */
+  covered(free: Area, blocks: Area[]): void;
+  /** The cards of a category of tools. */
+  cards(category: number): HTMLElement;
+  showUnderground(underground: boolean): void;
+  /** The sheet with this key went away. */
+  sheetClosed(key: string): void;
 }
 
 const SPEEDS: [Speed, string][] = [
@@ -18,13 +28,6 @@ const SPEEDS: [Speed, string][] = [
   [Speed.cheetah, '速い'],
   [Speed.swallow, '最速'],
 ];
-const GROUPS: [string, IconName][] = [
-  ['土地', 'dozer'],
-  ['区画', 'zones'],
-  ['交通', 'road'],
-  ['電気水道', 'bolt'],
-  ['施設', 'civic'],
-];
 const INFO = '情報';
 /** The demand that fills a bar, as in the desktop version. */
 const MOST_DEMAND = 2000;
@@ -32,33 +35,10 @@ const TOAST_MS = 2600;
 /** How far down a sheet must go to close. */
 const CLOSE_DISTANCE = 70;
 
-const find = <T extends HTMLElement = HTMLElement>(selector: string): T => document.querySelector<T>(selector)!;
-
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, name: string, html = ''): HTMLElementTagNameMap[K] {
-  const made = document.createElement(tag);
-  made.className = name;
-  made.innerHTML = html;
-  return made;
-}
-
-function button(name: string, html: string, label: string, run: () => void): HTMLButtonElement {
-  const made = element('button', name, html);
-  made.type = 'button';
-  if (label) made.setAttribute('aria-label', label);
-  made.addEventListener('click', run);
-  return made;
-}
-
-/** Change the text only if it differs: this runs in each frame. */
-function write(target: HTMLElement, text: string): void {
-  if (target.textContent !== text) target.textContent = text;
-}
-
 const bars = (level: number): string =>
   `<span class="bars" aria-hidden="true">${SPEEDS.slice(1)
     .map((_, at) => `<i class="${at < level ? 'on' : ''}"></i>`)
     .join('')}</span>`;
-const money = (value: number): string => `${value < 0 ? '-' : ''}$${Math.abs(value).toLocaleString('en-US')}`;
 
 export class Interface {
   meterShown = false;
@@ -70,6 +50,12 @@ export class Interface {
   private readonly choices = find('#speeds');
   private readonly tabs = new Map<string, HTMLButtonElement>();
   private readonly sheet = find('#sheet');
+  private readonly info = find('#info');
+  private readonly meterToggle = find('#meter-toggle');
+  private readonly layers: HTMLButtonElement;
+  /** What the sheet shows, or nothing when it is closed. */
+  private open = '';
+  private measure = (): void => {};
 
   constructor(private readonly actions: Actions) {
     this.toggle = button('speed-toggle', '', '止める', () => this.choose(this.speed === Speed.pause ? this.running : Speed.pause));
@@ -80,24 +66,31 @@ export class Interface {
       button('', icon('minus', 22), '縮小', () => actions.zoom(-1)),
     );
 
-    for (const [name, picture] of [...GROUPS, [INFO, 'info'] as [string, IconName]]) {
+    this.layers = button('', '<span>地上</span><span>地下</span>', '', () => actions.showUnderground(this.layers.getAttribute('aria-checked') !== 'true'));
+    this.layers.setAttribute('role', 'switch');
+    this.layers.setAttribute('aria-label', '地下を表示する');
+    find('#layers').append(this.layers);
+    this.showLayer(false);
+    this.info.remove();
+
+    for (const [name, picture, body] of [
+      ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => actions.cards(at)] as const),
+      [INFO, 'info', () => this.info] as const,
+    ]) {
       const tab = button('tab', `${icon(picture, 26)}<span>${name}</span>`, '', () => {
         this.showSpeeds(false);
-        if (name === INFO) this.showSheet(!this.sheetOpen);
-        else {
-          this.showSheet(false);
-          this.toast(`「${name}」の建設は、次の段階で作ります`);
-        }
+        if (this.open === name) this.closeSheet();
+        else this.openSheet(name, name, body());
       });
       this.tabs.set(name, tab);
       find('#tools').append(tab);
     }
 
     find('#sheet-close').innerHTML = icon('close');
-    find('#sheet-close').addEventListener('click', () => this.showSheet(false));
-    find('#meter-toggle').addEventListener('click', () => {
+    find('#sheet-close').addEventListener('click', () => this.closeSheet());
+    this.meterToggle.addEventListener('click', () => {
       this.showMeter(!this.meterShown);
-      this.showSheet(false);
+      this.closeSheet();
     });
     find('#meter-close').innerHTML = icon('close', 20);
     find('#meter-close').addEventListener('click', () => this.showMeter(false));
@@ -105,23 +98,48 @@ export class Interface {
     find('#meter-copy').addEventListener('click', () => void this.copyMeter());
     this.dragSheet();
 
-    const measure = (): void => {
-      const [bar, tools, whole] = ['#bar', '#tools', '#game'].map((name) => find(name).getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
-      actions.measured({ top: bar.bottom - whole.top, bottom: whole.bottom - tools.top });
+    let sizes = '';
+    this.measure = (): void => {
+      const box = (name: string): DOMRect => find(name).getBoundingClientRect();
+      const [whole, bar, tools, dock] = [box('#game'), box('#bar'), box('#tools'), box('#dock')];
+      const covered = { top: bar.bottom - whole.top, bottom: whole.bottom - tools.top };
+      const now = [whole.width, whole.height, covered.top, covered.bottom, devicePixelRatio].join();
+      // the dock must not move the map
+      if (sizes !== now) actions.measured(covered);
+      sizes = now;
+      const low = dock.height ? dock.top : tools.top;
+      find('#game').style.setProperty('--low', `${whole.bottom - low}px`);
+      const blocks = ['#zoom', '#layers', '#meter'].map(box).filter((area) => area.height > 0);
+      actions.covered({ left: 0, top: covered.top, right: whole.width, bottom: low - whole.top }, blocks.map(({ left, top, right, bottom }) => ({ left: left - whole.left, top: top - whole.top, right: right - whole.left, bottom: bottom - whole.top })));
     };
-    const observer = new ResizeObserver(measure);
-    for (const name of ['#game', '#bar', '#tools']) observer.observe(find(name));
-    measure();
+    const observer = new ResizeObserver(() => this.measure());
+    for (const name of ['#game', '#bar', '#tools', '#dock', '#meter']) observer.observe(find(name));
+    this.measure();
   }
 
-  private get sheetOpen(): boolean {
-    return this.sheet.classList.contains('open');
+  /** The key of the open sheet, or nothing. */
+  get sheetOpen(): string {
+    return this.open;
   }
 
-  /** A finger went to the map: fold what covers it. */
-  mapTouched(): void {
+  /** A finger went to the map: fold what covers it. True when something was open. */
+  fold(): boolean {
+    const open = this.open !== '' || !this.choices.hidden;
     this.showSpeeds(false);
-    this.showSheet(false);
+    this.closeSheet();
+    return open;
+  }
+
+  /** Mark the category of the chosen tool. */
+  showTool(tool: Tool | null): void {
+    CATEGORIES.forEach(({ name, groups }) => {
+      const own = tool !== null && groups.some(({ tools }) => tools.some((card) => card.tool === tool.tool));
+      this.tabs.get(name)!.classList.toggle('on', own);
+    });
+  }
+
+  showLayer(underground: boolean): void {
+    this.layers.setAttribute('aria-checked', String(underground));
   }
 
   update(status: Status): void {
@@ -144,10 +162,11 @@ export class Interface {
     if (this.speed !== status.speed || !this.toggle.innerHTML) this.showSpeed(status.speed as Speed);
   }
 
+  /** A short message. An empty one takes the old one away. */
   toast(text: string): void {
     const toast = find('#toast');
-    toast.textContent = text;
-    toast.classList.add('on');
+    if (text) toast.textContent = text;
+    toast.classList.toggle('on', text !== '');
     clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => toast.classList.remove('on'), TOAST_MS);
   }
@@ -190,20 +209,39 @@ export class Interface {
   private showSpeeds(shown: boolean): void {
     this.choices.hidden = !shown;
     this.more.setAttribute('aria-expanded', String(shown));
-    if (shown) this.showSheet(false);
+    if (shown) this.closeSheet();
   }
 
-  private showSheet(shown: boolean): void {
-    if (shown) find('#toast').classList.remove('on');
-    this.sheet.classList.toggle('open', shown);
-    this.sheet.inert = !shown;
-    this.tabs.get(INFO)!.classList.toggle('open', shown);
+  openSheet(key: string, title: string, body: HTMLElement): void {
+    find('#toast').classList.remove('on');
+    const before = this.open;
+    this.open = key;
+    if (before && before !== key) this.actions.sheetClosed(before);
+    write(find('#sheet h2'), title);
+    this.sheet.setAttribute('aria-label', title);
+    find('#sheet-body').replaceChildren(body);
+    find('#sheet-body').scrollTop = 0;
+    this.showOpen();
+  }
+
+  closeSheet(): void {
+    const before = this.open;
+    if (!before) return;
+    this.open = '';
+    this.showOpen();
+    this.actions.sheetClosed(before);
+  }
+
+  private showOpen(): void {
+    this.sheet.classList.toggle('open', this.open !== '');
+    this.sheet.inert = this.open === '';
+    for (const [name, tab] of this.tabs) tab.classList.toggle('open', name === this.open);
   }
 
   private showMeter(shown: boolean): void {
     this.meterShown = shown;
     find('#meter').hidden = !shown;
-    find('#meter-toggle').setAttribute('aria-checked', String(shown));
+    this.meterToggle.setAttribute('aria-checked', String(shown));
     if (shown) this.actions.resetMeter();
   }
 
@@ -241,7 +279,7 @@ export class Interface {
       start = null;
       this.sheet.classList.remove('held');
       this.sheet.style.transform = '';
-      if (distance > CLOSE_DISTANCE) this.showSheet(false);
+      if (distance > CLOSE_DISTANCE) this.closeSheet();
     };
     head.addEventListener('pointerup', end);
     head.addEventListener('pointercancel', end);

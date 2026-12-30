@@ -18,3 +18,7 @@ done
 
 echo "== underground"
 node "$D/check_underground.cjs" "$R/web/dist" "$O/turns.sc2" "$O"
+
+echo "== page"
+mkdir -p "$O/page"
+node "$D/check_page.cjs" "$R/web/dist" "$O/page" quick

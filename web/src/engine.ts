@@ -24,6 +24,8 @@ interface Exports extends WebAssembly.Exports {
   rs_build(tool: number, ...rest: PlanArguments): number;
   rs_tiles_ptr(): number;
   rs_tiles_len(): number;
+  rs_tiles_corners(): number;
+  rs_sprite(id: number): number;
   rs_can_undo(): number;
   rs_undo(): number;
   rs_query(x: number, y: number): number;
@@ -249,6 +251,20 @@ export class Engine {
   build(tool: number, start: Place, finish: Place, answers: Answers = {}): Plan {
     this.call(() => this.wasm.rs_build(tool, ...planArguments(start, finish, answers)));
     return this.readPlan();
+  }
+
+  /** The surface of each tile of the last plan, in its order: x and y of the top, right,
+   * bottom and left corner, in large pixels. Call it before anything else reads numbers. */
+  planCorners(): Float64Array<ArrayBuffer> {
+    this.call(() => this.wasm.rs_tiles_corners());
+    return new Float64Array(this.wasm.memory.buffer, this.wasm.rs_numbers_ptr(), this.wasm.rs_numbers_len()).slice();
+  }
+
+  /** The picture of a sprite of the large size: 1000 and the building number, or a ground sprite. */
+  sprite(id: number): ImageData {
+    this.call(() => this.wasm.rs_sprite(id));
+    const [width, height] = this.numbers();
+    return this.pixels(width!, height!);
   }
 
   /** True until the first day after an edit. */

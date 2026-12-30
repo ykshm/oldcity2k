@@ -1,0 +1,361 @@
+// Building in three steps (docs/web-port/design, way イ): the player picks tiles,
+// sees the plan and its cost, and then confirms. One finger on the map still
+// moves the map; only the handles move the tiles.
+import type { Camera } from './camera';
+import { Known, LAND_SIDE } from './catalog';
+import { PlanQuestion, PlanState, Shape, type Answers, type Engine, type Place, type Plan, type Tool } from './engine';
+import { HANDLE, Handles, type Part, type Targets } from './handles';
+import type { Meter } from './meter';
+import { BUILT_NOTICES, PLAN_CHANGED, reasonText, REFUSED_BUILD } from './words';
+
+/** While a finger moves, the plans take at most one part of this many of the time. */
+const PLAN_SHARE = 4;
+
+type Point = [number, number];
+
+export interface Events {
+  /** The tool, the tiles or the plan changed. */
+  changed(): void;
+  /** The city changed. */
+  built(): void;
+  say(text: string): void;
+  /** The view must show the ground or what lies under it. */
+  showUnderground(underground: boolean): void;
+}
+
+export class Builder {
+  tool: Tool | null = null;
+  plan: Plan | null = null;
+  underground = false;
+  answers: Answers = {};
+  /** The area reached `LAND_SIDE`. */
+  limited = false;
+  readonly handles: Handles;
+  /** The surface of the tiles of the plan, 8 numbers each. */
+  corners = new Float64Array();
+  version = 0;
+
+  private a: Place = { x: 0, y: 0 };
+  private b: Place = { x: 0, y: 0 };
+  private targets: Targets | null = null;
+  private held: { part: Part | 'ab'; first: boolean; start: Point; finger: Point; moved: boolean } | null = null;
+  private stuck: Place | null = null;
+  /** The tiles changed and the plan did not follow yet. */
+  private waiting = false;
+  private plannedAt = 0;
+  private planTime = 0;
+
+  constructor(
+    private readonly engine: Engine,
+    private readonly camera: Camera,
+    private readonly meter: Meter,
+    private readonly events: Events,
+    private readonly edge: number,
+  ) {
+    this.handles = new Handles(camera, () => this.targets);
+  }
+
+  /** The start and the finish are the same tile. */
+  get single(): boolean {
+    return this.a.x === this.b.x && this.a.y === this.b.y;
+  }
+
+  get point(): boolean {
+    return this.tool?.shape === Shape.point;
+  }
+
+  pick(tool: Tool | null): void {
+    this.tool = tool;
+    this.clear();
+    this.showUnderground(tool?.underground === 1);
+  }
+
+  /** Forget the tiles. The tool stays. */
+  cancel(): void {
+    this.clear();
+  }
+
+  showUnderground(underground: boolean): void {
+    if (this.underground === underground) return;
+    this.underground = underground;
+    this.events.showUnderground(underground);
+    // the water has another surface there, and the bulldozer another plan
+    if (this.plan) this.select(this.a, this.b);
+  }
+
+  // ---- fingers ----
+
+  tap(x: number, y: number): void {
+    if (!this.tool) return;
+    this.stuck = null;
+    const place = this.locate(...this.camera.toCity(x, y));
+    if (!place) return;
+    if (this.point) this.select(...this.both(this.origin(place)));
+    else if (this.plan) this.select(this.a, this.stick(place));
+    else this.select(...this.both(this.stick(place)));
+  }
+
+  grab(x: number, y: number): boolean {
+    const knob = this.targets && this.handles.hit(x, y);
+    if (!knob) return false;
+    // before there is a finish, the start takes the finish with it
+    const first = !this.point && this.single;
+    this.held = { part: first && knob.part === 'a' ? 'ab' : knob.part, first, start: [x, y], finger: [x, y], moved: false };
+    this.stuck = null;
+    this.handles.grab(knob, x, y);
+    return true;
+  }
+
+  pull(x: number, y: number): void {
+    if (!this.held) return;
+    this.held.finger = [x, y];
+    this.held.moved = true;
+  }
+
+  drop(moved: boolean, x: number, y: number): void {
+    if (!this.held) return;
+    const { first } = this.held;
+    if (moved) this.follow();
+    this.held = null;
+    this.handles.drop();
+    if (this.waiting) this.compute();
+    // a tap on the knob while the finish is open means the tile under it
+    if (!moved && first) this.tap(x, y);
+  }
+
+  /** Once for each frame: the plan follows the finger, and the map moves at the edge. */
+  tick(delta: number, now: number): void {
+    if (!this.held) return;
+    this.scroll(delta);
+    if (this.held.moved) this.follow();
+    if (this.waiting && now - this.plannedAt >= this.planTime * PLAN_SHARE) this.compute();
+  }
+
+  private scroll(delta: number): void {
+    const { finger, start } = this.held!;
+    const [x, y] = this.handles.follow(...finger);
+    const { free } = this.handles;
+    const push = (at: number, low: number, high: number, width: number): number =>
+      at < low + width ? 1 - Math.max(0, at - low) / width : at > high - width ? -(1 - Math.max(0, high - at) / width) : 0;
+    const speed = (at: number, low: number, high: number, own: number, whole: number, went: number): number => {
+      const part = push(at, low, high, HANDLE.edge) || push(own, 0, whole, HANDLE.screenEdge);
+      return part * went < -HANDLE.toward * Math.abs(part) ? part * HANDLE.scroll * delta : 0;
+    };
+    const dx = speed(x, free.left, free.right, finger[0], this.camera.width, finger[0] - start[0]);
+    const dy = speed(y, free.top, free.bottom, finger[1], this.camera.height, finger[1] - start[1]);
+    if (!dx && !dy) return;
+    this.camera.pan(dx, dy);
+    this.held!.moved = true;
+  }
+
+  /** Move the held target to the finger. */
+  private follow(): void {
+    const { part, finger } = this.held!;
+    const [x, y] = this.handles.follow(...finger);
+    const place = this.locate(...this.camera.toCity(x, y), part === 'ab' ? 'a' : part);
+    if (!place) return;
+
+    if (this.point) {
+      const half = this.tool!.size / 2;
+      const away = Math.max(Math.abs(place[0] - this.a.x - half), Math.abs(place[1] - this.a.y - half));
+      if (away >= HANDLE.stickyBuilding) this.move(...this.both(this.origin(place)));
+      return;
+    }
+    const tile = this.stick(place);
+    this.move(part === 'b' ? this.a : tile, part === 'a' ? this.b : tile, part === 'a' ? 'a' : 'b');
+  }
+
+  // ---- tiles ----
+
+  /** The tile under a point of the city, with the part inside it. Outside the
+   * land, the last one on the way from the target `part`. */
+  private locate(x: number, y: number, part?: Part): Point | null {
+    let tile = this.engine.tileAt(x, y);
+
+    if (!tile && part && this.targets) {
+      const corners = this.targets.corners(part);
+      const [fromX, fromY] = [0, 1].map((axis) => corners.reduce((sum, corner) => sum + corner[axis]!, 0) / 4) as Point;
+      const [toX, toY] = [x, y];
+      let [low, high] = [0, 1];
+      for (let turn = 0; turn < 8; turn++) {
+        const middle = (low + high) / 2;
+        const found = this.engine.tileAt(fromX + (toX - fromX) * middle, fromY + (toY - fromY) * middle);
+        if (found) [low, tile] = [middle, found];
+        else high = middle;
+      }
+      [x, y] = [fromX + (toX - fromX) * low, fromY + (toY - fromY) * low];
+    }
+    if (!tile) return null;
+
+    const [top, right, bottom, left] = this.engine.tileCorners(tile.x, tile.y) as [Point, Point, Point, Point];
+    const alongX = [0, 1].map((axis) => (right[axis]! - top[axis]! + bottom[axis]! - left[axis]!) / 2) as Point;
+    const alongY = [0, 1].map((axis) => (left[axis]! - top[axis]! + bottom[axis]! - right[axis]!) / 2) as Point;
+    const [dx, dy] = [x - (top[0] + right[0] + bottom[0] + left[0]) / 4, y - (top[1] + right[1] + bottom[1] + left[1]) / 4];
+    const area = alongX[0] * alongY[1] - alongX[1] * alongY[0] || 1;
+    const inside = (value: number): number => Math.min(0.999, Math.max(0, 0.5 + value / area));
+    return [tile.x + inside(dx * alongY[1] - dy * alongY[0]), tile.y + inside(alongX[0] * dy - alongX[1] * dx)];
+  }
+
+  /** The tile, but the one before while the finger is only a little past its border. */
+  private stick([x, y]: Point): Place {
+    const keep = (at: number, before: number | undefined): number =>
+      before !== undefined && at > before - HANDLE.sticky && at < before + 1 + HANDLE.sticky ? before : Math.floor(at);
+    this.stuck = { x: keep(x, this.stuck?.x), y: keep(y, this.stuck?.y) };
+    return this.whole(this.stuck);
+  }
+
+  /** The first tile of the 2 by 2 section of a highway. */
+  private whole({ x, y }: Place): Place {
+    return this.tool!.tool === Known.highway ? { x: x - (x % 2), y: y - (y % 2) } : { x, y };
+  }
+
+  /** The first tile of a building whose middle is at a place. */
+  private origin([x, y]: Point): Place {
+    const { size } = this.tool!;
+    const limit = (value: number): number => Math.min(this.edge - size, Math.max(0, Math.round(value - size / 2)));
+    return { x: limit(x), y: limit(y) };
+  }
+
+  private both(place: Place): [Place, Place] {
+    return [place, place];
+  }
+
+  private move(a: Place, b: Place, moved: Part = 'b'): void {
+    const same = (one: Place, other: Place): boolean => one.x === other.x && one.y === other.y;
+    [a, b] = this.limit(a, b, moved);
+    if (!same(a, this.a) || !same(b, this.b)) this.place(a, b);
+  }
+
+  /** The land tools take a small area at a time. */
+  private limit(a: Place, b: Place, moved: Part): [Place, Place] {
+    const { tool } = this.tool!;
+    this.limited = false;
+    if (tool < Known.level || tool > Known.lower) return [a, b];
+    const [fixed, free] = moved === 'b' ? [a, b] : [b, a];
+    const near = (value: number, middle: number): number => Math.min(middle + LAND_SIDE - 1, Math.max(middle - LAND_SIDE + 1, value));
+    const kept = { x: near(free.x, fixed.x), y: near(free.y, fixed.y) };
+    this.limited = kept.x !== free.x || kept.y !== free.y;
+    return moved === 'b' ? [a, kept] : [kept, b];
+  }
+
+  private place(a: Place, b: Place): void {
+    [this.a, this.b, this.answers, this.waiting] = [a, b, {}, true];
+    this.aim();
+  }
+
+  private select(a: Place, b: Place): void {
+    this.place(...this.limit(a, b, 'b'));
+    this.compute();
+  }
+
+  private clear(): void {
+    [this.plan, this.targets, this.held, this.answers, this.waiting, this.limited] = [null, null, null, {}, false, false];
+    this.handles.drop();
+    this.version++;
+    this.events.changed();
+  }
+
+  /** Put the handles at the tiles. */
+  private aim(): void {
+    const { size } = this.tool!;
+    const corners = (place: Place): Point[] => {
+      const last = (at: number): number => Math.min(this.edge - 1, at + size - 1);
+      return ([[place.x, place.y], [last(place.x), place.y], [last(place.x), last(place.y)], [place.x, last(place.y)]] as Point[]).map(
+        ([x, y], corner) => this.engine.tileCorners(x, y)[corner]!,
+      );
+    };
+    const [a, b] = [corners(this.a), corners(this.b)];
+    this.targets = {
+      parts: this.point ? ['a'] : ['a', 'b'],
+      size,
+      single: this.single,
+      corners: (part) => (part === 'a' ? a : b),
+      middles: this.targets?.middles ?? new Float64Array(),
+      version: ++this.version,
+    };
+  }
+
+  // ---- plans ----
+
+  private get request(): [number, Place, Place, Answers] {
+    const { tool, size } = this.tool!;
+    // the engine names a building of 3 or 4 tiles by its second tile
+    const place = (at: Place): Place => (this.point && size > 2 ? { x: at.x + 1, y: at.y + 1 } : at);
+    return [tool, place(this.a), place(this.b), { ...this.answers, underground: this.underground && tool === Known.demolish }];
+  }
+
+  private compute(): void {
+    const start = performance.now();
+    const plan = this.engine.plan(...this.request);
+    this.corners = this.engine.planCorners();
+    this.planTime = performance.now() - start;
+    this.plannedAt = start;
+    this.meter.plan.add(this.planTime);
+    this.waiting = false;
+    this.plan = plan;
+    const middles = new Float64Array(plan.tiles.length * 2);
+    for (let tile = 0; tile < plan.tiles.length; tile++) {
+      for (let corner = 0; corner < 8; corner++) middles[tile * 2 + (corner % 2)]! += this.corners[tile * 8 + corner]! / 4;
+    }
+    this.targets!.middles = middles;
+    this.targets!.version = ++this.version;
+    this.events.changed();
+  }
+
+  /** The funds of the city changed while a plan shows. */
+  fundsChanged(funds: number): void {
+    if (this.plan && !this.held && this.plan.state !== PlanState.question && funds < this.plan.cost !== (this.plan.reason === 1)) {
+      if (this.plan.state === PlanState.ready || this.plan.reason === 1) this.compute();
+    }
+  }
+
+  /** The answer to the bridge or the connection of the plan. */
+  answer(value: number): void {
+    if (!this.plan) return;
+    if (this.plan.question === PlanQuestion.bridge) this.answers = { ...this.answers, bridge: value };
+    else if (this.plan.question === PlanQuestion.connection) this.answers = { ...this.answers, connection: value };
+    this.compute();
+  }
+
+  /** Ask again. */
+  forgetAnswers(): void {
+    this.answers = {};
+    this.compute();
+  }
+
+  confirm(): void {
+    const shown = this.plan;
+    if (!this.tool || !shown || shown.state !== PlanState.ready) return;
+    const start = performance.now();
+    // time runs on, so the city can differ from the plan on the screen
+    const now = this.engine.plan(...this.request);
+
+    if (now.state !== PlanState.ready || now.cost !== shown.cost) {
+      this.compute();
+      this.events.say(PLAN_CHANGED);
+      return;
+    }
+
+    const built = this.engine.build(...this.request);
+    this.meter.build.add(performance.now() - start);
+
+    if (built.state === PlanState.ready) {
+      this.clear();
+      // an empty text takes an older message away
+      this.events.say(BUILT_NOTICES[built.notice] ?? '');
+    } else this.events.say(REFUSED_BUILD[built.reason] ?? reasonText(built.reason, this.tool.tool));
+    this.events.built();
+  }
+
+  /** The building that the plan puts on the map, for its picture: its sprite and first tile. */
+  get ghost(): { sprite: number; left: number; bottom: number } | null {
+    const { plan, targets, tool } = this;
+    if (!plan || !targets || !tool || !this.point || tool.tool === Known.tunnel) return null;
+    if (plan.tiles.length !== tool.size ** 2 || this.waiting) return null;
+    const { value } = plan.tiles[0]!;
+    // these change what stands there, and give the old building when they cannot
+    if ((tool.tool === Known.ramp || tool.tool === Known.railToSubway) && plan.state !== PlanState.ready) return null;
+    const corners = targets.corners('a');
+    return { sprite: 1000 + value, left: corners[3]![0], bottom: corners[2]![1] + 1 };
+  }
+}

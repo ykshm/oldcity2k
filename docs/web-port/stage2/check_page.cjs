@@ -149,7 +149,7 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
   let from = await place();
   await touch([[300, 300, 180, 220]], { rest: 150 });
   let to = await place();
-  // 6 pixels go to the slop
+  // 9 pixels go to the slop
   check(near((to.x - from.x) * from.zoom, 120, 8) && near((to.y - from.y) * from.zoom, 80, 8), `drag by 120, 80: moved by ${((to.x - from.x) * from.zoom).toFixed(1)}, ${((to.y - from.y) * from.zoom).toFixed(1)}`);
   await wait(300);
   check(near((await place()).x, to.x, 0.01), 'a finger that rests before it leaves gives no flick');
@@ -215,11 +215,11 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
   // the bars
   for (const name of ['土地', '区画', '交通', '電気水道', '施設']) {
     await press(name);
-    const toast = await page.locator('#toast').textContent();
-    if (toast !== `「${name}」の建設は、次の段階で作ります`) problems.push(`toast: ${toast}`);
+    const title = await page.locator('#sheet.open h2').textContent();
+    if (title !== name) problems.push(`sheet: ${title}`);
   }
   await wait(200);
-  await shot('page-6-toast');
+  await shot('page-6-tools');
   await press('情報');
   await wait(300);
   await shot('page-7-info');
@@ -240,7 +240,7 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
   await press('速い');
   await press('情報');
   await wait(300);
-  await page.getByRole('switch').tap();
+  await page.getByRole('switch', { name: '計測の表示' }).tap();
   await wait(400);
   for (let at = 0; at < 3; at++) await press('縮小').then(() => wait(280));
   await goHome();
@@ -254,7 +254,7 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
   await press('コピー');
   await wait(200);
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  check(copied.split('\n').length === 21 && !copied.includes('NaN'), 'the numbers can be copied');
+  check(copied.split('\n').length === 23 && !copied.includes('NaN'), 'the numbers can be copied');
   console.log(copied);
 
   // after time has passed, the kept pictures match a new paint of everything

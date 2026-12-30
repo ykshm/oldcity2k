@@ -99,6 +99,15 @@ export class Camera implements Place {
     return [this.x + (x - this.middleX) / this.zoom, this.y + (y - this.middleY) / this.zoom];
   }
 
+  toScreen(x: number, y: number): [number, number] {
+    return [(x - this.x) * this.zoom + this.middleX, (y - this.y) * this.zoom + this.middleY];
+  }
+
+  /** The map runs on after a flick. */
+  get flicking(): boolean {
+    return this.flick !== null;
+  }
+
   pan(dx: number, dy: number): void {
     this.x -= dx / this.zoom;
     this.y -= dy / this.zoom;
