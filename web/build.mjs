@@ -1,4 +1,4 @@
-// Makes web/dist: the page, the script, the WebAssembly module, the test city,
+// Makes web/dist: the pages, the scripts, the WebAssembly module, the test city,
 // the packed graphics, and the license files. `npm run build` checks the types first.
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
@@ -60,14 +60,15 @@ rmSync(DIST, { recursive: true, force: true });
 mkdirSync(join(DIST, 'licenses'), { recursive: true });
 buildModule();
 await build({
-  entryPoints: [join(WEB, 'src/main.ts')],
-  outfile: join(DIST, 'main.js'),
+  entryPoints: { main: join(WEB, 'src/main.ts'), 'check-export': join(WEB, 'src/check/export.ts') },
+  outdir: DIST,
   bundle: true,
   minify: true,
   format: 'esm',
   target: ['safari16', 'chrome110'],
 });
 cpSync(join(WEB, 'src/index.html'), join(DIST, 'index.html'));
+cpSync(join(WEB, 'src/check/export.html'), join(DIST, 'check-export.html'));
 cpSync(join(ROOT, 'game/tests/fixtures/cities/generated-128.SC2'), join(DIST, 'generated-128.SC2'));
 pack('graphics.bin', ['masters', 'semantics'], ['pack.json', 'palette.png']);
 // no code reads these yet: animation frames, lightmaps, and interface images

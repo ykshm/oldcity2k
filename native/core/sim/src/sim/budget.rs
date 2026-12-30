@@ -5,10 +5,10 @@
 //! `grant` and `cancel`. The bridge installs the budget of a call as the
 //! current budget of the worker thread, so simulation loops call `checkpoint()`.
 
+use super::clock::Instant;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
-use std::time::Instant;
 
 /// Microseconds since the library started. Only differences are meaningful.
 pub fn now_usec() -> i64 {

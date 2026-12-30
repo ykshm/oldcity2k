@@ -1,12 +1,17 @@
-//! The WebAssembly side of the web version. It uses the core crates without
-//! changes and reads only bytes in memory: `graphics` loads a standalone
-//! (RGBA) graphics pack, `painter` paints the city in full color, `bundle`
-//! reads the packed files of the web build, and `exports` holds the C functions
-//! that TypeScript calls.
+//! The WebAssembly side of the web version. It reads only bytes in memory:
+//! `graphics` loads a standalone (RGBA) graphics pack, `screen` paints the city
+//! for the page and finds what changed, `game` runs the simulation, `painter`
+//! holds the painter settings and the image export, `bundle` reads the packed
+//! files of the web build, and `exports` holds the C functions that TypeScript
+//! calls.
 
 pub mod bundle;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod files;
+pub mod game;
 pub mod graphics;
 pub mod painter;
+pub mod screen;
 
 #[cfg(target_arch = "wasm32")]
 mod exports;

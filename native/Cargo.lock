@@ -2254,6 +2254,7 @@ version = "0.1.0"
 dependencies = [
  "sc2k_assets",
  "sc2k_formats",
+ "sc2k_game",
  "sc2k_render",
  "sc2k_sim",
  "sc2k_view",

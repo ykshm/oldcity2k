@@ -8,7 +8,7 @@
 //! `docs/web-port/stage1/godot_reference.gd` writes them.
 
 use sc2k_view::art::CityArt;
-use std::collections::HashMap;
+use sc2k_web::files;
 use std::path::Path;
 use std::time::Instant;
 
@@ -34,21 +34,8 @@ fn main() {
 }
 
 fn run(arguments: &[String], sprites: bool) -> Result<(), String> {
-    let read = |path: &Path| std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()));
-    let root = Path::new(&arguments[0]);
-    let mut files = HashMap::new();
-
-    for name in std::iter::once("pack.json".to_string())
-        .chain(std::iter::once("palette.png".to_string()))
-        .chain(png_names(root, "masters")?)
-        .chain(png_names(root, "semantics")?)
-    {
-        let bytes = read(&root.join(&name))?;
-        files.insert(name, bytes);
-    }
-
     let started = Instant::now();
-    let masters = sc2k_web::graphics::decode(|path| files.get(path).map(Vec::as_slice))?;
+    let masters = files::masters(Path::new(&arguments[0]))?;
     let decoded = started.elapsed();
     let art = masters.into_art();
     let derived = started.elapsed();
@@ -58,7 +45,7 @@ fn run(arguments: &[String], sprites: bool) -> Result<(), String> {
         return write(output, &sprite_records(&art));
     }
 
-    let city = sc2k_web::open_city(&read(Path::new(&arguments[1]))?)?;
+    let city = sc2k_web::open_city(&files::read(Path::new(&arguments[1]))?)?;
     let view: usize = match arguments.get(3) {
         Some(text) => text.parse().map_err(|_| "The view must be 0, 1 or 2")?,
         None => 2,
@@ -72,7 +59,7 @@ fn run(arguments: &[String], sprites: bool) -> Result<(), String> {
     }
 
     println!(
-        "{} x {}: decode {:?}, derive {:?}, paint {:?}",
+        "{} x {}: read and decode {:?}, derive {:?}, paint {:?}",
         painter.width,
         painter.height,
         decoded,
@@ -92,18 +79,6 @@ fn run(arguments: &[String], sprites: bool) -> Result<(), String> {
 
 fn write(path: &str, bytes: &[u8]) -> Result<(), String> {
     std::fs::write(path, bytes).map_err(|error| format!("{path}: {error}"))
-}
-
-/// The pack paths of the PNG files in one folder of the pack.
-fn png_names(root: &Path, folder: &str) -> Result<Vec<String>, String> {
-    let entries = std::fs::read_dir(root.join(folder)).map_err(|error| format!("{folder}: {error}"))?;
-
-    Ok(entries
-        .flatten()
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| name.ends_with(".png"))
-        .map(|name| format!("{folder}/{name}"))
-        .collect())
 }
 
 /// Each sprite by ID: the ID, width and height, the index pixels, then the art

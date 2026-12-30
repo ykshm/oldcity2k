@@ -1,4 +1,6 @@
-import { Engine } from './engine';
+// The image export in the browser. docs/web-port/stage1/check_web.cjs compares
+// it with the native and the Godot image.
+import { Engine } from '../engine';
 
 const LARGE = 2;
 const BAND_ROWS = 128;
@@ -31,8 +33,8 @@ async function show(): Promise<void> {
   );
   await step('decode', '画像を展開しています', () => engine.decodeGraphics(graphics));
   await step('derive', '縮小した画像を作っています', () => engine.deriveGraphics());
-  await step('city', '都市を開いています', () => engine.openCity(city));
-  const size = await step('prepare', '描画の準備をしています', () => engine.openPainter(LARGE));
+  await step('city', '都市を開いています', () => engine.openCity(city, 1));
+  const size = await step('prepare', '描画の準備をしています', () => engine.openExport(LARGE));
 
   canvas.width = size.width;
   canvas.height = size.height;
@@ -42,7 +44,7 @@ async function show(): Promise<void> {
   await step('paint', '描いています', async () => {
     for (let top = 0; top < size.height; top += BAND_ROWS) {
       const rows = Math.min(BAND_ROWS, size.height - top);
-      context.putImageData(engine.paintRows(top, rows, size.width), 0, top);
+      context.putImageData(engine.exportRows(top, rows, size.width), 0, top);
       await breathe();
     }
   });

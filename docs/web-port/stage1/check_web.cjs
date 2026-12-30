@@ -2,6 +2,8 @@
 // with the native output.
 //
 // node check_web.cjs <web/dist> <native .rgba file> <screenshot.png> [runs]
+//
+// It opens check-export.html, the page of the image export (index.html before stage 2).
 const { chromium } = require('playwright');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
@@ -36,7 +38,7 @@ const server = http.createServer((request, response) => {
     page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
     page.on('response', (response) => response.status() >= 400 && problems.push(`HTTP ${response.status()} ${response.url()}`));
     page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()}`));
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/check-export.html`);
     await page.waitForFunction(() => document.documentElement.dataset.state, null, { timeout: 60000 });
     const result = await page.evaluate(() => {
       const canvas = document.querySelector('#city');

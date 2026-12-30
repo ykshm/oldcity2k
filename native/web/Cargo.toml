@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 publish = false
-description = "The WebAssembly bridge of the web version: standalone graphics, the full-color city painter, and C exports"
+description = "The WebAssembly bridge of the web version: standalone graphics, the full-color city painter, the game session, and C exports"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -13,9 +13,14 @@ crate-type = ["cdylib", "rlib"]
 name = "render_city"
 path = "src/bin/render_city.rs"
 
+[[bin]]
+name = "simulate_city"
+path = "src/bin/simulate_city.rs"
+
 [dependencies]
 sc2k_formats = { path = "../core/formats" }
 sc2k_assets = { path = "../core/assets" }
 sc2k_sim = { path = "../core/sim" }
+sc2k_game = { path = "../core/game" }
 sc2k_render = { path = "../core/render" }
 sc2k_view = { path = "../core/view" }

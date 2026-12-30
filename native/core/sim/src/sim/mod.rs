@@ -4,6 +4,7 @@ pub mod budget;
 pub mod bytes;
 pub mod city;
 pub mod civic;
+pub mod clock;
 pub mod data_maps;
 pub mod disasters;
 pub mod economy;
