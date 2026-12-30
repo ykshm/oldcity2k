@@ -1,0 +1,112 @@
+# The calls of check_manage.cjs and `manage_city run`, on the city of `manage_city prepare`.
+show
+# taxes and fundings, tried first and then set
+rates 9 5 12 0 0 80 90 100 70 60 100 50 100 90 40 100
+show
+set 0
+rates 40 -3 9 55 55 101 -1 100 100 100 100 100 100 100 100 100
+set 0
+ordinance 0 1
+ordinance 3 1
+ordinance 8 1
+ordinance 17 1
+ordinance 3 0
+issue
+issue
+issue
+show
+repay
+tax 4 13
+tax 7 99
+# the milestone offers a military base within a month; this one is taken
+accepts 1
+days 60
+show
+reopen
+# the annual budget gets other rates
+rates 3 4 5 0 0 60 100 100 100 100 80 100 100 100 100 100
+days 300
+show
+tax -1 6
+ordinance 17 0
+days 40
+set 1
+days 300
+reopen
+show
+repay
+repay
+repay
+allow 0
+# units need a disaster
+send 0 60 60
+disaster 1 64 64
+send 0 60 60
+send 0 61 66
+send 1 50 53
+send 1 61 67
+send 1 70 70
+send 2 50 50
+send 2 50 52
+send 0 200 5
+show
+reopen
+send 1 62 67
+send 0 62 66
+send 2 50 54
+show
+ticks 20
+recall
+send 1 61 66
+show
+days 5
+disaster 2 64 64
+ticks 30
+reopen
+days 5
+disaster 4 64 64
+ticks 40
+disaster 5 64 64
+days 5
+disaster 6 64 64
+send 0 64 64
+days 5
+disaster 7 64 64
+days 5
+speed 5
+disaster 8 64 64
+ticks 100
+send 2 66 66
+reopen
+days 5
+disaster 9 64 64
+ticks 60
+disaster 10 64 64
+ticks 60
+disaster 11 64 64
+ticks 60
+disaster 12 64 64
+ticks 60
+disaster 14 64 64
+ticks 60
+disaster 15 64 64
+ticks 60
+disaster 16 64 64
+ticks 60
+disaster 17 64 64
+ticks 60
+disaster 18 64 64
+days 20
+allow 1
+speed 4
+show
+# riots do not end without the police
+disaster 3 64 64
+send 0 93 58
+send 0 92 57
+ticks 200
+disaster 13 64 64
+ticks 200
+reopen
+ticks 20
+show

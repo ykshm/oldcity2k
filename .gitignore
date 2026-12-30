@@ -39,3 +39,4 @@ ghidra/
 # Web build output
 /web/dist/
 /web/node_modules/
+.claude/worktrees/

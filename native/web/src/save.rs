@@ -3,6 +3,7 @@
 //! stopped. The original file has no place for a running disaster, a waiting
 //! question, the random states, and the time of the day.
 
+use crate::emergency::Units;
 use sc2k_game::clock::DaySchedule;
 use sc2k_game::session::{Session, city_from_document};
 use sc2k_game::speed::SpeedState;
@@ -29,6 +30,8 @@ pub const SUMMARY_VALUES: usize = 7;
 const STATE_MAGIC: u64 = u64::from_le_bytes(*b"RSSTATE1");
 /// The magic, the hash of the city file, and the hash of all bytes before it.
 const STATE_WORDS: usize = 3;
+/// More than one station on each tile of the map.
+const MOST_UNITS: i64 = ORIGINAL_EDGE as i64 * ORIGINAL_EDGE as i64;
 const QUESTIONS: [&str; 4] = ["", "annual_budget", "military_proposal", "military_notice"];
 
 /// The document of a city file of the original game, or of this one. An error
@@ -80,9 +83,9 @@ pub fn summary(bytes: &[u8]) -> Result<Vec<f64>, String> {
 }
 
 /// The state of `session` beside the bytes of its city file.
-pub fn capture(session: &mut Session, city: &[u8]) -> Vec<u8> {
+pub fn capture(session: &mut Session, units: &mut Units, city: &[u8]) -> Vec<u8> {
     let mut words = Words::default();
-    exchange(session, &mut words);
+    exchange(session, units, &mut words);
     let mut bytes: Vec<u8> = [STATE_MAGIC, hash(city)]
         .into_iter()
         .chain(words.values.into_iter().map(|value| value as u64))
@@ -95,7 +98,7 @@ pub fn capture(session: &mut Session, city: &[u8]) -> Vec<u8> {
 
 /// Give `session`, which just opened `city`, the state that `capture` made
 /// beside it. False, and no change, for a state of another file or version.
-pub fn restore(session: &mut Session, city: &[u8], state: &[u8]) -> bool {
+pub fn restore(session: &mut Session, units: &mut Units, city: &[u8], state: &[u8]) -> bool {
     let words: Vec<u64> = state
         .chunks_exact(8)
         .map(|word| u64::from_le_bytes(word.try_into().expect("eight bytes")))
@@ -118,7 +121,7 @@ pub fn restore(session: &mut Session, city: &[u8], state: &[u8]) -> bool {
         reads: true,
         at: 0,
     };
-    exchange(session, &mut words);
+    exchange(session, units, &mut words);
 
     true
 }
@@ -170,7 +173,7 @@ impl Words {
 /// a new page starts anew: the undo, the revisions, and the time of the traffic
 /// report, which counts on the clock of the old page. The patterns name every
 /// field, so a field that upstream adds stops the build here.
-fn exchange(session: &mut Session, words: &mut Words) {
+fn exchange(session: &mut Session, units: &mut Units, words: &mut Words) {
     let randoms = &mut session.randoms;
     words.int(&mut randoms.random.state);
     words.int(&mut randoms.lfsr.state);
@@ -290,4 +293,23 @@ fn exchange(session: &mut Session, words: &mut Words) {
     }
 
     arcology_launch_sites.iter_mut().for_each(|site| words.point(site));
+
+    // a state from before the units has no words here, which reads as zeros
+    let Units { epoch, last, sent } = units;
+    words.int(epoch);
+    last.iter_mut().for_each(|unit| words.int(unit));
+
+    for sent in sent {
+        let mut count = sent.len() as i64;
+        words.int(&mut count);
+
+        if words.reads {
+            *sent = vec![(0, Vec2i::ZERO); count.clamp(0, MOST_UNITS) as usize];
+        }
+
+        for (unit, point) in sent {
+            words.int(unit);
+            words.point(point);
+        }
+    }
 }

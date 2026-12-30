@@ -6,12 +6,15 @@
 //!
 //! The module has one thread, so its state is thread-local.
 
+use crate::data_map;
+use crate::finance::{self, Rates};
 use crate::founding::{Draft, Terrain};
 use crate::game::Game;
 use crate::graphics::{self, Masters};
 use crate::painter::{Painter, Use};
 use crate::save;
 use crate::screen::{self, Screen};
+use crate::statistics;
 use crate::tools::{self, Plan, Request};
 use sc2k_render::Rect;
 use sc2k_sim::sim::geom::Vec2i;
@@ -35,6 +38,7 @@ struct State {
     /// The results that the page reads after a call.
     pixels: Vec<u8>,
     file: Vec<u8>,
+    map: Vec<u8>,
     regions: Vec<[i32; 2]>,
     numbers: Vec<f64>,
     tiles: Vec<[i32; 5]>,
@@ -263,6 +267,249 @@ pub extern "C" fn rs_set_speed(speed: i32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_answer(accept: i32) -> i32 {
     run(|state| state.game()?.answer(accept != 0))
+}
+
+/// Put what the question is about in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_question() -> i32 {
+    run(|state| {
+        state.numbers = state.game()?.question_facts().to_vec();
+
+        Ok(())
+    })
+}
+
+/// Read sixteen little-endian i32 rates, or none for the rates of the city.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+unsafe fn wanted_rates(ptr: *const u8, len: usize) -> Result<Option<Rates>, String> {
+    // SAFETY: the caller promises the range.
+    let (words, rest) = unsafe { input(ptr, len) }.as_chunks::<4>();
+
+    if words.is_empty() && rest.is_empty() {
+        return Ok(None);
+    }
+
+    let rates: Vec<i32> = words.iter().map(|word| i32::from_le_bytes(*word)).collect();
+    let rates = Rates::try_from(rates).map_err(|_| "The budget needs sixteen rates")?;
+
+    Ok(Some(rates))
+}
+
+/// Put the budget in the numbers, as it would be with these rates. The city
+/// stays as it is.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_budget(ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: the caller promises the range.
+    let wanted = unsafe { wanted_rates(ptr, len) };
+
+    run(|state| {
+        let city = &state.game()?.session.city;
+        state.numbers = finance::report(city, &finance::rates(city, wanted?));
+
+        Ok(())
+    })
+}
+
+/// Put the twelve months of each budget item in the numbers.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_budget_months(ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: the caller promises the range.
+    let wanted = unsafe { wanted_rates(ptr, len) };
+
+    run(|state| {
+        let city = &state.game()?.session.city;
+        state.numbers = finance::months(city, &finance::rates(city, wanted?));
+
+        Ok(())
+    })
+}
+
+/// Set the rates, and whether the years pass without the question.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_budget_set(ptr: *const u8, len: usize, automatic: i32) -> i32 {
+    // SAFETY: the caller promises the range.
+    let wanted = unsafe { wanted_rates(ptr, len) };
+
+    run(|state| state.game()?.set_budget(wanted?, automatic != 0))
+}
+
+/// Answer the annual budget with the rates of the new year.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_budget_answer(ptr: *const u8, len: usize, automatic: i32) -> i32 {
+    // SAFETY: the caller promises the range.
+    let wanted = unsafe { wanted_rates(ptr, len) };
+
+    run(|state| state.game()?.answer_budget(wanted?, automatic != 0))
+}
+
+/// Put the ordinances in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_ordinances() -> i32 {
+    run(|state| {
+        state.numbers = finance::ordinance_list(&state.game()?.session.city)?;
+
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_ordinance_set(ordinance: i32, enabled: i32) -> i32 {
+    run(|state| state.game()?.set_ordinance(ordinance.into(), enabled != 0))
+}
+
+/// Put the bonds in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_bonds() -> i32 {
+    run(|state| {
+        state.numbers = finance::bond_list(&state.game()?.session.city)?;
+
+        Ok(())
+    })
+}
+
+/// Issue a bond with 1, or repay the oldest with 0. The number is 0, or why
+/// the bank refuses.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_bond_change(issue: i32) -> i32 {
+    run(|state| {
+        state.numbers = vec![state.game()?.change_bonds(issue != 0)? as f64];
+
+        Ok(())
+    })
+}
+
+/// Put the sixteen histories in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_graphs() -> i32 {
+    run(|state| {
+        state.numbers = statistics::graphs(&state.game()?.session.city)?;
+
+        Ok(())
+    })
+}
+
+/// Put the residents by age in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_population() -> i32 {
+    run(|state| {
+        state.numbers = statistics::population(&state.game()?.session.city);
+
+        Ok(())
+    })
+}
+
+/// Put the industries in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_industries() -> i32 {
+    run(|state| {
+        state.numbers = statistics::industries(&state.game()?.session.city);
+
+        Ok(())
+    })
+}
+
+/// Set the extra tax of an industry, or of all with -1.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_industry_tax(industry: i32, rate: i32) -> i32 {
+    run(|state| state.game()?.set_industry_tax(industry.into(), rate.into()))
+}
+
+/// Put the neighbor cities in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_neighbors() -> i32 {
+    run(|state| {
+        state.numbers = statistics::neighbor_cities(&state.game()?.session.city);
+
+        Ok(())
+    })
+}
+
+/// Make a data map, 0 through 17. `rs_map_ptr` and `rs_map_len` give one byte
+/// for each tile, at `x * edge + y`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_map(kind: usize) -> i32 {
+    run(|state| {
+        state.map = data_map::values(&state.game()?.session.city, kind)?;
+
+        Ok(())
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_map_ptr() -> *const u8 {
+    STATE.with_borrow(|state| state.map.as_ptr())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_map_len() -> usize {
+    STATE.with_borrow(|state| state.map.len())
+}
+
+/// Put the running disaster and the units in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_emergency() -> i32 {
+    run(|state| {
+        state.numbers = state.game()?.emergency()?;
+
+        Ok(())
+    })
+}
+
+/// Start a disaster, 1 through 18. (x, y) is the tile in the middle of the
+/// page. The number is 1, or 0 when the city has no place for it.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_disaster_start(disaster: i32, x: i32, y: i32) -> i32 {
+    run(|state| {
+        let started = state.game()?.start_disaster(disaster.into(), Vec2i::new(x.into(), y.into()))?;
+        state.numbers = vec![f64::from(u8::from(started))];
+
+        Ok(())
+    })
+}
+
+/// Let disasters come by themselves with 1, or not with 0.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_disasters_allow(allow: i32) -> i32 {
+    run(|state| {
+        state.game()?.allow_disasters(allow != 0);
+
+        Ok(())
+    })
+}
+
+/// Send a unit to a tile: 0 police, 1 fire, 2 military. The numbers are the
+/// reason of a refusal or 0, the unit, the count of units, and the sounds.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_unit_send(kind: usize, x: i32, y: i32) -> i32 {
+    run(|state| {
+        state.numbers = state.game()?.send_unit(kind, Vec2i::new(x.into(), y.into()));
+
+        Ok(())
+    })
+}
+
+/// Take all units off the map.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_units_recall() -> i32 {
+    run(|state| {
+        state.game()?.recall_units();
+
+        Ok(())
+    })
 }
 
 /// Put what happened since the last call in the numbers, and forget it.

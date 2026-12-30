@@ -1,7 +1,9 @@
 //! The open city and its clock. The page passes the time of each frame, and
 //! every value that it shows is a number.
 
+use crate::emergency::{self, Units};
 use crate::events::{self, Events, Kind};
+use crate::finance::{self, Rates};
 use crate::painter::ALL_ALTITUDES;
 use crate::query;
 use crate::save;
@@ -9,7 +11,7 @@ use crate::tools::{self, Connection, Plan, Request, State};
 use sc2k_game::session::Session;
 use sc2k_game::speed::{AFRICAN_SWALLOW, PAUSED};
 use sc2k_game::values::{ints, items};
-use sc2k_sim::sim::economy::budget;
+use sc2k_sim::sim::economy::{BANKRUPTCY_LIMIT, budget};
 use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::ids::building_tile_ids::DEVELOPED_FIRST;
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, DAYS_PER_YEAR};
@@ -34,6 +36,9 @@ pub struct Game {
     /// The base ticks, days and disaster ticks of the last `advance`.
     steps: [usize; 3],
     last_build: Option<LastBuild>,
+    units: Units,
+    /// The tools and whether the city has them, as the page last heard.
+    tools: Vec<(i64, bool)>,
 }
 
 /// What the undo of the last edit needs besides `Session::undo`.
@@ -55,10 +60,12 @@ impl Game {
         session.with_engine(|engine| engine.refresh_city_status());
 
         Self {
+            tools: tools::available(&session),
             session,
             events: Events::default(),
             steps: [0; 3],
             last_build: None,
+            units: Units::default(),
         }
     }
 
@@ -66,7 +73,8 @@ impl Game {
     /// of another file leaves the city as `open` makes it, and gives false.
     pub fn resume(bytes: &[u8], state: &[u8], seed: i64) -> Result<(Self, bool), String> {
         let mut game = Self::open(bytes, seed)?;
-        let restored = save::restore(&mut game.session, bytes, state);
+        let restored = save::restore(&mut game.session, &mut game.units, bytes, state);
+        game.tools = tools::available(&game.session);
 
         Ok((game, restored))
     }
@@ -82,6 +90,7 @@ impl Game {
 
         if self.steps[1..] != [0, 0] {
             self.last_build = None;
+            self.find_new_tools();
         }
 
         checked(result.ok, result.error)
@@ -105,14 +114,62 @@ impl Game {
         }
     }
 
+    /// Tell the page of each tool that the city did not have before.
+    fn find_new_tools(&mut self) {
+        let now = tools::available(&self.session);
+        let day = self.session.city.age_in_days();
+
+        for ((tool, has), (_, had)) in now.iter().zip(&self.tools) {
+            if *has && !had {
+                self.events.push(Kind::Tool, day, vec![*tool]);
+            }
+        }
+
+        self.tools = now;
+    }
+
+    /// The question and what it is about: the reason of an end, as the event
+    /// tells it; the type of the military base, 1 when no land fits; its place
+    /// and size, when it is on land; the residents and the funds.
+    pub fn question_facts(&self) -> [f64; 9] {
+        let (question, engine) = (self.question(), &self.session.engine);
+        let (population, funds) = (self.session.city.population(), self.session.city.funds());
+        let reason = match (question, self.session.speed.terminal_blocked) {
+            (4, false) => 2,
+            (4, true) if engine.scenario.is_none() || funds < BANKRUPTCY_LIMIT => 1,
+            (4, true) => 3,
+            _ => 0,
+        };
+        let site = engine.pending_military_site;
+        let on_land = question == 3 && site.has_area();
+        let place = if on_land { site.position } else { Vec2i::NONE };
+        let size = if on_land { site.size } else { Vec2i::ZERO };
+        let base = if question == 3 { engine.pending_military_base_type } else { 0 };
+
+        [question, reason, base, place.x, place.y, size.x, size.y, population, funds].map(|value| value as f64)
+    }
+
     /// Answer the question. `accept` takes the military base; the budget keeps
     /// its rates.
     pub fn answer(&mut self, accept: bool) -> Result<(), String> {
+        let rates = finance::rates(&self.session.city, None);
+
+        self.resolve(accept, &rates, self.session.city.auto_budget_enabled())
+    }
+
+    /// Answer the annual budget with rates for the new year. `automatic` stops
+    /// the question in the next years.
+    pub fn answer_budget(&mut self, wanted: Option<Rates>, automatic: bool) -> Result<(), String> {
+        checked(self.question() == 1, "The annual budget does not wait for an answer".into())?;
+        let rates = finance::rates(&self.session.city, wanted);
+
+        self.resolve(true, &rates, automatic)
+    }
+
+    fn resolve(&mut self, accept: bool, funding: &Rates, automatic: bool) -> Result<(), String> {
         let question = self.question();
-        let funding = budget::funding_values(&self.session.city);
-        let automatic = self.session.city.auto_budget_enabled();
         let result = self.session.with_speed(|speed| match question {
-            1 => speed.resolve_annual_budget(&funding, automatic),
+            1 => speed.resolve_annual_budget(funding, automatic),
             2 => speed.resolve_military_proposal(accept),
             3 => speed.resolve_military_notice(),
             _ => {
@@ -121,11 +178,84 @@ impl Game {
             }
         });
         self.events.record(&result, &self.session.city);
+        self.changed();
+        self.find_new_tools();
+
+        checked(matches!(question, 0 | 4) || result.ok, result.error)
+    }
+
+    /// The city changed outside the days and the edits of tools.
+    fn changed(&mut self) {
         self.session.revision += 1;
         self.session.map_revision += 1;
         self.last_build = None;
+    }
 
-        checked(matches!(question, 0 | 4) || result.ok, result.error)
+    /// Set the taxes and the fundings, which count from the next month on.
+    pub fn set_budget(&mut self, wanted: Option<Rates>, automatic: bool) -> Result<(), String> {
+        let rates = finance::rates(&self.session.city, wanted);
+        let result = budget::set_funding(&mut self.session.city, &rates, automatic);
+        self.changed();
+
+        checked(result.base.ok, result.base.error)
+    }
+
+    pub fn set_ordinance(&mut self, ordinance: i64, enabled: bool) -> Result<(), String> {
+        let result = finance::set_ordinance(&mut self.session.city, ordinance, enabled);
+        self.changed();
+        // a plant that comes back with the end of its ban is no news
+        self.tools = tools::available(&self.session);
+
+        result
+    }
+
+    /// Issue a bond, or repay the oldest. Gives 0, or why the bank refuses.
+    pub fn change_bonds(&mut self, issue: bool) -> Result<i64, String> {
+        self.changed();
+
+        finance::change_bonds(&mut self.session.city, issue)
+    }
+
+    pub fn set_industry_tax(&mut self, industry: i64, rate: i64) -> Result<(), String> {
+        self.changed();
+
+        finance::set_industry_tax(&mut self.session.city, industry, rate)
+    }
+
+    /// The running disaster and the units.
+    pub fn emergency(&self) -> Result<Vec<f64>, String> {
+        emergency::status(&self.session)
+    }
+
+    /// Start a disaster. False when the city has no place for it.
+    pub fn start_disaster(&mut self, disaster: i64, center: Vec2i) -> Result<bool, String> {
+        let Some((point, result)) = emergency::begin(&mut self.session, disaster, center)? else {
+            return Ok(false);
+        };
+        let day = self.session.city.age_in_days();
+        self.events.push(Kind::DisasterStart, day, vec![disaster, point.x, point.y]);
+        self.events.record(&result, &self.session.city);
+        self.changed();
+
+        Ok(true)
+    }
+
+    /// Whether disasters come by themselves. The player can start one all the same.
+    pub fn allow_disasters(&mut self, allow: bool) {
+        self.session.city.set_misc_u32(sc2misc_layout::NO_DISASTERS, i64::from(!allow));
+        self.changed();
+    }
+
+    /// Send a police, fire or military unit, 0 to 2, to a tile.
+    pub fn send_unit(&mut self, kind: usize, tile: Vec2i) -> Vec<f64> {
+        self.changed();
+
+        emergency::send(&mut self.session, &mut self.units, kind, tile)
+    }
+
+    pub fn recall_units(&mut self) {
+        emergency::recall(&mut self.session, &mut self.units);
+        self.changed();
     }
 
     /// The numbers that the page shows. `web/src/engine.ts` names them.
@@ -251,7 +381,7 @@ impl Game {
             let day = self.session.city.age_in_days();
 
             for notice in ints(&result, "notice_ids") {
-                self.events.push(Kind::Notice, day, vec![i64::from(notice)]);
+                self.events.push(Kind::Notice, day, vec![i64::from(notice), 0]);
             }
 
             for sound in items(&result, "sound_events") {
@@ -273,7 +403,7 @@ impl Game {
 
     /// What `resume` needs beside `city`, the bytes of the last `save`.
     pub fn save_state(&mut self, city: &[u8]) -> Vec<u8> {
-        save::capture(&mut self.session, city)
+        save::capture(&mut self.session, &mut self.units, city)
     }
 }
 

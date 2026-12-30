@@ -20,6 +20,28 @@ interface Exports extends WebAssembly.Exports {
   rs_advance(delta: number, now: number): number;
   rs_set_speed(speed: number): number;
   rs_answer(accept: number): number;
+  rs_question(): number;
+  rs_budget(rates: number, length: number): number;
+  rs_budget_months(rates: number, length: number): number;
+  rs_budget_set(rates: number, length: number, automatic: number): number;
+  rs_budget_answer(rates: number, length: number, automatic: number): number;
+  rs_ordinances(): number;
+  rs_ordinance_set(ordinance: number, enabled: number): number;
+  rs_bonds(): number;
+  rs_bond_change(issue: number): number;
+  rs_graphs(): number;
+  rs_population(): number;
+  rs_industries(): number;
+  rs_industry_tax(industry: number, rate: number): number;
+  rs_neighbors(): number;
+  rs_map(kind: number): number;
+  rs_map_ptr(): number;
+  rs_map_len(): number;
+  rs_emergency(): number;
+  rs_disaster_start(disaster: number, x: number, y: number): number;
+  rs_disasters_allow(allow: number): number;
+  rs_unit_send(kind: number, x: number, y: number): number;
+  rs_units_recall(): number;
   rs_events(): number;
   rs_new_terrain(ocean: number, river: number, hills: number, water: number, trees: number, seed: number): number;
   rs_new_picture(view: number): number;
@@ -99,8 +121,8 @@ export type Status = Record<(typeof STATUS)[number], number>;
 
 // The kinds and values of native/web/src/events.rs. `day` is the age of the city.
 const EVENTS = {
-  1: ['notice', 'id'],
-  2: ['news', 'story', 'argument'],
+  1: ['notice', 'id', 'amount'],
+  2: ['news', 'story', 'argument', 'x', 'y'],
   3: ['sound', 'id', 'plays', 'thing', 'x', 'y'],
   4: ['effect', 'earthquake', 'x', 'y', 'sprite', 'offsetX', 'offsetY', 'flip', 'frame', 'altitude', 'frames', 'frameMs', 'distance', 'depthX', 'depthY'],
   5: ['center', 'x', 'y'],
@@ -111,6 +133,7 @@ const EVENTS = {
   10: ['question', 'question'],
   11: ['disasterStart', 'disaster', 'x', 'y'],
   12: ['disasterEnd', 'disaster'],
+  13: ['tool', 'tool'],
 } as const;
 type Events = typeof EVENTS;
 type EventOf<Row> = Row extends readonly [infer Kind, ...infer Names extends string[]]
@@ -120,6 +143,170 @@ type EventOf<Row> = Row extends readonly [infer Kind, ...infer Names extends str
 export type CityEvent = { [Key in keyof Events]: EventOf<Events[Key]> }[keyof Events];
 
 export const GameOver = { bankruptcy: 1, won: 2, lost: 3 } as const;
+
+// the order of Game::question_facts in native/web/src/game.rs
+const QUESTION = ['question', 'reason', 'base', 'x', 'y', 'width', 'height', 'population', 'funds'] as const;
+/** What the question of `status()` is about. */
+export type QuestionFacts = Record<(typeof QUESTION)[number], number>;
+
+export const MilitaryBase = { noSite: 1, army: 2, airForce: 3, navy: 4, missiles: 5 } as const;
+
+/** The order of the sixteen budget items, and of the rates. */
+export const BUDGET_ITEMS = [
+  'homesTax',
+  'commerceTax',
+  'industryTax',
+  'ordinances',
+  'bonds',
+  'police',
+  'fire',
+  'health',
+  'schools',
+  'colleges',
+  'roads',
+  'highways',
+  'bridges',
+  'rails',
+  'subways',
+  'tunnels',
+] as const;
+export type BudgetItemName = (typeof BUDGET_ITEMS)[number];
+/** The highest rate of the first three items. The fundings go to 100, and the
+ * ordinances and the bonds have no rate that the player sets. */
+export const HIGHEST_TAX = 22;
+export const HIGHEST_INDUSTRY_TAX = 20;
+
+// the order of finance::report in native/web/src/finance.rs
+const BUDGET = ['automatic', 'yearEnd', 'months', 'funds', 'yearToDate', 'estimate', 'settledFunds'] as const;
+const BUDGET_ITEM = ['base', 'rate', 'yearToDate', 'estimate'] as const;
+export type BudgetItem = Record<(typeof BUDGET_ITEM)[number], number>;
+/** The dollars of the year. Income is positive and spending negative. */
+export interface Budget extends Record<(typeof BUDGET)[number], number> {
+  items: Record<BudgetItemName, BudgetItem>;
+}
+const BUDGET_MONTH = ['base', 'rate', 'amount'] as const;
+export type BudgetMonth = Record<(typeof BUDGET_MONTH)[number], number>;
+
+// the order of finance::ordinance_list
+const ORDINANCES = ['yearly', 'yearToDate', 'estimate'] as const;
+export interface Ordinances extends Record<(typeof ORDINANCES)[number], number> {
+  /** `yearly` is what the ordinance brings or costs in a year, on or off. */
+  items: { enabled: boolean; yearly: number }[];
+}
+
+// the order of finance::bond_list
+const BONDS = ['count', 'averageRate', 'yearlyInterest', 'offeredRate', 'credit', 'cityValue', 'issueRefusal', 'repayRefusal', 'amount'] as const;
+export interface Bonds extends Record<(typeof BONDS)[number], number> {
+  /** The rate of each bond in percent, the oldest first. */
+  rates: number[];
+}
+export const BondRefusal = { none: 0, credit: 1, mostBonds: 2, noBonds: 3, funds: 4 } as const;
+
+/** The order of the sixteen graphs. */
+export const GRAPHS = [
+  'citySize',
+  'residents',
+  'commerce',
+  'industry',
+  'traffic',
+  'pollution',
+  'landValue',
+  'crime',
+  'power',
+  'water',
+  'health',
+  'education',
+  'unemployment',
+  'nationalProduct',
+  'nationalPopulation',
+  'federalRate',
+] as const;
+/** The newest value comes first. */
+export interface Graph {
+  /** 12 months */
+  year: number[];
+  /** 20 half years */
+  decade: number[];
+  /** 20 steps of five years */
+  century: number[];
+}
+const GRAPH_VALUES = 52;
+
+// the order of statistics::population in native/web/src/statistics.rs
+const POPULATION = ['zones', 'arcologies', 'workforcePercent', 'workforceLifeExpectancy', 'workforceEducation'] as const;
+const COHORT = ['residents', 'lifeExpectancy', 'education'] as const;
+export interface Population extends Record<(typeof POPULATION)[number], number> {
+  /** The ages 0 to 4, 5 to 9, and so on to 95. */
+  cohorts: Record<(typeof COHORT)[number], number>[];
+}
+
+const INDUSTRY = ['share', 'tax', 'demand'] as const;
+export interface Industries {
+  /** The budget rate of all industry. The tax of one industry adds to it. */
+  taxRate: number;
+  items: Record<(typeof INDUSTRY)[number], number>[];
+}
+
+const NEIGHBOR = ['side', 'name', 'population', 'value'] as const;
+export interface Neighbors {
+  /** In thousands. */
+  nationalPopulation: number;
+  /** `name` is a number, or 0 for the ocean. The sides are 0 high x, 1 high y, 2 low x, 3 low y. */
+  cities: Record<(typeof NEIGHBOR)[number], number>[];
+}
+
+/** The data maps. docs/web-port/stage4.md lists their values. */
+export const DataMap = {
+  structures: 0,
+  zones: 1,
+  roads: 2,
+  rails: 3,
+  traffic: 4,
+  power: 5,
+  water: 6,
+  density: 7,
+  growth: 8,
+  crime: 9,
+  policePower: 10,
+  policeStations: 11,
+  pollution: 12,
+  landValue: 13,
+  firePower: 14,
+  fireStations: 15,
+  schools: 16,
+  colleges: 17,
+} as const;
+export type DataMap = (typeof DataMap)[keyof typeof DataMap];
+
+export const Unit = { police: 0, fire: 1, military: 2 } as const;
+export type Unit = (typeof Unit)[keyof typeof Unit];
+// the order of emergency::status in native/web/src/emergency.rs
+const EMERGENCY = [
+  'disaster',
+  'x',
+  'y',
+  'disastersOff',
+  'canSend',
+  'nationalGuard',
+  'police',
+  'policeSent',
+  'fire',
+  'fireSent',
+  'military',
+  'militarySent',
+] as const;
+export interface Emergency extends Record<(typeof EMERGENCY)[number], number> {
+  /** The units on the map. */
+  units: { kind: number; x: number; y: number }[];
+}
+export interface Sending {
+  /** Why the unit does not go, as the reason of a plan, or 0. */
+  reason: number;
+  /** The number of the unit, from 1. */
+  unit: number;
+  count: number;
+  sounds: number[];
+}
 
 // the order of save::summary in native/web/src/save.rs
 const SUMMARY = ['year', 'month', 'population', 'funds', 'difficulty', 'inDisaster', 'scenario'] as const;
@@ -377,9 +564,142 @@ export class Engine {
     this.call(() => this.wasm.rs_set_speed(speed));
   }
 
-  /** Answer the question of `status()`. The budget keeps its rates. */
+  /** Answer the question of `status()`. The budget keeps its rates; `answerBudget` changes them. */
   answer(accept: boolean): void {
     this.call(() => this.wasm.rs_answer(Number(accept)));
+  }
+
+  /** What the question of `status()` is about. */
+  question(): QuestionFacts {
+    this.call(() => this.wasm.rs_question());
+    return named(QUESTION, this.numbers());
+  }
+
+  /** Answer the annual budget with sixteen rates for the new year. With `automatic` the
+   * next years pass without the question. The city keeps rates of ordinances and bonds. */
+  answerBudget(rates: readonly number[], automatic: boolean): void {
+    this.withRates(rates, (pointer, length) => this.wasm.rs_budget_answer(pointer, length, Number(automatic)));
+  }
+
+  /** The budget, or what it would be with other rates. The city stays as it is. */
+  budget(rates?: readonly number[]): Budget {
+    this.withRates(rates, (pointer, length) => this.wasm.rs_budget(pointer, length));
+    const values = this.numbers();
+    const rows = records(BUDGET_ITEM, values.slice(BUDGET.length));
+    const items = Object.fromEntries(BUDGET_ITEMS.map((name, at) => [name, rows[at]])) as Budget['items'];
+    return { ...named(BUDGET, values), items };
+  }
+
+  /** The months of the year for each budget item. The first `budget().months` passed, and
+   * the others are as they would be with these rates. */
+  budgetMonths(rates?: readonly number[]): Record<BudgetItemName, BudgetMonth[]> {
+    this.withRates(rates, (pointer, length) => this.wasm.rs_budget_months(pointer, length));
+    const rows = records(BUDGET_MONTH, this.numbers());
+    return Object.fromEntries(BUDGET_ITEMS.map((name, at) => [name, rows.slice(at * 12, at * 12 + 12)])) as Record<BudgetItemName, BudgetMonth[]>;
+  }
+
+  /** Set the sixteen rates, in the order of `BUDGET_ITEMS`. Values outside the range go to its end. */
+  setBudget(rates: readonly number[], automatic: boolean): void {
+    this.withRates(rates, (pointer, length) => this.wasm.rs_budget_set(pointer, length, Number(automatic)));
+  }
+
+  ordinances(): Ordinances {
+    this.call(() => this.wasm.rs_ordinances());
+    const values = this.numbers();
+    const rows = records(['enabled', 'yearly'], values.slice(ORDINANCES.length));
+    return { ...named(ORDINANCES, values), items: rows.map(({ enabled, yearly }) => ({ enabled: enabled === 1, yearly })) };
+  }
+
+  setOrdinance(ordinance: number, enabled: boolean): void {
+    this.call(() => this.wasm.rs_ordinance_set(ordinance, Number(enabled)));
+  }
+
+  bonds(): Bonds {
+    this.call(() => this.wasm.rs_bonds());
+    const values = this.numbers();
+    return { ...named(BONDS, values), rates: values.slice(BONDS.length) };
+  }
+
+  /** Gives why the bank refuses, or `BondRefusal.none`. */
+  issueBond(): number {
+    this.call(() => this.wasm.rs_bond_change(1));
+    return this.numbers()[0]!;
+  }
+
+  /** Repay the oldest bond. Gives why it cannot be, or `BondRefusal.none`. */
+  repayBond(): number {
+    this.call(() => this.wasm.rs_bond_change(0));
+    return this.numbers()[0]!;
+  }
+
+  /** The graphs in the order of `GRAPHS`. They change once in a month. */
+  graphs(): Graph[] {
+    this.call(() => this.wasm.rs_graphs());
+    const values = this.numbers();
+    return GRAPHS.map((_, at) => {
+      const series = values.slice(at * GRAPH_VALUES, (at + 1) * GRAPH_VALUES);
+      return { year: series.slice(0, 12), decade: series.slice(12, 32), century: series.slice(32) };
+    });
+  }
+
+  population(): Population {
+    this.call(() => this.wasm.rs_population());
+    const values = this.numbers();
+    return { ...named(POPULATION, values), cohorts: records(COHORT, values.slice(POPULATION.length)) };
+  }
+
+  industries(): Industries {
+    this.call(() => this.wasm.rs_industries());
+    const [taxRate, ...values] = this.numbers();
+    return { taxRate: taxRate!, items: records(INDUSTRY, values) };
+  }
+
+  /** Set the extra tax of one of the eleven industries, or of all, 0 to 20. */
+  setIndustryTax(industry: number | 'all', rate: number): void {
+    this.call(() => this.wasm.rs_industry_tax(industry === 'all' ? -1 : industry, rate));
+  }
+
+  neighbors(): Neighbors {
+    this.call(() => this.wasm.rs_neighbors());
+    const [nationalPopulation, ...values] = this.numbers();
+    return { nationalPopulation: nationalPopulation!, cities: records(NEIGHBOR, values) };
+  }
+
+  /** One byte for each tile, at `x * edge + y`, in its own memory. */
+  dataMap(kind: DataMap): Uint8Array<ArrayBuffer> {
+    this.call(() => this.wasm.rs_map(kind));
+    return new Uint8Array(this.wasm.memory.buffer, this.wasm.rs_map_ptr(), this.wasm.rs_map_len()).slice();
+  }
+
+  /** The running disaster and the units that the player sent. */
+  emergency(): Emergency {
+    this.call(() => this.wasm.rs_emergency());
+    const values = this.numbers();
+    return { ...named(EMERGENCY, values), units: records(['kind', 'x', 'y'], values.slice(EMERGENCY.length)) };
+  }
+
+  /** Start a disaster. `center` is the tile in the middle of the page. False when the city has no
+   * place for it. It throws while a question waits, and after the end of the game. The speed may drop. */
+  startDisaster(disaster: number, center: Place): boolean {
+    this.call(() => this.wasm.rs_disaster_start(disaster, center.x, center.y));
+    return this.numbers()[0] === 1;
+  }
+
+  /** Whether disasters come by themselves. */
+  allowDisasters(allow: boolean): void {
+    this.call(() => this.wasm.rs_disasters_allow(Number(allow)));
+  }
+
+  /** Send a unit to a tile during a disaster. When all are on the map, the first one moves. */
+  sendUnit(kind: Unit, x: number, y: number): Sending {
+    this.call(() => this.wasm.rs_unit_send(kind, x, y));
+    const [reason, unit, count, ...sounds] = this.numbers();
+    return { reason: reason!, unit: unit!, count: count!, sounds };
+  }
+
+  /** Take all units off the map. */
+  recallUnits(): void {
+    this.call(() => this.wasm.rs_units_recall());
   }
 
   status(): Status {
@@ -397,8 +717,7 @@ export class Engine {
   /** The tools of the original game. The city sets which it has, and some costs. */
   tools(): Tool[] {
     this.call(() => this.wasm.rs_tools());
-    const values = this.numbers();
-    return Array.from({ length: values.length / TOOL.length }, (_, row) => named(TOOL, values.slice(row * TOOL.length)));
+    return records(TOOL, this.numbers());
   }
 
   /** What an edit would do. The city stays as it is. A tool for one place reads `finish`.
@@ -535,6 +854,11 @@ export class Engine {
     return [...new Float64Array(this.wasm.memory.buffer, this.wasm.rs_numbers_ptr(), this.wasm.rs_numbers_len())];
   }
 
+  /** Without rates the engine reads those of the city. */
+  private withRates(rates: readonly number[] | undefined, call: (pointer: number, length: number) => number): void {
+    this.withBytes(Int32Array.from(rates ?? []).buffer, call);
+  }
+
   private withBytes(bytes: Bytes, call: (pointer: number, length: number) => number): void {
     this.call(() => this.lend(bytes, call));
   }
@@ -570,6 +894,11 @@ export class Engine {
 
 function named<Name extends string>(names: readonly Name[], values: number[]): Record<Name, number> {
   return Object.fromEntries(names.map((name, at) => [name, values[at]])) as Record<Name, number>;
+}
+
+/** The rest of the numbers as rows of the same names. */
+function records<Name extends string>(names: readonly Name[], values: number[]): Record<Name, number>[] {
+  return Array.from({ length: values.length / names.length }, (_, row) => named(names, values.slice(row * names.length)));
 }
 
 function planArguments(start: Place, finish: Place, { bridge = -1, connection = -1, underground = false, stairs = false }: Answers): PlanArguments {

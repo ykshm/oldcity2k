@@ -313,6 +313,15 @@ pub fn list(session: &Session) -> Vec<[f64; TOOL_VALUES]> {
         .collect()
 }
 
+/// Which tools of `TOOLS` the city has.
+pub fn available(session: &Session) -> Vec<(i64, bool)> {
+    TOOLS
+        .iter()
+        .flat_map(|(_, group, subtools)| subtools.iter().map(move |subtool| (*group, *subtool)))
+        .map(|(group, subtool)| (group * MAX_SLOTS_PER_GROUP + subtool, edits::is_available(session, group, subtool)))
+        .collect()
+}
+
 impl Request {
     fn group(&self) -> i64 {
         self.tool / MAX_SLOTS_PER_GROUP

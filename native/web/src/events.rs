@@ -5,21 +5,34 @@
 use sc2k_game::results::TickResult;
 use sc2k_game::values::{boolean, field, int, text};
 use sc2k_sim::sim::city::City;
+use sc2k_sim::sim::economy::budget::NOTICE_FISCAL_CRISIS;
 use sc2k_sim::sim::effect_packing;
 use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, MONTHS_PER_YEAR};
+use sc2k_sim::sim::ids::sc2microsim_layout;
+use sc2k_sim::sim::overlay;
 use sc2k_sim::sim::value::Value;
 use std::collections::VecDeque;
 
 /// The most events that wait for the page, of those that only show or sound
 /// now, and of the others. The oldest go first.
 pub const MOST_WAITING: usize = 256;
+/// The arcologies start to leave.
+const LAUNCH_START: i32 = 529;
+/// The payment for each.
+const LAUNCH_PAYMENT: i64 = 100_000;
+/// The story of a power plant that is older than this many years. The argument
+/// is its tile and a constant.
+const OLD_PLANT: i64 = 36;
+const PLANT_WARNING_AGE: u8 = 48;
+const PLANT_ARGUMENT: i64 = 0x37;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// The notice.
+    /// The notice and its dollars: the funds after a lack of money, and the
+    /// payment for the arcologies that leave.
     Notice = 1,
-    /// The story type and its argument.
+    /// The story type, its argument, and the tile of an old power plant.
     News = 2,
     /// The sound, its plays, the type of the moving object that makes it, and the tile.
     Sound = 3,
@@ -42,6 +55,8 @@ pub enum Kind {
     DisasterStart = 11,
     /// The disaster.
     DisasterEnd = 12,
+    /// The tool that the city now has: a reward or an invention.
+    Tool = 13,
 }
 
 impl Kind {
@@ -105,11 +120,22 @@ impl Events {
         }
 
         for notice in &result.notice_ids {
-            self.push(Kind::Notice, day, vec![i64::from(*notice)]);
+            self.push(Kind::Notice, day, vec![i64::from(*notice), notice_amount(*notice, result, city)]);
         }
 
-        for item in &result.news_items {
-            self.push(Kind::News, day, vec![int(item, "type", 0), int(item, "argument", 0)]);
+        let news: Vec<[i64; 2]> = result
+            .news_items
+            .iter()
+            .map(|item| [int(item, "type", 0), int(item, "argument", 0)])
+            .collect();
+
+        for (at, [story, argument]) in news.iter().enumerate() {
+            let point = if *story == OLD_PLANT {
+                old_plant(city, &news, at)
+            } else {
+                Vec2i::NONE
+            };
+            self.push(Kind::News, day, vec![*story, *argument, point.x, point.y]);
         }
 
         for sound in &result.sound_events {
@@ -194,6 +220,41 @@ pub fn question(name: &str) -> i64 {
     }
 }
 
+/// The dollars that a notice tells of, or 0.
+fn notice_amount(notice: i32, result: &TickResult, city: &City) -> i64 {
+    match notice {
+        NOTICE_FISCAL_CRISIS => city.funds(),
+        LAUNCH_START => {
+            let launched = |day| field(field(day, "phase_results")?, "annual_microsim").map(|year| int(year, "launch_arcology_records", 0));
+            LAUNCH_PAYMENT * result.day_results.iter().filter_map(launched).sum::<i64>()
+        }
+        _ => 0,
+    }
+}
+
+/// The tile of the old power plant of the story `at`. The stories of one kind
+/// of plant come in the order of the facilities. A plant that is gone leaves
+/// their number short, and then no story has a tile.
+fn old_plant(city: &City, news: &[[i64; 2]], at: usize) -> Vec2i {
+    let story = news[at];
+    let records = &city.xmic.data;
+    let places: Vec<i64> = records
+        .chunks_exact(sc2microsim_layout::RECORD_SIZE as usize)
+        .enumerate()
+        .filter(|(_, facility)| i64::from(facility[0]) + PLANT_ARGUMENT == story[1] && facility[1] > PLANT_WARNING_AGE)
+        .map(|(record, _)| overlay::find(&city.xtxt.data, overlay::facility_id(record as i64), 0))
+        .collect();
+
+    if places.len() != news.iter().filter(|other| **other == story).count() {
+        return Vec2i::NONE;
+    }
+
+    match places[news[..at].iter().filter(|other| **other == story).count()] {
+        ..0 => Vec2i::NONE,
+        place => Vec2i::new(place / city.map_size, place % city.map_size),
+    }
+}
+
 /// The result of the disaster that started after a day.
 fn disaster_start(day: &Value) -> Option<&Value> {
     field(day, "phase_results")
@@ -201,7 +262,7 @@ fn disaster_start(day: &Value) -> Option<&Value> {
         .filter(|start| boolean(start, "started"))
 }
 
-fn point_of(value: &Value, name: &str) -> Vec2i {
+pub fn point_of(value: &Value, name: &str) -> Vec2i {
     match field(value, name) {
         Some(Value::Vec2i(point)) => *point,
         _ => Vec2i::NONE,
