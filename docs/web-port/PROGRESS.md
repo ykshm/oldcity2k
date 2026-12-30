@@ -9,6 +9,8 @@
   - ネイティブの `--render` は `packs/standalone-graphics` を読めない(`Sprite lists must be nonempty arrays`)。Rust の `core/assets` の `GraphicsPack::load` は索引色の形式だけに対応する。standalone の形式(`master_sprites`、RGBA、`semantic_images`)を読む処理は GDScript にだけある(`game/src/assets/graphics_pack.gd`、`master_sprite_source.gd`、`true_color_pack_image.gd`)。索引色の形式の素材はリポジトリに無い(上流の検証は原作由来の `ext/graphics` を使う)。
   - core の6部品(`sc2k_render`、`sc2k_formats`、`sc2k_assets`、`sc2k_sim`、`sc2k_view`、`sc2k_game`)は、変更なしで `wasm32-unknown-unknown` の `cargo check` を通った。リンクと実行は未確認。
   - `native/web` と `web/` は未作成。コードの変更は無い。
+  - 追加の調査(`docs/web-port/stage1-gap.md`。読むだけで、ビルドと実行はしていない): 都市を描く本体は Rust にある(`core/render` の `Builder`、`raster_artwork`)。段階1に足りないのは、standalone の形式の読み込み、中と小の番号画像の生成、建物の下の地面の設定(`Regions::new_hd` は無効に固定。`Builder` を直接使えば避けられる)。新しい部品だけで書ける見込みで、300〜650行の見立て。RGBA の PNG の展開は Rust にある(`core/formats/src/png.rs` の `decode_rgba`)。道具、問い合わせ、予算、新しい都市、保存の本体も Rust にある。段階2以降に、動く絵(118個)の再生と標識の文字の表示が要る。夜の光、天候、雲などは Rust に一部しか無く、Web版の見た目は Godot 版の「Vanilla」の設定に相当するものになる。
+  - 比較用の画像の候補: Godot 版の `game/src/view/isometric/image_render.gd` の `create_image`(同じ `raster_artwork` を使う)。ヘッドレスで動くかは未確認。
   - 決める必要があること: standalone の形式を読む処理を Rust に書くか。書く場合の置き場所(新しい部品 `native/web` か、`core/assets` か)と、合格の条件の変更。
 - 既定のブランチ `main` は README.md だけ。作業は `claude/gifted-ptolemy-l8amjq`。`main` への反映は持ち主の了承が要る。
 
