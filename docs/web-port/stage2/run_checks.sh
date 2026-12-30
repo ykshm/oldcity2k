@@ -18,7 +18,7 @@ while read -r name city days speed; do
   echo "== $name: $days days, speed $speed"
   "$B/simulate_city" "$G" "$city" "$days" "$speed" "$O/$name.sc2" > "$O/$name.log"
   tail -1 "$O/$name.log"
-  node "$R/docs/web-port/stage2/check_web.cjs" "$R/web/dist" simulate "$city" "$days" "$speed" "$O/$name.sc2" "$O/$name.log" < /dev/null
+  node "$R/docs/web-port/stage2/check_web.cjs" "$R/web/dist" "$city" "$days" "$speed" "$O/$name.sc2" "$O/$name.log" < /dev/null
 done << END
 turtle $C 600 2
 llama $C 600 3
@@ -27,5 +27,5 @@ swallow $C 3000 5
 fire $O/events.sc2 1500 4
 END
 
-node "$R/docs/web-port/stage2/check_web.cjs" "$R/web/dist" page
+node "$R/docs/web-port/stage2/check_page.cjs" "$R/web/dist" "$O"
 node "$R/docs/web-port/stage1/check_web.cjs" "$R/web/dist" "$O/city-2.rgba" "$O/web-render.png" 3

@@ -60,14 +60,14 @@ rmSync(DIST, { recursive: true, force: true });
 mkdirSync(join(DIST, 'licenses'), { recursive: true });
 buildModule();
 await build({
-  entryPoints: { main: join(WEB, 'src/main.ts'), 'check-export': join(WEB, 'src/check/export.ts') },
+  entryPoints: { main: join(WEB, 'src/main.ts'), style: join(WEB, 'src/style.css'), 'check-export': join(WEB, 'src/check/export.ts') },
   outdir: DIST,
   bundle: true,
   minify: true,
   format: 'esm',
   target: ['safari16', 'chrome110'],
 });
-cpSync(join(WEB, 'src/index.html'), join(DIST, 'index.html'));
+for (const name of ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png']) cpSync(join(WEB, 'src', name), join(DIST, name));
 cpSync(join(WEB, 'src/check/export.html'), join(DIST, 'check-export.html'));
 cpSync(join(ROOT, 'game/tests/fixtures/cities/generated-128.SC2'), join(DIST, 'generated-128.SC2'));
 pack('graphics.bin', ['masters', 'semantics'], ['pack.json', 'palette.png']);

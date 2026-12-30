@@ -1,0 +1,320 @@
+// The painted city. The engine paints cells of 64 x 64 pixels; the page keeps
+// them in canvases of 4 x 4 cells and copies those to the screen. Each frame
+// paints only as many cells as its time allows.
+import { DIVISOR, type Camera } from './camera';
+import type { Engine, View } from './engine';
+import type { Meter } from './meter';
+
+const CELL = 64;
+const CELLS = 4;
+const SHEET = CELL * CELLS;
+export const SHEET_PIXELS = SHEET * SHEET;
+/** The most canvases that stay, unless more are on the screen at once: 32 MiB. */
+export const MAX_SHEETS = 128;
+/** The canvases of the small size stay: they show through where nothing better is painted yet. */
+const BASE: View = 0;
+const BACKGROUND = '#18242c';
+
+// the state of a cell; a higher number is the sync that made it old
+const EMPTY = 0;
+const FRESH = -1;
+/** The urgency between the groups of `CityMap.tasks`. */
+const GROUP = 1e9;
+
+interface Sheet {
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+  cells: Int32Array;
+  view: View;
+  column: number;
+  row: number;
+}
+
+interface Layer {
+  columns: number;
+  rows: number;
+  sheets: Map<number, Sheet>;
+}
+
+/** Columns and rows, the ends not included. */
+interface Span {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+interface Task {
+  column: number;
+  row: number;
+  urgency: number;
+}
+
+export class CityMap {
+  view: View = 2;
+  private readonly context: CanvasRenderingContext2D;
+  private readonly layers: Layer[];
+  private readonly spare: Sheet[] = [];
+  private syncs = 0;
+  private drawn = -1;
+  private changed = true;
+  /** Something may be left to paint. */
+  private open = true;
+  private seen = -1;
+  /** The usual time to paint a cell. */
+  private usual = 0;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly engine: Engine,
+    private readonly camera: Camera,
+    private readonly meter: Meter,
+  ) {
+    this.context = canvas.getContext('2d', { alpha: false })!;
+    this.layers = ([0, 1, 2] as View[]).map((view) => {
+      const { width, height } = engine.viewSize(view);
+      return { columns: Math.ceil(width / SHEET), rows: Math.ceil(height / SHEET), sheets: new Map() };
+    });
+  }
+
+  get sheetCount(): number {
+    return this.layers.reduce((sum, layer) => sum + layer.sheets.size, this.spare.length);
+  }
+
+  resize(): void {
+    const { width, height, density } = this.camera;
+    this.canvas.width = Math.round(width * density);
+    this.canvas.height = Math.round(height * density);
+    this.changed = true;
+  }
+
+  /** Draw again although nothing changed: the browser may have dropped the picture. */
+  refresh(): void {
+    this.changed = true;
+  }
+
+  /** Follow the zoom. A size that was away takes the changes of the city now. */
+  chooseView(phase: number): void {
+    const view = this.camera.view(this.view);
+    if (view === this.view) return;
+    this.view = view;
+    this.sync(phase);
+    this.changed = true;
+  }
+
+  /** Take the changes of the city and note which cells are old. */
+  sync(phase: number): void {
+    const start = performance.now();
+    const cells = this.engine.syncView(this.view, CELL, phase);
+    this.syncs++;
+    const { columns, sheets } = this.layers[this.view]!;
+
+    for (const [column, row] of cells) {
+      const sheet = sheets.get(Math.floor(row / CELLS) * columns + Math.floor(column / CELLS));
+      const at = (row % CELLS) * CELLS + (column % CELLS);
+      if (sheet && sheet.cells[at] === FRESH) sheet.cells[at] = this.syncs;
+    }
+
+    this.open = true;
+    this.meter.sync.add(performance.now() - start);
+  }
+
+  /** Paint until `deadline`: what is missing on the screen, what is old there,
+   * then the surroundings. `hurry` leaves everything but the first for later. */
+  paint(deadline: number, minimum: number, hurry = false): void {
+    if (this.seen !== this.camera.revision) this.open = true;
+    this.seen = this.camera.revision;
+    if (!this.open) return;
+
+    let painted = 0;
+    let now = performance.now();
+    const shown = this.cellsOnScreen(this.view, 0);
+
+    for (const view of this.view === BASE ? [this.view] : [this.view, BASE]) {
+      for (const task of view === this.view ? this.tasks(shown) : hurry ? [] : this.baseTasks()) {
+        if (hurry && task.urgency >= GROUP / 2) return;
+        if (painted >= minimum && now + this.usual >= deadline) return;
+        // no canvas is free for the surroundings
+        if (!this.paintCell(view, task.column, task.row)) break;
+        const end = performance.now();
+        this.meter.paint.add(end - now);
+        this.usual += (end - now - this.usual) / 16;
+        now = end;
+        painted++;
+      }
+    }
+
+    this.open = hurry;
+  }
+
+  /** Everything on the screen has been painted at least once. */
+  get complete(): boolean {
+    const span = this.cellsOnScreen(this.view, 0);
+    for (let row = span.top; row < span.bottom; row++) {
+      for (let column = span.left; column < span.right; column++) if (this.cell(this.view, column, row) === EMPTY) return false;
+    }
+    return true;
+  }
+
+  draw(): void {
+    if (!this.changed && this.drawn === this.camera.revision) return;
+    this.changed = false;
+    this.drawn = this.camera.revision;
+    this.context.fillStyle = BACKGROUND;
+    this.context.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    this.context.imageSmoothingEnabled = false;
+
+    if (!this.complete) {
+      for (const view of ([0, 1, 2] as View[]).filter((view) => view !== this.view)) this.drawLayer(view);
+    }
+    this.drawLayer(this.view);
+  }
+
+  private drawLayer(view: View): void {
+    const { columns, sheets } = this.layers[view]!;
+    const { scale, left, top } = this.placement(view);
+    const span = this.span(view, SHEET, 0);
+    // whole screen pixels for every edge, so that no gap shows between canvases
+    const edge = (at: number, offset: number): number => Math.round(at * SHEET * scale) - offset;
+
+    for (let row = span.top; row < span.bottom; row++) {
+      for (let column = span.left; column < span.right; column++) {
+        const sheet = sheets.get(row * columns + column);
+        if (!sheet) continue;
+        const [x, y] = [edge(column, left), edge(row, top)];
+        this.context.drawImage(sheet.canvas, x, y, edge(column + 1, left) - x, edge(row + 1, top) - y);
+      }
+    }
+  }
+
+  /** The screen pixels per pixel of a size, and the picture point at the left top, in whole screen pixels. */
+  private placement(view: View): { scale: number; left: number; top: number } {
+    const { x, y, zoom, density, middleX, middleY } = this.camera;
+    const exact = zoom * density * DIVISOR[view];
+    const scale = Math.abs(exact - Math.round(exact)) < 1e-6 ? Math.round(exact) : exact;
+    return { scale, left: Math.round((x * zoom - middleX) * density), top: Math.round((y * zoom - middleY) * density) };
+  }
+
+  /** The squares of `edge` pixels on the screen, and `margin` more on each side. */
+  private span(view: View, edge: number, margin: number): Span {
+    const { scale, left, top } = this.placement(view);
+    const { columns, rows } = this.layers[view]!;
+    const size = edge * scale;
+    const [right, bottom] = [(columns * SHEET) / edge, (rows * SHEET) / edge];
+    const limit = (value: number, end: number): number => Math.min(end, Math.max(0, value));
+
+    return {
+      left: limit(Math.floor(left / size) - margin, right),
+      top: limit(Math.floor(top / size) - margin, bottom),
+      right: limit(Math.ceil((left + this.canvas.width) / size) + margin, right),
+      bottom: limit(Math.ceil((top + this.canvas.height) / size) + margin, bottom),
+    };
+  }
+
+  private cellsOnScreen(view: View, margin: number): Span {
+    return this.span(view, CELL, margin);
+  }
+
+  private cell(view: View, column: number, row: number): number {
+    const { columns, sheets } = this.layers[view]!;
+    const sheet = sheets.get(Math.floor(row / CELLS) * columns + Math.floor(column / CELLS));
+    return sheet ? sheet.cells[(row % CELLS) * CELLS + (column % CELLS)]! : EMPTY;
+  }
+
+  private tasks(shown: Span): Task[] {
+    const around = this.cellsOnScreen(this.view, CELLS / 2);
+    const [middleX, middleY] = [(shown.left + shown.right - 1) / 2, (shown.top + shown.bottom - 1) / 2];
+    const tasks: Task[] = [];
+
+    for (let row = around.top; row < around.bottom; row++) {
+      for (let column = around.left; column < around.right; column++) {
+        const cell = this.cell(this.view, column, row);
+        if (cell === FRESH) continue;
+        const visible = column >= shown.left && column < shown.right && row >= shown.top && row < shown.bottom;
+        const distance = Math.hypot(column - middleX, row - middleY);
+        // groups far apart: missing here, old here (the oldest first), missing around, old around
+        const group = (visible ? 0 : 2) + (cell === EMPTY ? 0 : 1);
+        const age = cell === EMPTY ? 0 : this.syncs - cell;
+        tasks.push({ column, row, urgency: group * GROUP - Math.min(age, 1e5) * 1e3 + distance });
+      }
+    }
+
+    return tasks.sort((a, b) => a.urgency - b.urgency);
+  }
+
+  /** The cells of the small size that were never painted. */
+  private baseTasks(): Task[] {
+    const { columns, rows } = this.layers[BASE]!;
+    const tasks: Task[] = [];
+
+    for (let row = 0; row < rows * CELLS; row++) {
+      for (let column = 0; column < columns * CELLS; column++) {
+        if (this.cell(BASE, column, row) === EMPTY) tasks.push({ column, row, urgency: 0 });
+      }
+    }
+
+    return tasks;
+  }
+
+  private paintCell(view: View, column: number, row: number): boolean {
+    const sheet = this.sheet(view, Math.floor(column / CELLS), Math.floor(row / CELLS));
+    if (!sheet) return false;
+    const image = this.engine.paint(view, column * CELL, row * CELL, CELL, CELL);
+    sheet.context.putImageData(image, (column % CELLS) * CELL, (row % CELLS) * CELL);
+    sheet.cells[(row % CELLS) * CELLS + (column % CELLS)] = FRESH;
+    this.changed = true;
+    return true;
+  }
+
+  /** The canvas for a place. It takes a new one, a spare one, or the one that is farthest away. */
+  private sheet(view: View, column: number, row: number): Sheet | null {
+    const { columns, sheets } = this.layers[view]!;
+    const key = row * columns + column;
+    const known = sheets.get(key);
+    if (known) return known;
+
+    if (this.spare.length === 0 && this.sheetCount >= MAX_SHEETS) this.release();
+    let sheet = this.spare.pop();
+
+    if (!sheet) {
+      const span = this.span(this.view, SHEET, 0);
+      const needed =
+        view === BASE ||
+        (view === this.view && column >= span.left && column < span.right && row >= span.top && row < span.bottom);
+      if (this.sheetCount >= MAX_SHEETS && !needed) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = SHEET;
+      sheet = { canvas, context: canvas.getContext('2d')!, cells: new Int32Array(CELLS * CELLS), view, column, row };
+    }
+
+    sheet.context.clearRect(0, 0, SHEET, SHEET);
+    sheet.cells.fill(EMPTY);
+    Object.assign(sheet, { view, column, row });
+    sheets.set(key, sheet);
+    return sheet;
+  }
+
+  /** Move the canvas that is farthest from the screen to the spare ones. */
+  private release(): void {
+    const span = this.span(this.view, SHEET, 1);
+    let [farthest, distance]: [Sheet | null, number] = [null, 0];
+
+    for (const { sheets } of this.layers) {
+      for (const sheet of sheets.values()) {
+        if (sheet.view === BASE) continue;
+        const current = sheet.view === this.view;
+        if (current && sheet.column >= span.left && sheet.column < span.right && sheet.row >= span.top && sheet.row < span.bottom) continue;
+        const size = SHEET * DIVISOR[sheet.view];
+        const away = Math.hypot((sheet.column + 0.5) * size - this.camera.x, (sheet.row + 0.5) * size - this.camera.y);
+        // another size goes before this one
+        const score = away + 1 + (current ? 0 : 1e6);
+        if (score > distance) [farthest, distance] = [sheet, score];
+      }
+    }
+
+    if (!farthest) return;
+    const layer = this.layers[farthest.view]!;
+    layer.sheets.delete(farthest.row * layer.columns + farthest.column);
+    this.spare.push(farthest);
+  }
+}

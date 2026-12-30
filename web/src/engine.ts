@@ -18,6 +18,7 @@ interface Exports extends WebAssembly.Exports {
   rs_set_speed(speed: number): number;
   rs_answer(accept: number): number;
   rs_status(): number;
+  rs_city_center(): number;
   rs_numbers_ptr(): number;
   rs_numbers_len(): number;
   rs_view_width(view: number): number;
@@ -63,6 +64,9 @@ const STATUS = [
   'baseTicks',
   'days',
   'disasterTicks',
+  'demandHomes',
+  'demandCommerce',
+  'demandIndustry',
 ] as const;
 export type Status = Record<(typeof STATUS)[number], number>;
 
@@ -118,6 +122,13 @@ export class Engine {
     this.call(() => this.wasm.rs_status());
     const values = this.numbers();
     return Object.fromEntries(STATUS.map((name, at) => [name, values[at]])) as Status;
+  }
+
+  /** The tile where the city is densest. */
+  cityCenter(): { x: number; y: number } {
+    this.call(() => this.wasm.rs_city_center());
+    const [x, y] = this.numbers();
+    return { x: x!, y: y! };
   }
 
   /** The pixels of the whole city in a view, open or not. */

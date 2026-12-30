@@ -1,11 +1,11 @@
 // Runs the engine of web/dist in headless Chrome and compares it with the
 // native output of simulate_city, which makes the same calls.
 //
-// node check_web.cjs <web/dist> <simulate|page> [<city file> <days> <speed> <native city> <native log>]
+// node check_web.cjs <web/dist> <city file> <days> <speed> <native city> <native log>
 //
-// simulate: the same days as the native tool; the saved cities and the status
+// It runs the same days as the native tool. The saved cities and the status
 // lines must match, and the regions that the page keeps must match a new paint.
-// page: opens index.html, presses its buttons, and reads its status line.
+// check_page.cjs tests the page itself.
 const { chromium } = require('playwright');
 const { createHash } = require('node:crypto');
 const fs = require('node:fs');
@@ -13,7 +13,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm' };
-const [dist, mode, cityFile, days, speed, nativeCity, nativeLog] = process.argv.slice(2);
+const [dist, cityFile, days, speed, nativeCity, nativeLog] = process.argv.slice(2);
 const web = path.join(__dirname, '../../../web');
 const engine = require(path.join(web, 'node_modules/esbuild')).buildSync({
   entryPoints: [path.join(web, 'src/engine.ts')],
@@ -22,7 +22,7 @@ const engine = require(path.join(web, 'node_modules/esbuild')).buildSync({
   write: false,
 }).outputFiles[0].contents;
 const extra = { '/blank.html': '<!doctype html><link rel="icon" href="data:,">', '/engine.js': engine };
-if (cityFile) extra['/city'] = fs.readFileSync(cityFile);
+extra['/city'] = fs.readFileSync(cityFile);
 
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost').pathname;
@@ -173,46 +173,21 @@ async function simulate({ days, speed }) {
     if (!ok) problems.push(text);
   };
 
-  if (mode === 'simulate') {
-    await page.goto(`${base}/blank.html`);
-    const result = await page.evaluate(simulate, { days: Number(days), speed: Number(speed) });
-    const city = Buffer.from(result.city, 'base64');
-    const native = fs.readFileSync(nativeCity);
-    const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
-    const nativeLines = fs.readFileSync(nativeLog, 'utf8').split('\n').filter((text) => text.startsWith('['));
-    const plain = nativeLines.map((text) => JSON.parse(text).join(' '));
-    console.log(result.lines.join('\n'));
-    console.log(JSON.stringify(result.times, (_, value) => (typeof value === 'number' ? Number(value.toFixed(3)) : value)));
-    console.log(JSON.stringify(result.memory));
-    check(result.lines.join('\n') === plain.join('\n'), `the ${plain.length} status lines match the native ones`);
-    check(city.equals(native), `saved city: ${hash(city)}, native: ${hash(native)}`);
-    check(result.different === 0, `${result.kept} kept regions match a new paint`);
-    const { tile, picked } = result.pick;
-    check(tile.x === picked?.x && tile.y === picked?.y, `the center of tile ${tile.x},${tile.y} picks it again`);
-  } else {
-    await page.goto(`${base}/`);
-    await page.waitForFunction(() => document.documentElement.dataset.state, null, { timeout: 60000 });
-    const status = () => page.textContent('#status');
-    const date = (text) => text.split(' ')[0];
-    await page.waitForTimeout(200);
-    const first = await status();
-    await page.waitForTimeout(1500);
-    check(date(await status()) === date(first), `paused: ${first}`);
-
-    for (const label of ['遅い', '普通', '速い', '最速']) {
-      const before = await status();
-      await page.click(`text=${label}`);
-      await page.waitForTimeout(4000);
-      const after = await status();
-      check(date(after) !== date(before), `${label}, 4 seconds: ${date(before)} -> ${after}`);
-    }
-
-    await page.click('text=停止');
-    await page.waitForTimeout(100);
-    const stopped = await status();
-    await page.waitForTimeout(1500);
-    check((await status()) === stopped, `paused again: ${stopped}`);
-  }
+  await page.goto(`${base}/blank.html`);
+  const result = await page.evaluate(simulate, { days: Number(days), speed: Number(speed) });
+  const city = Buffer.from(result.city, 'base64');
+  const native = fs.readFileSync(nativeCity);
+  const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
+  const nativeLines = fs.readFileSync(nativeLog, 'utf8').split('\n').filter((text) => text.startsWith('['));
+  const plain = nativeLines.map((text) => JSON.parse(text).join(' '));
+  console.log(result.lines.join('\n'));
+  console.log(JSON.stringify(result.times, (_, value) => (typeof value === 'number' ? Number(value.toFixed(3)) : value)));
+  console.log(JSON.stringify(result.memory));
+  check(result.lines.join('\n') === plain.join('\n'), `the ${plain.length} status lines match the native ones`);
+  check(city.equals(native), `saved city: ${hash(city)}, native: ${hash(native)}`);
+  check(result.different === 0, `${result.kept} kept regions match a new paint`);
+  const { tile, picked } = result.pick;
+  check(tile.x === picked?.x && tile.y === picked?.y, `the center of tile ${tile.x},${tile.y} picks it again`);
 
   await browser.close();
   server.close();

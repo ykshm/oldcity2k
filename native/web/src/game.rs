@@ -1,14 +1,20 @@
 //! The open city and its clock. The page passes the time of each frame, and
 //! every value that it shows is a number.
 
+use crate::painter::ALL_ALTITUDES;
 use sc2k_game::session::Session;
 use sc2k_game::speed::{AFRICAN_SWALLOW, PAUSED};
 use sc2k_sim::formats::document::Document;
 use sc2k_sim::sim::economy::budget;
+use sc2k_sim::sim::ids::building_tile_ids::DEVELOPED_FIRST;
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, DAYS_PER_YEAR};
+use sc2k_sim::sim::ids::sc2misc_layout;
+use sc2k_view::snapshot::painter_city;
 use std::path::PathBuf;
 
-pub const STATUS_VALUES: usize = 16;
+/// The edge of the window of `Game::center`, in tiles.
+const CENTER_WINDOW: i32 = 15;
+pub const STATUS_VALUES: usize = 19;
 
 pub struct Game {
     pub session: Session,
@@ -82,6 +88,8 @@ impl Game {
         let city = &self.session.city;
         let age = city.age_in_days();
         let [ticks, days, disaster_ticks] = self.steps.map(|steps| steps as i64);
+        // homes, commerce and industry: three words, as CityState.rci_demand reads them
+        let [homes, commerce, industry] = [0, 4, 8].map(|at| city.misc_i32(sc2misc_layout::DEMAND + at));
 
         [
             city.current_year(),
@@ -100,8 +108,45 @@ impl Game {
             ticks,
             days,
             disaster_ticks,
+            homes,
+            commerce,
+            industry,
         ]
         .map(|value| value as f64)
+    }
+
+    /// The tile where the city is densest: the middle of the window with the
+    /// most developed tiles, or of the map without any.
+    pub fn center(&self) -> [i32; 2] {
+        let city = &self.session.city;
+        let edge = city.map_size as i32;
+        let maps = painter_city(city, ALL_ALTITUDES);
+        let width = edge as usize + 1;
+        // the developed tiles left of and above each corner
+        let mut sums = vec![0; width * width];
+
+        for x in 0..edge as usize {
+            for y in 0..edge as usize {
+                let developed = i32::from(i64::from(maps.buildings[x * edge as usize + y]) >= DEVELOPED_FIRST);
+                sums[(x + 1) * width + y + 1] = developed + sums[x * width + y + 1] + sums[(x + 1) * width + y] - sums[x * width + y];
+            }
+        }
+
+        let mut best = (0, [edge / 2; 2]);
+
+        for x in 0..=edge - CENTER_WINDOW {
+            for y in 0..=edge - CENTER_WINDOW {
+                let at = |x: i32, y: i32| sums[x as usize * width + y as usize];
+                let (right, bottom) = (x + CENTER_WINDOW, y + CENTER_WINDOW);
+                let count = at(right, bottom) - at(x, bottom) - at(right, y) + at(x, y);
+
+                if count > best.0 {
+                    best = (count, [x + CENTER_WINDOW / 2, y + CENTER_WINDOW / 2]);
+                }
+            }
+        }
+
+        best.1
     }
 
     /// The bytes of the city as a file.

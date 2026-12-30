@@ -204,7 +204,17 @@ pub extern "C" fn rs_status() -> i32 {
     })
 }
 
-/// The f64 values of the last `rs_status` or `rs_tile_corners`.
+/// Put the x and y of the densest place of the city in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_city_center() -> i32 {
+    run(|state| {
+        state.numbers = state.game()?.center().map(f64::from).to_vec();
+
+        Ok(())
+    })
+}
+
+/// The f64 values of the last `rs_status`, `rs_city_center` or `rs_tile_corners`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_numbers_ptr() -> *const f64 {
     STATE.with_borrow(|state| state.numbers.as_ptr())
