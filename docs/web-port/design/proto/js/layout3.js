@@ -1,6 +1,6 @@
 // 案3 原作に近い並び
 import { app, on, emit, money } from './app.js';
-import { h, btn, toolArt, costOf, pickTool, openSheet, closeSheet, sheetOpen, toolDock, speedControl, samplePill, demand, dateText } from './ui.js';
+import { h, btn, toolArt, nameOf, costOf, pickTool, openSheet, closeSheet, sheetOpen, toolDock, speedControl, samplePill, demand, dateText } from './ui.js';
 import { icon } from './icons.js';
 import { GROUPS, INFOS, TOOL } from './catalog.js';
 import { openInfo, population } from './panels.js';
@@ -24,7 +24,7 @@ export function mount(root) {
   const expand = (g, b) => {
     open = g; list.hidden = true; closeSheet();
     const grid = h('div', 'l3-fly-list');
-    grid.append(...g.tools.map((t) => btn(`${app.tool === t ? 'on' : ''}${t.kind === 'none' ? ' off' : ''}`, `<span class="tool-art">${toolArt(t, 36)}</span><b>${t.name}</b><small>${costOf(t)}</small>`, '', () => { pickTool(t.id); shut(); })));
+    grid.append(...g.tools.map((t) => btn(`${app.tool === t ? 'on' : ''}${t.kind === 'none' ? ' off' : ''}`, `<span class="tool-art">${toolArt(t, 36)}</span><b>${nameOf(t)}</b><small>${costOf(t)}</small>`, '', () => { pickTool(t.id); shut(); })));
     fly.replaceChildren(h('h3', '', g.name), grid); fly.hidden = false;
     const r = b.getBoundingClientRect(), box = root.getBoundingClientRect(), low = strip.getBoundingClientRect().bottom - box.top;
     fly.style.top = '0'; const hgt = fly.offsetHeight;

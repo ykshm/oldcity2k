@@ -1,10 +1,11 @@
-// 入口。#top は案を選ぶ画面、#an1〜#an3 は各案。
+// 入口。#top は案を比べる画面、#an1〜#an3 は各案。
 import { app, on, emit, load } from './app.js';
 import { loadSprites } from './sprites.js';
 import { SPEEDS } from './catalog.js';
 import * as world from './world.js';
 import * as view from './view.js';
 import * as input from './input.js';
+import * as handles from './handles.js';
 import { closeSheet, sheetOpen, LAYOUTS, modePicker, pickTool } from './ui.js';
 import './panels.js';
 import * as l1 from './layout1.js';
@@ -27,13 +28,20 @@ function measure() {
   view.inset.bottom = hud.bottom - b.top;
   view.inset.left = s && app.side === 'left' ? s.width : 0;
   view.inset.right = s && app.side === 'right' ? s.width : 0;
+  // つまみを重ねない範囲
+  handles.blocks.length = 0;
+  for (const e of $('hud').querySelectorAll('.layout:not([hidden]) :is(.sample, .zoom-pair, .l2-status)')) { const r = e.getBoundingClientRect(); handles.blocks.push({ left: r.left - hud.left, right: r.right - hud.left, top: r.top - hud.top, bottom: r.bottom - hud.top }); }
+  view.redraw();
 }
 on('inset', () => requestAnimationFrame(measure));
 on('tool', () => requestAnimationFrame(measure));
+let planned = false; // 予定の帯が出ると、下の部品の高さが変わる
+on('plan', () => { if (planned !== !!app.plan) { planned = !!app.plan; requestAnimationFrame(measure); } });
 
 let looked = false;
 function route() {
-  const m = /^#an([123])$/.exec(location.hash);
+  // 何も指定しなければ、選ばれた案1で始める。#top は案を比べる画面
+  const m = location.hash === '#top' ? null : /^#an([123])$/.exec(location.hash) || [0, 1];
   $('top').hidden = !!m; $('stage').hidden = !m;
   closeSheet();
   if (!m) return;
@@ -51,7 +59,7 @@ function route() {
 on('status', () => emit('speed'));
 on('maptouch', () => { if (sheetOpen()) closeSheet(); });
 
-view.init($('map')); input.init($('map'));
+view.addPainter(handles.paint); view.init($('map')); input.init($('map'));
 let clock = 0;
 view.addTicker((dt) => {
   // 年月だけを進める。街は変わらない
@@ -68,5 +76,5 @@ const bar = $('load');
 loadSprites((p) => bar.style.setProperty('--p', p)).then(() => {
   world.reset(); view.redraw(); document.documentElement.classList.add('ready');
   addEventListener('hashchange', route); route();
-  window.proto = { app, view, world }; // 確認用
+  window.proto = { app, view, world, handles }; // 確認用
 });

@@ -1,11 +1,11 @@
 // 道具のカードを並べる部品(案1と案2で使う)
-import { h, btn, toolArt, costOf, pickTool, closeSheet } from './ui.js';
+import { h, btn, toolArt, nameOf, costOf, pickTool, closeSheet } from './ui.js';
 import { app } from './app.js';
 import { icon } from './icons.js';
 import { groupOf, TOOL } from './catalog.js';
 
 export function card(t) {
-  return btn(`tool${app.tool === t ? ' on' : ''}${t.kind === 'none' ? ' off' : ''}`, `<span class="tool-art">${toolArt(t, 46)}</span><b>${t.name}</b><small>${costOf(t)}</small>`, '', () => { closeSheet(); pickTool(t.id); });
+  return btn(`tool${app.tool === t ? ' on' : ''}${t.kind === 'none' ? ' off' : ''}`, `<span class="tool-art">${toolArt(t, 46)}</span><b>${nameOf(t)}</b><small>${costOf(t)}</small>`, '', () => { closeSheet(); pickTool(t.id); });
 }
 // 区画は「種類」と「低密度、高密度」の表にして、1画面に収める
 function zoneRows() {

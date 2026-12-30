@@ -11,7 +11,8 @@ export let canvas, ctx, vw = 0, vh = 0, dpr = 1;
 export const finger = { on: false, x: 0, y: 0, text: '' };
 
 let dirty = true;
-const tickers = new Set();
+const tickers = new Set(), painters = [];
+export const addPainter = (fn) => painters.push(fn);
 export const redraw = () => { dirty = true; };
 export const addTicker = (fn) => tickers.add(fn);
 
@@ -131,37 +132,18 @@ function scene(c, z, cx, cy, ox, oy) {
   c.restore();
 }
 
-function handle(c, x, y) {
-  const [sx, sy] = centerOf(x, y);
-  c.beginPath(); c.arc(sx, sy, 15, 0, 7); c.fillStyle = '#fff'; c.fill();
-  c.lineWidth = 4; c.strokeStyle = '#0B55A5'; c.stroke();
-  c.beginPath(); c.arc(sx, sy, 4, 0, 7); c.fillStyle = '#0B55A5'; c.fill();
-}
-
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#10202F'; ctx.fillRect(0, 0, vw, vh);
   scene(ctx, cam.z, cam.x, cam.y, vw / 2, vh / 2);
-  const { plan, tool } = app;
-  if (plan && app.mode === 'confirm' && tool.kind !== 'point') { handle(ctx, plan.a.x, plan.a.y); handle(ctx, plan.b.x, plan.b.y); }
-  if (finger.on && app.loupe) loupe();
+  for (const fn of painters) fn(ctx);
+  if (finger.on && finger.text) tag();
 }
 
-function loupe() {
-  const R = 54, [wx, wy] = toWorld(finger.x, finger.y);
-  let lx = Math.min(vw - R - 8, Math.max(R + 8, finger.x)), ly = finger.y - 118;
-  if (ly - R < inset.top + 4) { ly = Math.max(inset.top + R + 4, finger.y - 30); lx = finger.x > vw / 2 ? finger.x - 120 : finger.x + 120; }
-  ctx.save();
-  ctx.beginPath(); ctx.arc(lx, ly, R, 0, 7); ctx.fillStyle = '#10202F'; ctx.fill(); ctx.clip();
-  scene(ctx, Math.max(2.5, cam.z * 1.25), wx, wy, lx, ly);
-  ctx.beginPath(); ctx.moveTo(lx - 7, ly); ctx.lineTo(lx + 7, ly); ctx.moveTo(lx, ly - 7); ctx.lineTo(lx, ly + 7);
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(20,33,46,.8)'; ctx.stroke(); ctx.lineWidth = 1.8; ctx.strokeStyle = '#fff'; ctx.stroke();
-  ctx.restore();
-  ctx.beginPath(); ctx.arc(lx, ly, R, 0, 7); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.stroke();
-  if (finger.text) {
-    ctx.font = '600 14px system-ui, -apple-system, "Hiragino Sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const w = ctx.measureText(finger.text).width + 18;
-    ctx.fillStyle = app.plan && !app.plan.ok ? '#B3211A' : '#14212E'; ctx.beginPath(); ctx.roundRect(lx - w / 2, ly + R - 13, w, 26, 13); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(finger.text, lx, ly + R);
-  }
+// 方式ア: なぞっている間、指の上に数と費用を出す
+function tag() {
+  ctx.font = '600 14px system-ui, -apple-system, "Hiragino Sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(finger.text).width + 18, x = Math.min(vw - w / 2 - 6, Math.max(w / 2 + 6, finger.x)), y = Math.max(inset.top + 18, finger.y - 72);
+  ctx.fillStyle = app.plan && !app.plan.ok ? '#B3211A' : '#14212E'; ctx.beginPath(); ctx.roundRect(x - w / 2, y - 13, w, 26, 13); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(finger.text, x, y);
 }

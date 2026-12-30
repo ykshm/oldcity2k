@@ -34,6 +34,8 @@ function firm(cls, html, label, fn) {
   return b;
 }
 export const toolArt = (t, size = 40) => (t.img ? `<img class="art${t.size === 1 && t.kind !== 'none' ? ' flat' : ''}" src="${srcOf(t.img)}" alt="" draggable="false" style="--a:${size}px">` : icon(t.icon, Math.round(size * 0.7)));
+// 長い名前は、意味の切れ目でだけ改行できるようにする(Safari は word-break: auto-phrase に対応していない)
+export const nameOf = (t) => t.name.replace(/発電所|淡水化施設|地下の|接続|取り消し/g, '<wbr>$&');
 export const costOf = (t) => (t.cost === 0 ? '無料' : t.kind === 'point' || t.kind === 'none' ? money(t.cost) : `${money(t.cost)}/マス`);
 
 export function pickTool(id) {
@@ -88,7 +90,7 @@ export function toolDock(compact = false) {
     if (t.kind === 'none') return 'この見本では動きません';
     if (t.kind === 'tap') return '調べる所を押す';
     if (app.mode === 'trace') return app.hand ? '1本指で地図を動かせます' : { line: 'なぞった所に置く', area: '角から角へなぞる', point: '押して、離した所に置く' }[t.kind];
-    return { line: '始点を押す(長押しで線を引く)', area: '角を押す(長押しで広げる)', point: '置く所を押す' }[t.kind];
+    return { line: '始点を押す', area: '始めの角を押す', point: '置く所を押す' }[t.kind];
   };
   const drawDock = () => {
     const { tool: t, plan: p } = app;
@@ -96,7 +98,7 @@ export function toolDock(compact = false) {
     if (!t) return;
     if (p && app.mode === 'confirm') {
       const n = t.kind === 'point' ? '' : ` ${p.count}マス`;
-      const sub = !p.ok ? p.why : t.kind === 'line' && p.count === 1 ? '次に終点を押す' : t.kind === 'area' && p.count === 1 ? '次に向かいの角を押す' : p.tiles.length > p.count ? '赤いマスには置きません' : `残り ${money(app.funds - p.cost)}`;
+      const sub = !p.ok ? p.why : t.kind === 'line' && p.count === 1 ? '終点を押すか「終」を引く' : t.kind === 'area' && p.count === 1 ? '向かいの角を押すか「終」を引く' : p.tiles.length > p.count ? '赤いマスには置きません' : `残り ${money(app.funds - p.cost)}`;
       el.append(h('div', 'dock-text', `<b>${t.name}${n}</b><span class="${p.ok ? '' : 'bad'}">${sub}</span>`));
       el.append(h('output', 'dock-cost', money(p.cost)));
       el.append(firm('ghost', '取消', '', () => build.cancel()));
@@ -175,12 +177,11 @@ function openSample() {
   const body = h('div', 'stack');
   const row = h('div', 'plan-row');
   for (const l of LAYOUTS) row.append(btn(`plan-pick${app.layout === l.n ? ' on' : ''}`, `<b>案${l.n}</b><span>${l.name}</span>`, '', () => { closeSheet(); location.hash = `#an${l.n}`; }));
-  body.append(h('h3', '', '画面の案'), row, h('h3', '', '建設の方式'), modePicker(), h('h3', '', '見本の設定'));
-  body.append(toggleRow('指の上に拡大図を出す', '指で隠れる所を見えるようにする', app.loupe, (v) => { app.loupe = v; save(); }));
+  body.append(h('h3', '', '画面の案'), row, h('h3', '', '建設の方式'), modePicker());
   if (app.layout === 3) body.append(toggleRow('道具の列を左に置く', '', app.side === 'left', (v) => { app.side = v ? 'left' : 'right'; save(); emit('side'); }));
   const foot = h('div', 'two');
-  foot.append(btn('ghost', '街を最初に戻す', '', () => { reset(); app.funds = 48250; pickTool(null); redraw(); emit('status'); closeSheet(); }), btn('ghost', '最初の画面へ', '', () => { closeSheet(); location.hash = '#top'; }));
-  body.append(foot);
+  foot.append(btn('ghost', '街を最初に戻す', '', () => { reset(); app.funds = 48250; pickTool(null); redraw(); emit('status'); closeSheet(); }), btn('ghost', '案くらべの画面へ', '', () => { closeSheet(); location.hash = '#top'; }));
+  body.append(foot, h('p', 'note', '絵: Daniel Gimmer(Realm667)、CC BY 4.0。出典などは「案くらべの画面」の下にあります。'));
   openSheet({ key: 'sample', title: '見本の切り替え', body, tall: true });
 }
 

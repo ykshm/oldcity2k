@@ -74,7 +74,10 @@ export function begin(f) {
 export function drag(f, part = 'b') {
   const tool = app.tool, p = app.plan;
   if (!p) return;
-  if (tool.kind === 'point') { const a = origin(f, tool.size); if (a.x !== p.a.x || a.y !== p.a.y) show(evaluate(tool, a, a)); return; }
+  if (tool.kind === 'point') { // 置く位置の中心から少し外れただけでは動かさない
+    const s = tool.size / 2; if (Math.abs(f[0] - p.a.x - s) < 0.65 && Math.abs(f[1] - p.a.y - s) < 0.65) return;
+    const a = origin(f, tool.size); if (a.x !== p.a.x || a.y !== p.a.y) show(evaluate(tool, a, a)); return;
+  }
   const c = sticky(f);
   if (p.path) {
     const path = p.path, tail = path[path.length - 1];
@@ -85,7 +88,7 @@ export function drag(f, part = 'b') {
     }
     show(evaluate(tool, p.a, c, path)); return;
   }
-  const next = { a: p.a, b: p.b, [part]: c };
+  const next = part === 'ab' ? { a: c, b: c } : { a: p.a, b: p.b, [part]: c };
   if (next.a.x !== p.a.x || next.a.y !== p.a.y || next.b.x !== p.b.x || next.b.y !== p.b.y) show(evaluate(tool, next.a, next.b));
 }
 export function grab() { stuck = null; }

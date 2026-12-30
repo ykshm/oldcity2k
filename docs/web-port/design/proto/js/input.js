@@ -2,12 +2,12 @@
 import { app, emit } from './app.js';
 import * as view from './view.js';
 import * as build from './build.js';
+import * as handles from './handles.js';
 
 const pts = new Map();
-let act = null, start = null, pinch = null, press = 0, trail = [], fling = null, moved = false;
-const SLOP = 9, LONG = 330, GRIP = 32;
+let act = null, start = null, pinch = null, trail = [], fling = null, moved = false;
+const SLOP = 9;
 const placing = () => app.tool && app.tool.kind !== 'tap' && app.tool.kind !== 'none';
-const near = ([x, y], p) => Math.hypot(x - p.x, y - p.y);
 
 export function init(el) {
   el.addEventListener('pointerdown', down);
@@ -23,11 +23,6 @@ export function init(el) {
 
 function showFinger(p) { Object.assign(view.finger, { on: true, x: p.x, y: p.y }); view.redraw(); }
 function hideFinger() { view.finger.on = false; view.redraw(); }
-function startDraw(kind, p, part) {
-  act = { kind, part };
-  if (kind !== 'grip') build.begin(view.tileAt(p.x, p.y)); else build.grab();
-  showFinger(p);
-}
 
 function down(e) {
   if (e.button > 0) return;
@@ -36,25 +31,14 @@ function down(e) {
   pts.set(e.pointerId, p); fling = null; view.stopGlide(); emit('maptouch');
   if (pts.size === 1) {
     start = { ...p }; moved = false; trail = [];
-    if (app.mode === 'trace' && placing() && !app.hand) { startDraw('trace', p); return; }
+    if (app.mode === 'trace' && placing() && !app.hand) { act = { kind: 'trace' }; build.begin(view.tileAt(p.x, p.y)); showFinger(p); return; }
+    const h = app.mode === 'confirm' && placing() && handles.hit(p.x, p.y);
+    if (h) { const first = app.tool.kind !== 'point' && handles.single(); build.grab(); act = { kind: 'grip', part: handles.grab(h, p.x, p.y), first }; view.redraw(); return; }
     act = { kind: 'pan' };
-    if (app.mode === 'confirm' && placing()) {
-      const plan = app.plan;
-      if (plan && app.tool.kind !== 'point') {
-        const db = near(view.centerOf(plan.b.x, plan.b.y), p), da = near(view.centerOf(plan.a.x, plan.a.y), p);
-        if (Math.min(da, db) < GRIP) { startDraw('grip', p, db <= da ? 'b' : 'a'); return; }
-      } else if (plan) {
-        const [fx, fy] = view.tileAt(p.x, p.y), s = app.tool.size;
-        if (fx > plan.a.x - 0.5 && fy > plan.a.y - 0.5 && fx < plan.a.x + s + 0.5 && fy < plan.a.y + s + 0.5) { startDraw('grip', p, 'b'); return; }
-      }
-      clearTimeout(press);
-      press = setTimeout(() => { if (act?.kind === 'pan' && !moved && pts.size === 1) startDraw('range', p); }, LONG);
-    }
   } else if (pts.size === 2) {
-    clearTimeout(press);
     // 2本目の指が付いたら、描きかけは取り消して地図の操作に変える
-    if (act?.kind === 'trace' || act?.kind === 'range') build.cancel();
-    hideFinger(); act = { kind: 'pinch' }; beginPinch();
+    if (act?.kind === 'trace') build.cancel();
+    handles.drop(); hideFinger(); act = { kind: 'pinch' }; beginPinch();
   }
 }
 function pair() { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; }
@@ -74,11 +58,12 @@ function move(e) {
   }
   if (act?.kind === 'pan') {
     if (!moved && Math.hypot(p.x - start.x, p.y - start.y) < SLOP) return;
-    if (!moved) { moved = true; clearTimeout(press); }
+    moved = true;
     view.pan(dx, dy); trace(e.timeStamp, dx, dy);
     return;
   }
-  if (act) { showFinger(p); build.drag(view.tileAt(p.x, p.y), act.part); }
+  if (act?.kind === 'grip') { if (Math.hypot(p.x - start.x, p.y - start.y) >= SLOP) moved = true; build.drag(view.tileAt(...handles.follow(p.x, p.y)), act.part); return; }
+  if (act) { showFinger(p); build.drag(view.tileAt(p.x, p.y)); }
 }
 function trace(t, dx, dy) { trail.push([t, dx, dy]); while (trail.length && t - trail[0][0] > 90) trail.shift(); }
 function release(t) {
@@ -92,21 +77,24 @@ function release(t) {
 function up(e) {
   const p = pts.get(e.pointerId);
   if (!p) return;
-  pts.delete(e.pointerId); clearTimeout(press);
+  pts.delete(e.pointerId);
   if (act?.kind === 'pinch') {
     // 倍率を1/3刻みにそろえる(絵の画素の大きさを均一にするため)
     if (pts.size === 1) { act = { kind: 'pan' }; moved = true; trail = []; start = { ...[...pts.values()][0] }; const z = Math.max(2 / 3, Math.round(view.cam.z * 3) / 3); if (Math.abs(z - view.cam.z) > 0.01) snap(z); }
     return;
   }
   if (pts.size) return;
-  const kind = act?.kind; act = null;
+  const kind = act?.kind, first = act?.first; act = null;
   if (kind === 'pan') {
     if (moved) release(e.timeStamp); else tap(p);
   } else if (kind === 'trace') { hideFinger(); if (!build.commit()) build.cancel(); }
-  else hideFinger();
+  else if (kind === 'grip') {
+    handles.drop();
+    if (first && !moved) tap(p); // 終点を待っているときにつまみを押しただけなら、つまみの下のマスを終点にする
+  }
 }
 function snap(z) { const m = pinch, [wx, wy] = view.toWorld(m.x, m.y); view.glideTo({ z, x: wx - (m.x - view.vw / 2) / z, y: wy - (m.y - view.vh / 2) / z }, 120); }
-function lost(e) { pts.delete(e.pointerId); clearTimeout(press); if (act?.kind === 'trace' || act?.kind === 'range') build.cancel(); hideFinger(); if (!pts.size) act = null; }
+function lost(e) { pts.delete(e.pointerId); if (act?.kind === 'trace') build.cancel(); handles.drop(); hideFinger(); if (!pts.size) act = null; }
 
 function tap(p) {
   const f = view.tileAt(p.x, p.y);
@@ -125,13 +113,16 @@ function tick(dt) {
     const k = Math.exp(-dt / 260); fling.vx *= k; fling.vy *= k;
     if (Math.hypot(fling.vx, fling.vy) < 0.02) fling = null;
   }
-  if (act && ['trace', 'range', 'grip'].includes(act.kind) && view.finger.on) {
-    // 画面の端まで指が来たら地図を送る
-    const { x, y } = view.finger, i = view.inset;
-    const push = (v, lo, hi) => (v < lo + EDGE ? 1 - Math.max(0, v - lo) / EDGE : v > hi - EDGE ? -(1 - Math.max(0, hi - v) / EDGE) : 0);
-    const moving = Math.hypot(x - start.x, y - start.y) > 24;
-    const sx = push(x, i.left, view.vw - i.right), sy = push(y, i.top, view.vh - i.bottom);
-    if (moving && (sx || sy)) { view.pan(sx * dt * 0.32, sy * dt * 0.32); build.drag(view.tileAt(x, y), act.part); }
+  if (act?.kind === 'trace' || act?.kind === 'grip') {
+    // 指している所が地図の端に来たら地図を送る。つまみを引いているときは、指ではなく対象のマスの位置で決める
+    const p = [...pts.values()][0], i = view.inset;
+    if (!p) return;
+    const [x, y] = act.kind === 'grip' ? handles.follow(p.x, p.y) : [p.x, p.y];
+    const push = (v, lo, hi, w) => (v < lo + w ? 1 - Math.max(0, v - lo) / w : v > hi - w ? -(1 - Math.max(0, hi - v) / w) : 0);
+    const toward = (k, went) => (k * went < -12 * Math.abs(k) ? k : 0); // 端の近くで引き始めても、端へ向かうまでは送らない
+    const sx = toward(push(x, i.left, view.vw - i.right, EDGE) || push(p.x, 0, view.vw, 20), p.x - start.x);
+    const sy = toward(push(y, i.top, view.vh - i.bottom, EDGE) || push(p.y, 0, view.vh, 20), p.y - start.y);
+    if (sx || sy) { const v = act.kind === 'grip' ? 0.16 : 0.32; view.pan(sx * dt * v, sy * dt * v); build.drag(view.tileAt(x, y), act.part); }
   }
 }
 export const busy = () => !!act && act.kind !== 'pan';
