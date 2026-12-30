@@ -6,9 +6,11 @@
 //!
 //! The module has one thread, so its state is thread-local.
 
+use crate::founding::{Draft, Terrain};
 use crate::game::Game;
 use crate::graphics::{self, Masters};
 use crate::painter::Painter;
+use crate::save;
 use crate::screen::{self, Screen};
 use crate::tools::{self, Plan, Request};
 use sc2k_render::Rect;
@@ -23,6 +25,8 @@ struct State {
     masters: Option<Masters>,
     art: Option<CityArt>,
     game: Option<Game>,
+    /// The terrain of a new city that did not start.
+    draft: Option<Draft>,
     /// The open screens by graphics size.
     screens: [Option<Screen>; 3],
     /// The screens show the pipes, subways and tunnels instead of the ground.
@@ -55,6 +59,13 @@ impl State {
 }
 
 impl State {
+    /// Play another city. This closes all screens.
+    fn enter(&mut self, game: Game) {
+        self.game = Some(game);
+        self.screens = Default::default();
+        self.export = None;
+    }
+
     fn show(&mut self, plan: &Plan) {
         self.numbers = plan.numbers();
         self.tiles = plan.rows();
@@ -158,9 +169,45 @@ pub unsafe extern "C" fn rs_city_open(ptr: *const u8, len: usize, seed: f64) -> 
     let bytes = unsafe { input(ptr, len) };
 
     run(|state| {
-        state.game = Some(Game::open(bytes, seed as i64)?);
-        state.screens = Default::default();
-        state.export = None;
+        let game = Game::open(bytes, seed as i64)?;
+        state.enter(game);
+
+        Ok(())
+    })
+}
+
+/// Open the bytes of a city file and go on where `rs_state_save` stopped. The
+/// number is 1 then, or 0 when the state is not of this file: the city is open
+/// all the same, as `rs_city_open` opens it.
+///
+/// # Safety
+/// Both pointers and lengths must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_city_resume(ptr: *const u8, len: usize, state_ptr: *const u8, state_len: usize, seed: f64) -> i32 {
+    // SAFETY: the caller promises the ranges.
+    let (bytes, saved) = unsafe { (input(ptr, len), input(state_ptr, state_len)) };
+
+    run(|state| {
+        let (game, restored) = Game::resume(bytes, saved, seed as i64)?;
+        state.enter(game);
+        state.numbers = vec![f64::from(u8::from(restored))];
+
+        Ok(())
+    })
+}
+
+/// Put what a list of saves shows about the bytes of a city file in the
+/// numbers. The open city stays as it is.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_city_summary(ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: the caller promises the range.
+    let bytes = unsafe { input(ptr, len) };
+
+    run(|state| {
+        state.numbers = save::summary(bytes)?;
 
         Ok(())
     })
@@ -171,6 +218,18 @@ pub unsafe extern "C" fn rs_city_open(ptr: *const u8, len: usize, seed: f64) -> 
 pub extern "C" fn rs_city_save() -> i32 {
     run(|state| {
         state.file = state.game()?.save()?;
+
+        Ok(())
+    })
+}
+
+/// Make the state beside the file of the last `rs_city_save`, which must still
+/// be there. `rs_file_ptr` and `rs_file_len` then give the state.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_state_save() -> i32 {
+    run(|state| {
+        let city = std::mem::take(&mut state.file);
+        state.file = state.game()?.save_state(&city);
 
         Ok(())
     })
@@ -204,6 +263,86 @@ pub extern "C" fn rs_set_speed(speed: i32) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_answer(accept: i32) -> i32 {
     run(|state| state.game()?.answer(accept != 0))
+}
+
+/// Put what happened since the last call in the numbers, and forget it.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_events() -> i32 {
+    run(|state| {
+        state.numbers = state.game()?.events.take();
+
+        Ok(())
+    })
+}
+
+/// Make the terrain of a new city. The sliders are 0 through 47. The open city
+/// stays as it is, and an earlier terrain goes. The numbers describe the terrain.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_new_terrain(ocean: i32, river: i32, hills: i32, water: i32, trees: i32, seed: f64) -> i32 {
+    run(|state| {
+        let terrain = Terrain {
+            ocean: ocean != 0,
+            river: river != 0,
+            hills: hills.into(),
+            water: water.into(),
+            trees: trees.into(),
+        };
+        let draft = Draft::new(terrain, seed as u64)?;
+        state.numbers = draft.numbers();
+        state.draft = Some(draft);
+
+        Ok(())
+    })
+}
+
+/// Paint the whole terrain of `rs_new_terrain` in graphics size `view`. The
+/// numbers give the width and height, and `rs_pixels_ptr` the RGBA pixels.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_new_picture(view: usize) -> i32 {
+    run(|state| {
+        state.pixels = Vec::new();
+        let art = state.art.as_ref().ok_or("No graphics are loaded")?;
+        let draft = state.draft.as_ref().ok_or("No terrain is made")?;
+        let (pixels, width, height) = draft.picture(art, view)?;
+        state.pixels = pixels;
+        state.numbers = vec![width.into(), height.into()];
+
+        Ok(())
+    })
+}
+
+/// Start a city on the terrain of `rs_new_terrain`, and play it. The names are
+/// UTF-8; the city keeps their ASCII characters.
+///
+/// # Safety
+/// Both pointers and lengths must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_new_found(
+    difficulty: i32,
+    year: i32,
+    name_ptr: *const u8,
+    name_len: usize,
+    mayor_ptr: *const u8,
+    mayor_len: usize,
+) -> i32 {
+    // SAFETY: the caller promises the ranges.
+    let names = unsafe { [input(name_ptr, name_len), input(mayor_ptr, mayor_len)] };
+    let [name, mayor] = names.map(String::from_utf8_lossy);
+
+    run(|state| {
+        let draft = state.draft.as_ref().ok_or("No terrain is made")?;
+        let game = draft.found(difficulty.into(), year.into(), &name, &mayor)?;
+        state.enter(game);
+        state.draft = None;
+
+        Ok(())
+    })
+}
+
+/// Forget the terrain of `rs_new_terrain`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_new_cancel() {
+    STATE.with_borrow_mut(|state| state.draft = None);
 }
 
 /// Put the status of the city in the numbers.

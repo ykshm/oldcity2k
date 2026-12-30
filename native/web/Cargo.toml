@@ -21,6 +21,10 @@ path = "src/bin/simulate_city.rs"
 name = "build_city"
 path = "src/bin/build_city.rs"
 
+[[bin]]
+name = "play_city"
+path = "src/bin/play_city.rs"
+
 [dependencies]
 sc2k_formats = { path = "../core/formats" }
 sc2k_assets = { path = "../core/assets" }

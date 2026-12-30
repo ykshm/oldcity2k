@@ -11,12 +11,20 @@ interface Exports extends WebAssembly.Exports {
   rs_graphics_decode(pointer: number, length: number): number;
   rs_graphics_derive(): number;
   rs_city_open(pointer: number, length: number, seed: number): number;
+  rs_city_resume(pointer: number, length: number, state: number, stateLength: number, seed: number): number;
+  rs_city_summary(pointer: number, length: number): number;
   rs_city_save(): number;
+  rs_state_save(): number;
   rs_file_ptr(): number;
   rs_file_len(): number;
   rs_advance(delta: number, now: number): number;
   rs_set_speed(speed: number): number;
   rs_answer(accept: number): number;
+  rs_events(): number;
+  rs_new_terrain(ocean: number, river: number, hills: number, water: number, trees: number, seed: number): number;
+  rs_new_picture(view: number): number;
+  rs_new_found(difficulty: number, year: number, name: number, nameLength: number, mayor: number, mayorLength: number): number;
+  rs_new_cancel(): void;
   rs_status(): number;
   rs_city_center(): number;
   rs_tools(): number;
@@ -51,6 +59,8 @@ interface Exports extends WebAssembly.Exports {
 // x0, y0, x1, y1, bridge, connection, underground, stairs
 type PlanArguments = [number, number, number, number, number, number, number, number];
 
+export type Bytes = ArrayBuffer | Uint8Array<ArrayBuffer>;
+
 /** The graphics sizes: 0 small, 1 medium, 2 large. One large pixel is 0.25, 0.5 or 1 pixel. */
 export type View = 0 | 1 | 2;
 
@@ -81,8 +91,76 @@ const STATUS = [
   'demandHomes',
   'demandCommerce',
   'demandIndustry',
+  'advice',
 ] as const;
 export type Status = Record<(typeof STATUS)[number], number>;
+
+// docs/web-port/stage4.md explains the numbers of the events, the advice, and a new city
+
+// The kinds and values of native/web/src/events.rs. `day` is the age of the city.
+const EVENTS = {
+  1: ['notice', 'id'],
+  2: ['news', 'story', 'argument'],
+  3: ['sound', 'id', 'plays', 'thing', 'x', 'y'],
+  4: ['effect', 'earthquake', 'x', 'y', 'sprite', 'offsetX', 'offsetY', 'flip', 'frame', 'altitude', 'frames', 'frameMs', 'distance', 'depthX', 'depthY'],
+  5: ['center', 'x', 'y'],
+  6: ['newspaper', 'paper'],
+  7: ['gameOver', 'reason', 'funds', 'sound'],
+  8: ['disasterSlowed'],
+  9: ['month', 'year', 'month'],
+  10: ['question', 'question'],
+  11: ['disasterStart', 'disaster', 'x', 'y'],
+  12: ['disasterEnd', 'disaster'],
+} as const;
+type Events = typeof EVENTS;
+type EventOf<Row> = Row extends readonly [infer Kind, ...infer Names extends string[]]
+  ? { kind: Kind; day: number } & Record<Names[number], number>
+  : never;
+/** What happened in the city. `kind` tells which values it has. */
+export type CityEvent = { [Key in keyof Events]: EventOf<Events[Key]> }[keyof Events];
+
+export const GameOver = { bankruptcy: 1, won: 2, lost: 3 } as const;
+
+// the order of save::summary in native/web/src/save.rs
+const SUMMARY = ['year', 'month', 'population', 'funds', 'difficulty', 'inDisaster', 'scenario'] as const;
+/** What a list of saves shows. The name has only the characters of the file. */
+export interface CitySummary extends Record<(typeof SUMMARY)[number], number> {
+  name: string;
+}
+
+/** A saved city: the file, which other programs also read, and what it has no
+ * place for, such as a running disaster. */
+export interface Save {
+  city: Uint8Array<ArrayBuffer>;
+  state: Uint8Array<ArrayBuffer>;
+}
+
+/** The settings of the original. Hills, water and trees are 0 to 47. */
+export interface TerrainOptions {
+  ocean: boolean;
+  river: boolean;
+  hills: number;
+  water: number;
+  trees: number;
+}
+export const DEFAULT_TERRAIN: Readonly<TerrainOptions> = { ocean: false, river: true, hills: 12, water: 5, trees: 15 };
+export const LARGEST_SLIDER = 47;
+
+// the order of Draft::numbers in native/web/src/founding.rs
+const TERRAIN = ['waterTiles', 'treeTiles', 'lowest', 'highest', 'hasOcean', 'hasRiver', 'waterLevel'] as const;
+export type TerrainFacts = Record<(typeof TERRAIN)[number], number>;
+
+export const Difficulty = { easy: 1, medium: 2, hard: 3 } as const;
+export type Difficulty = (typeof Difficulty)[keyof typeof Difficulty];
+export const STARTING_YEARS = [1900, 1950, 2000, 2050] as const;
+
+export interface Founding {
+  difficulty: Difficulty;
+  year: (typeof STARTING_YEARS)[number];
+  /** The file keeps only ASCII characters, and "New City" when there are none. */
+  name: string;
+  mayor: string;
+}
 
 // docs/web-port/stage3.md explains the numbers of the tools, plans and queries
 
@@ -188,7 +266,7 @@ export class Engine {
     return this.wasm.memory.buffer.byteLength;
   }
 
-  decodeGraphics(bundle: ArrayBuffer): void {
+  decodeGraphics(bundle: Bytes): void {
     this.withBytes(bundle, (pointer, length) => this.wasm.rs_graphics_decode(pointer, length));
   }
 
@@ -196,8 +274,9 @@ export class Engine {
     this.call(() => this.wasm.rs_graphics_derive());
   }
 
-  /** Open a city file. This closes all views. The same seed gives the same city history. */
-  openCity(file: ArrayBuffer, seed: number): void {
+  /** Open a city file. This closes all views. The same seed gives the same city history.
+   * With a file that cannot be opened it throws, and the open city stays. */
+  openCity(file: Bytes, seed: number): void {
     this.withBytes(file, (pointer, length) => this.wasm.rs_city_open(pointer, length, seed));
   }
 
@@ -205,6 +284,77 @@ export class Engine {
   saveCity(): Uint8Array<ArrayBuffer> {
     this.call(() => this.wasm.rs_city_save());
     return new Uint8Array(this.wasm.memory.buffer, this.wasm.rs_file_ptr(), this.wasm.rs_file_len()).slice();
+  }
+
+  /** The city with everything needed to go on exactly here, also during a disaster or a question. */
+  saveGame(): Save {
+    const city = this.saveCity();
+    this.call(() => this.wasm.rs_state_save());
+    const state = new Uint8Array(this.wasm.memory.buffer, this.wasm.rs_file_ptr(), this.wasm.rs_file_len()).slice();
+    return { city, state };
+  }
+
+  /** Open what `saveGame` gave. False when the state does not fit the file: then the
+   * city is open as `openCity` opens it. It throws, and the open city stays, for a broken file. */
+  openGame({ city, state }: { city: Bytes; state: Bytes }, seed: number): boolean {
+    this.withBytes(city, (pointer, length) =>
+      this.lend(state, (statePointer, stateLength) => this.wasm.rs_city_resume(pointer, length, statePointer, stateLength, seed)),
+    );
+    return this.numbers()[0] === 1;
+  }
+
+  /** Read a city file without opening it. It throws for a file that `openCity` would refuse. */
+  summary(file: Bytes): CitySummary {
+    this.withBytes(file, (pointer, length) => this.wasm.rs_city_summary(pointer, length));
+    const values = this.numbers();
+    return { ...named(SUMMARY, values), name: String.fromCharCode(...values.slice(SUMMARY.length)) };
+  }
+
+  /** What happened since the last call, oldest first. Call it after `advance`, `answer` and
+   * `query`. Of the sounds, effects and centers 256 wait, and 256 of the others; then the oldest go. */
+  events(): CityEvent[] {
+    this.call(() => this.wasm.rs_events());
+    const values = this.numbers();
+    const events: CityEvent[] = [];
+
+    // the first number counts the dropped events
+    for (let at = 1; at < values.length; ) {
+      const [kind, ...names] = EVENTS[values[at] as keyof Events];
+      const [day, count] = [values[at + 1]!, values[at + 2]!];
+      events.push({ kind, day, ...named(names, values.slice(at + 3)) } as CityEvent);
+      at += 3 + count;
+    }
+
+    return events;
+  }
+
+  /** Make the terrain of a new city. The open city stays. The same options and seed, a whole
+   * number of at least 0, always make the same terrain. */
+  makeTerrain({ ocean, river, hills, water, trees }: TerrainOptions, seed: number): TerrainFacts {
+    this.call(() => this.wasm.rs_new_terrain(Number(ocean), Number(river), hills, water, trees, seed));
+    return named(TERRAIN, this.numbers());
+  }
+
+  /** The whole terrain of `makeTerrain`. The image is valid until the next call into the engine. */
+  terrainPicture(view: View = 0): ImageData {
+    this.call(() => this.wasm.rs_new_picture(view));
+    const [width, height] = this.numbers();
+    return this.pixels(width!, height!);
+  }
+
+  /** Start a city on the terrain of `makeTerrain`, and open it. This closes all views. */
+  foundCity({ difficulty, year, name, mayor }: Founding): void {
+    const text = new TextEncoder();
+    this.withBytes(text.encode(name), (pointer, length) =>
+      this.lend(text.encode(mayor), (mayorPointer, mayorLength) =>
+        this.wasm.rs_new_found(difficulty, year, pointer, length, mayorPointer, mayorLength),
+      ),
+    );
+  }
+
+  /** Forget the terrain of `makeTerrain`. */
+  cancelTerrain(): void {
+    this.wasm.rs_new_cancel();
   }
 
   /** Let `delta` milliseconds pass at the game speed. `now` is `performance.now()`. */
@@ -374,12 +524,18 @@ export class Engine {
     return [...new Float64Array(this.wasm.memory.buffer, this.wasm.rs_numbers_ptr(), this.wasm.rs_numbers_len())];
   }
 
-  private withBytes(bytes: ArrayBuffer, call: (pointer: number, length: number) => number): void {
+  private withBytes(bytes: Bytes, call: (pointer: number, length: number) => number): void {
+    this.call(() => this.lend(bytes, call));
+  }
+
+  /** Copy bytes into the linear memory for one call. A trap leaves them there. */
+  private lend(bytes: Bytes, call: (pointer: number, length: number) => number): number {
     const length = bytes.byteLength;
     const pointer = this.wasm.rs_alloc(length);
-    new Uint8Array(this.wasm.memory.buffer, pointer, length).set(new Uint8Array(bytes));
-    this.call(() => call(pointer, length));
+    new Uint8Array(this.wasm.memory.buffer, pointer, length).set(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes);
+    const failed = call(pointer, length);
     this.wasm.rs_free(pointer, length);
+    return failed;
   }
 
   private call(run: () => number): void {

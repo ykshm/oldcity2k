@@ -1,18 +1,21 @@
 //! The open city and its clock. The page passes the time of each frame, and
 //! every value that it shows is a number.
 
+use crate::events::{self, Events, Kind};
 use crate::painter::ALL_ALTITUDES;
 use crate::query;
+use crate::save;
 use crate::tools::{self, Connection, Plan, Request, State};
 use sc2k_game::session::Session;
 use sc2k_game::speed::{AFRICAN_SWALLOW, PAUSED};
-use sc2k_sim::formats::document::Document;
+use sc2k_game::values::{ints, items};
 use sc2k_sim::sim::economy::budget;
 use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::ids::building_tile_ids::DEVELOPED_FIRST;
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, DAYS_PER_YEAR};
 use sc2k_sim::sim::ids::sc2misc_layout;
 use sc2k_sim::sim::overlay;
+use sc2k_sim::sim::value::ToValue;
 use sc2k_view::snapshot::painter_city;
 use std::path::PathBuf;
 
@@ -20,10 +23,14 @@ use std::path::PathBuf;
 const CENTER_WINDOW: i32 = 15;
 /// The facility layer of the mayor's house: its query counts the approval anew.
 const MAYOR_HOUSE_FACILITY: i64 = 111;
-pub const STATUS_VALUES: usize = 19;
+/// The status messages of the original: 15 needs, one that is not used, and 3 storms.
+const FIRST_ADVICE: i64 = 265;
+const LAST_ADVICE: i64 = 283;
+pub const STATUS_VALUES: usize = 20;
 
 pub struct Game {
     pub session: Session,
+    pub events: Events,
     /// The base ticks, days and disaster ticks of the last `advance`.
     steps: [usize; 3],
     last_build: Option<LastBuild>,
@@ -39,19 +46,38 @@ struct LastBuild {
 impl Game {
     /// Open the bytes of a city file. `seed` seeds the simulation random.
     pub fn open(bytes: &[u8], seed: i64) -> Result<Self, String> {
-        let document = Document::parse(bytes)?;
+        Ok(Self::new(Session::from_document(save::read(bytes)?, PathBuf::new(), seed)))
+    }
 
-        Ok(Self {
-            session: Session::from_document(document, PathBuf::new(), seed),
+    /// A game of a session that just opened.
+    pub fn new(mut session: Session) -> Self {
+        // the original checks what the city needs when it opens
+        session.with_engine(|engine| engine.refresh_city_status());
+
+        Self {
+            session,
+            events: Events::default(),
             steps: [0; 3],
             last_build: None,
-        })
+        }
+    }
+
+    /// Open a city file with the state that `save_state` made beside it. A state
+    /// of another file leaves the city as `open` makes it, and gives false.
+    pub fn resume(bytes: &[u8], state: &[u8], seed: i64) -> Result<(Self, bool), String> {
+        let mut game = Self::open(bytes, seed)?;
+        let restored = save::restore(&mut game.session, bytes, state);
+
+        Ok((game, restored))
     }
 
     /// Let `delta_msec` pass at the game speed. `now_msec` is any clock that
     /// does not run backward.
     pub fn advance(&mut self, delta_msec: f64, now_msec: f64) -> Result<(), String> {
+        let before = self.session.city.age_in_days();
         let result = self.session.advance(delta_msec, now_msec as i64, false);
+        self.events.months(before, &self.session.city);
+        self.events.record(&result, &self.session.city);
         self.steps = [result.base_ticks as usize, result.day_results.len(), result.disaster_results.len()];
 
         if self.steps[1..] != [0, 0] {
@@ -73,11 +99,9 @@ impl Game {
     /// offer of a military base, 3 the notice after it, 4 the end of the game or
     /// of a scenario.
     fn question(&self) -> i64 {
-        match self.session.engine.pending_interaction.as_str() {
-            "annual_budget" => 1,
-            "military_proposal" => 2,
-            "military_notice" => 3,
-            _ => i64::from(self.session.speed.interaction_blocked) * 4,
+        match events::question(&self.session.engine.pending_interaction) {
+            0 => i64::from(self.session.speed.interaction_blocked) * 4,
+            question => question,
         }
     }
 
@@ -96,6 +120,7 @@ impl Game {
                 Default::default()
             }
         });
+        self.events.record(&result, &self.session.city);
         self.session.revision += 1;
         self.session.map_revision += 1;
         self.last_build = None;
@@ -109,6 +134,7 @@ impl Game {
         let age = city.age_in_days();
         let [ticks, days, disaster_ticks] = self.steps.map(|steps| steps as i64);
         // homes, commerce and industry: three words, as CityState.rci_demand reads them
+        let advice = self.session.engine.day.city_status_resource_id;
         let [homes, commerce, industry] = [0, 4, 8].map(|at| city.misc_i32(sc2misc_layout::DEMAND + at));
 
         [
@@ -131,6 +157,11 @@ impl Game {
             homes,
             commerce,
             industry,
+            if (FIRST_ADVICE..=LAST_ADVICE).contains(&advice) {
+                advice - FIRST_ADVICE + 1
+            } else {
+                0
+            },
         ]
         .map(|value| value as f64)
     }
@@ -216,7 +247,17 @@ impl Game {
         let index = city.index_of(point.x, point.y);
 
         if index >= 0 && overlay::facility_at(&city.xtxt.data, index) == MAYOR_HOUSE_FACILITY {
-            self.session.with_engine(|engine| engine.recalculate_mayor_house());
+            let result = self.session.with_engine(|engine| engine.recalculate_mayor_house()).to_value();
+            let day = self.session.city.age_in_days();
+
+            for notice in ints(&result, "notice_ids") {
+                self.events.push(Kind::Notice, day, vec![i64::from(notice)]);
+            }
+
+            for sound in items(&result, "sound_events") {
+                self.events.sound(day, &sound);
+            }
+
             self.last_build = None;
         }
 
@@ -228,6 +269,11 @@ impl Game {
         self.session.sync_document();
 
         Ok(self.session.document.serialize(false)?.bytes)
+    }
+
+    /// What `resume` needs beside `city`, the bytes of the last `save`.
+    pub fn save_state(&mut self, city: &[u8]) -> Vec<u8> {
+        save::capture(&mut self.session, city)
     }
 }
 

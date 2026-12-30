@@ -2,17 +2,21 @@
 //! `graphics` loads a standalone (RGBA) graphics pack, `screen` paints the city
 //! for the page and finds what changed, `game` runs the simulation, `painter`
 //! holds the painter settings and the image export, `tools` plans and makes the
-//! edits of the player, `query` describes a tile, `bundle` reads the packed
-//! files of the web build, and `exports` holds the C functions that TypeScript
-//! calls.
+//! edits of the player, `query` describes a tile, `events` keeps what happened
+//! for the page, `save` reads and resumes saved cities, `founding` makes new
+//! ones, `bundle` reads the packed files of the web build, and `exports` holds
+//! the C functions that TypeScript calls.
 
 pub mod bundle;
+pub mod events;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod files;
+pub mod founding;
 pub mod game;
 pub mod graphics;
 pub mod painter;
 pub mod query;
+pub mod save;
 pub mod screen;
 pub mod tools;
 
