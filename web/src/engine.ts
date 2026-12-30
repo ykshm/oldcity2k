@@ -19,6 +19,14 @@ interface Exports extends WebAssembly.Exports {
   rs_answer(accept: number): number;
   rs_status(): number;
   rs_city_center(): number;
+  rs_tools(): number;
+  rs_plan(tool: number, ...rest: PlanArguments): number;
+  rs_build(tool: number, ...rest: PlanArguments): number;
+  rs_tiles_ptr(): number;
+  rs_tiles_len(): number;
+  rs_can_undo(): number;
+  rs_undo(): number;
+  rs_query(x: number, y: number): number;
   rs_numbers_ptr(): number;
   rs_numbers_len(): number;
   rs_view_width(view: number): number;
@@ -36,6 +44,9 @@ interface Exports extends WebAssembly.Exports {
   rs_export_open(view: number): number;
   rs_export_rows(top: number, rows: number): number;
 }
+
+// x0, y0, x1, y1, bridge, connection, underground
+type PlanArguments = [number, number, number, number, number, number, number];
 
 /** The graphics sizes: 0 small, 1 medium, 2 large. One large pixel is 0.25, 0.5 or 1 pixel. */
 export type View = 0 | 1 | 2;
@@ -69,6 +80,93 @@ const STATUS = [
   'demandIndustry',
 ] as const;
 export type Status = Record<(typeof STATUS)[number], number>;
+
+// docs/web-port/stage3.md explains the numbers of the tools, plans and queries
+
+/** How the player selects tiles. */
+export const Shape = { point: 0, line: 1, area: 2 } as const;
+
+// the order of tools::list in native/web/src/tools.rs
+const TOOL = ['tool', 'group', 'shape', 'size', 'cost', 'available', 'underground'] as const;
+/** `size` is the width in tiles, and `cost` the cost of one tile or building. */
+export type Tool = Record<(typeof TOOL)[number], number>;
+
+export interface Place {
+  x: number;
+  y: number;
+}
+
+/** The answers to the questions of an earlier plan of the same edit. */
+export interface Answers {
+  bridge?: number;
+  connection?: number;
+  /** The bulldozer clears the pipes and subways. */
+  underground?: boolean;
+}
+
+export const PlanState = { refused: 0, ready: 1, question: 2 } as const;
+export const PlanQuestion = { none: 0, bridge: 1, connection: 2 } as const;
+export const Mark = { refused: 0, placed: 1, reused: 2, affected: 3 } as const;
+
+// the order of Plan::numbers in native/web/src/tools.rs
+const PLAN = [
+  'state',
+  'reason',
+  'question',
+  'notice',
+  'cost',
+  'funds',
+  'placed',
+  'refused',
+  'affected',
+  'residents',
+  'span',
+  'optionCount',
+] as const;
+export interface PlanTile extends Place {
+  mark: number;
+  reason: number;
+  value: number;
+}
+export interface Plan extends Record<(typeof PLAN)[number], number> {
+  /** The answers to `question`, with the cost of the whole edit. */
+  options: { answer: number; cost: number }[];
+  sounds: number[];
+  tiles: PlanTile[];
+}
+
+// the order of query::inspect in native/web/src/query.rs
+const QUERY = [
+  'facility',
+  'building',
+  'ground',
+  'zone',
+  'showsTraffic',
+  'traffic',
+  'altitude',
+  'isDepth',
+  'showsLandValue',
+  'landValue',
+  'crime',
+  'crimeLevel',
+  'pollution',
+  'pollutionLevel',
+  'showsUtilities',
+  'powered',
+  'watered',
+  'waterGallons',
+  'facilityType',
+  'facilityBuilding',
+  'stat0',
+  'stat1',
+  'stat2',
+  'stat3',
+  'undergroundTile',
+  'thing',
+] as const;
+export interface Query extends Record<(typeof QUERY)[number], number> {
+  sounds: number[];
+}
 
 export class Engine {
   private constructor(private readonly wasm: Exports) {}
@@ -120,8 +218,7 @@ export class Engine {
 
   status(): Status {
     this.call(() => this.wasm.rs_status());
-    const values = this.numbers();
-    return Object.fromEntries(STATUS.map((name, at) => [name, values[at]])) as Status;
+    return named(STATUS, this.numbers());
   }
 
   /** The tile where the city is densest. */
@@ -129,6 +226,42 @@ export class Engine {
     this.call(() => this.wasm.rs_city_center());
     const [x, y] = this.numbers();
     return { x: x!, y: y! };
+  }
+
+  /** The tools of the original game. The city sets which it has, and some costs. */
+  tools(): Tool[] {
+    this.call(() => this.wasm.rs_tools());
+    const values = this.numbers();
+    return Array.from({ length: values.length / TOOL.length }, (_, row) => named(TOOL, values.slice(row * TOOL.length)));
+  }
+
+  /** What an edit would do. The city stays as it is. A tool for one place reads `finish`. */
+  plan(tool: number, start: Place, finish: Place, answers: Answers = {}): Plan {
+    this.call(() => this.wasm.rs_plan(tool, ...planArguments(start, finish, answers)));
+    return this.readPlan();
+  }
+
+  /** Make the edit of `plan` with the same arguments. It changes the city only when the state is ready. */
+  build(tool: number, start: Place, finish: Place, answers: Answers = {}): Plan {
+    this.call(() => this.wasm.rs_build(tool, ...planArguments(start, finish, answers)));
+    return this.readPlan();
+  }
+
+  /** True until the first day after an edit. */
+  canUndo(): boolean {
+    return this.wasm.rs_can_undo() === 1;
+  }
+
+  /** Take the last edit back. False when the city changed since. */
+  undo(): boolean {
+    return this.wasm.rs_undo() === 1;
+  }
+
+  /** What is on a tile. */
+  query(x: number, y: number): Query {
+    this.call(() => this.wasm.rs_query(x, y));
+    const values = this.numbers();
+    return { ...named(QUERY, values), sounds: values.slice(QUERY.length) };
   }
 
   /** The pixels of the whole city in a view, open or not. */
@@ -186,6 +319,25 @@ export class Engine {
     return this.pixels(width, rows);
   }
 
+  private readPlan(): Plan {
+    const values = this.numbers();
+    const plan = named(PLAN, values);
+    const sounds = PLAN.length + plan.optionCount * 2;
+    const rows = new Int32Array(this.wasm.memory.buffer, this.wasm.rs_tiles_ptr(), this.wasm.rs_tiles_len() * 5);
+    return {
+      ...plan,
+      options: Array.from({ length: plan.optionCount }, (_, at) => ({
+        answer: values[PLAN.length + at * 2]!,
+        cost: values[PLAN.length + at * 2 + 1]!,
+      })),
+      sounds: values.slice(sounds),
+      tiles: Array.from({ length: rows.length / 5 }, (_, at) => {
+        const [x, y, mark, reason, value] = rows.subarray(at * 5, at * 5 + 5);
+        return { x: x!, y: y!, mark: mark!, reason: reason!, value: value! };
+      }),
+    };
+  }
+
   // read the buffer after the call: growth of the memory detaches old views
   private pixels(width: number, height: number): ImageData {
     const pixels = new Uint8ClampedArray(this.wasm.memory.buffer, this.wasm.rs_pixels_ptr(), this.wasm.rs_pixels_len());
@@ -221,4 +373,12 @@ export class Engine {
     const bytes = new Uint8Array(this.wasm.memory.buffer, this.wasm.rs_error_ptr(), this.wasm.rs_error_len());
     return new TextDecoder().decode(bytes);
   }
+}
+
+function named<Name extends string>(names: readonly Name[], values: number[]): Record<Name, number> {
+  return Object.fromEntries(names.map((name, at) => [name, values[at]])) as Record<Name, number>;
+}
+
+function planArguments(start: Place, finish: Place, { bridge = -1, connection = -1, underground = false }: Answers): PlanArguments {
+  return [start.x, start.y, finish.x, finish.y, bridge, connection, Number(underground)];
 }

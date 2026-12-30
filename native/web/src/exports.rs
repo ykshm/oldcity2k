@@ -10,7 +10,9 @@ use crate::game::Game;
 use crate::graphics::{self, Masters};
 use crate::painter::Painter;
 use crate::screen::{self, Screen};
+use crate::tools::{self, Plan, Request};
 use sc2k_render::Rect;
+use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::new_city::city_of;
 use sc2k_view::art::CityArt;
 use sc2k_view::{geometry, picking};
@@ -29,6 +31,7 @@ struct State {
     file: Vec<u8>,
     regions: Vec<[i32; 2]>,
     numbers: Vec<f64>,
+    tiles: Vec<[i32; 5]>,
 }
 
 thread_local! {
@@ -46,6 +49,13 @@ impl State {
             .get_mut(view)
             .and_then(Option::as_mut)
             .ok_or_else(|| "This graphics size is not open".into())
+    }
+}
+
+impl State {
+    fn show(&mut self, plan: &Plan) {
+        self.numbers = plan.numbers();
+        self.tiles = plan.rows();
     }
 }
 
@@ -209,6 +219,94 @@ pub extern "C" fn rs_status() -> i32 {
 pub extern "C" fn rs_city_center() -> i32 {
     run(|state| {
         state.numbers = state.game()?.center().map(f64::from).to_vec();
+
+        Ok(())
+    })
+}
+
+/// The tools: `TOOL_VALUES` numbers for each, in `rs_numbers_ptr`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_tools() -> i32 {
+    run(|state| {
+        state.numbers = tools::list(&state.game()?.session).concat();
+
+        Ok(())
+    })
+}
+
+fn request(tool: i32, from: [i32; 2], to: [i32; 2], answers: [i32; 2], underground: i32) -> Request {
+    let point = |[x, y]: [i32; 2]| Vec2i::new(x.into(), y.into());
+
+    Request {
+        tool: tool.into(),
+        start: point(from),
+        finish: point(to),
+        bridge: answers[0].into(),
+        connection: answers[1].into(),
+        underground: underground != 0,
+    }
+}
+
+/// What a tool would do from tile (x0, y0) to (x1, y1); a tool for one place
+/// reads (x1, y1). `bridge` and `connection` answer the questions of an earlier
+/// plan, or are -1. The city stays as it is. `rs_numbers_ptr` gives the plan
+/// and `rs_tiles_ptr` its tiles.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn rs_plan(tool: i32, x0: i32, y0: i32, x1: i32, y1: i32, bridge: i32, connection: i32, underground: i32) -> i32 {
+    let request = request(tool, [x0, y0], [x1, y1], [bridge, connection], underground);
+
+    run(|state| {
+        let plan = state.game()?.plan(&request)?;
+        state.show(&plan);
+
+        Ok(())
+    })
+}
+
+/// Make the edit of `rs_plan` with the same arguments, and give the same results.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn rs_build(tool: i32, x0: i32, y0: i32, x1: i32, y1: i32, bridge: i32, connection: i32, underground: i32) -> i32 {
+    let request = request(tool, [x0, y0], [x1, y1], [bridge, connection], underground);
+
+    run(|state| {
+        let plan = state.game()?.build(&request)?;
+        state.show(&plan);
+
+        Ok(())
+    })
+}
+
+/// The x, y, mark, reason and value of each tile of the last plan or edit.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_tiles_ptr() -> *const i32 {
+    STATE.with_borrow(|state| state.tiles.as_ptr().cast())
+}
+
+/// The count of tiles.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_tiles_len() -> usize {
+    STATE.with_borrow(|state| state.tiles.len())
+}
+
+/// 1 when `rs_undo` can take the last edit back.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_can_undo() -> i32 {
+    STATE.with_borrow(|state| i32::from(state.game.as_ref().is_some_and(Game::can_undo)))
+}
+
+/// Take the last edit back. Gives 1 when it did.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_undo() -> i32 {
+    STATE.with_borrow_mut(|state| i32::from(state.game.as_mut().is_some_and(Game::undo)))
+}
+
+/// What a query of a tile shows, in `rs_numbers_ptr`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_query(x: i32, y: i32) -> i32 {
+    run(|state| {
+        state.numbers = state.game()?.query(Vec2i::new(x.into(), y.into()))?;
 
         Ok(())
     })

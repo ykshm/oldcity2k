@@ -2,24 +2,38 @@
 //! every value that it shows is a number.
 
 use crate::painter::ALL_ALTITUDES;
+use crate::query;
+use crate::tools::{self, Connection, Plan, Request, State};
 use sc2k_game::session::Session;
 use sc2k_game::speed::{AFRICAN_SWALLOW, PAUSED};
 use sc2k_sim::formats::document::Document;
 use sc2k_sim::sim::economy::budget;
+use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::ids::building_tile_ids::DEVELOPED_FIRST;
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, DAYS_PER_YEAR};
 use sc2k_sim::sim::ids::sc2misc_layout;
+use sc2k_sim::sim::overlay;
 use sc2k_view::snapshot::painter_city;
 use std::path::PathBuf;
 
 /// The edge of the window of `Game::center`, in tiles.
 const CENTER_WINDOW: i32 = 15;
+/// The facility layer of the mayor's house: its query counts the approval anew.
+const MAYOR_HOUSE_FACILITY: i64 = 111;
 pub const STATUS_VALUES: usize = 19;
 
 pub struct Game {
     pub session: Session,
     /// The base ticks, days and disaster ticks of the last `advance`.
     steps: [usize; 3],
+    last_build: Option<LastBuild>,
+}
+
+/// What the undo of the last edit needs besides `Session::undo`.
+struct LastBuild {
+    connection: Connection,
+    /// The stored speed. A new speed changes the city data, but not the edit.
+    speed: i64,
 }
 
 impl Game {
@@ -30,6 +44,7 @@ impl Game {
         Ok(Self {
             session: Session::from_document(document, PathBuf::new(), seed),
             steps: [0; 3],
+            last_build: None,
         })
     }
 
@@ -38,6 +53,10 @@ impl Game {
     pub fn advance(&mut self, delta_msec: f64, now_msec: f64) -> Result<(), String> {
         let result = self.session.advance(delta_msec, now_msec as i64, false);
         self.steps = [result.base_ticks as usize, result.day_results.len(), result.disaster_results.len()];
+
+        if self.steps[1..] != [0, 0] {
+            self.last_build = None;
+        }
 
         checked(result.ok, result.error)
     }
@@ -79,6 +98,7 @@ impl Game {
         });
         self.session.revision += 1;
         self.session.map_revision += 1;
+        self.last_build = None;
 
         checked(matches!(question, 0 | 4) || result.ok, result.error)
     }
@@ -147,6 +167,60 @@ impl Game {
         }
 
         best.1
+    }
+
+    /// What an edit would do. The city stays as it is.
+    pub fn plan(&mut self, request: &Request) -> Result<Plan, String> {
+        tools::plan(&mut self.session, request)
+    }
+
+    /// Make an edit. A request whose plan is not ready changes nothing.
+    pub fn build(&mut self, request: &Request) -> Result<Plan, String> {
+        let (plan, connection) = tools::build(&mut self.session, request)?;
+
+        if plan.state == State::Ready {
+            self.last_build = Some(LastBuild {
+                connection,
+                speed: self.session.city.simulation_speed(),
+            });
+        }
+
+        Ok(plan)
+    }
+
+    /// True until the first day after an edit.
+    pub fn can_undo(&self) -> bool {
+        self.last_build.is_some() && self.session.undo.is_some()
+    }
+
+    /// Take the last edit back. False when the city changed since.
+    pub fn undo(&mut self) -> bool {
+        let (Some(last), Some(undo)) = (self.last_build.take(), self.session.undo.take()) else {
+            return false;
+        };
+        let speed = self.session.city.simulation_speed();
+        self.session.city.set_simulation_speed(last.speed);
+        let undone = undo.apply(&mut self.session).is_ok();
+        self.session.city.set_simulation_speed(speed);
+
+        if undone && let Some(kind) = last.connection {
+            self.session.with_engine(|engine| engine.change_connection_count(kind, -1));
+        }
+
+        undone
+    }
+
+    /// What a query of a tile shows.
+    pub fn query(&mut self, point: Vec2i) -> Result<Vec<f64>, String> {
+        let city = &self.session.city;
+        let index = city.index_of(point.x, point.y);
+
+        if index >= 0 && overlay::facility_at(&city.xtxt.data, index) == MAYOR_HOUSE_FACILITY {
+            self.session.with_engine(|engine| engine.recalculate_mayor_house());
+            self.last_build = None;
+        }
+
+        query::inspect(&self.session.city, point)
     }
 
     /// The bytes of the city as a file.

@@ -1,0 +1,161 @@
+# The edits of check_build.cjs. build_city script printed the first part. Refer to ../stage3.md.
+# build <tool> <x0> <y0> <x1> <y1> <bridge> <connection> <underground>
+build 0 82 7 91 16 -1 -1 0
+query 91 16
+build 2 69 0 78 9 -1 -1 0
+query 78 9
+build 3 69 0 78 9 -1 -1 0
+query 78 9
+build 12 67 0 76 9 -1 -1 0
+query 76 9
+build 13 67 0 76 9 -1 -1 0
+query 76 9
+build 36 66 0 85 0 -1 -1 0
+query 85 0
+build 38 78 2 78 2 -1 -1 0
+query 78 2
+build 39 67 2 67 2 -1 -1 0
+query 67 2
+build 40 78 2 78 2 -1 -1 0
+query 78 2
+build 41 78 2 78 2 -1 -1 0
+query 78 2
+build 42 78 2 78 2 -1 -1 0
+query 78 2
+build 43 77 0 77 0 -1 -1 0
+query 77 0
+build 44 78 2 78 2 -1 -1 0
+query 78 2
+build 45 115 2 115 2 -1 -1 0
+query 115 2
+build 46 119 2 119 2 -1 -1 0
+query 119 2
+build 48 0 0 19 0 -1 -1 0
+query 19 0
+build 49 78 0 78 0 -1 -1 0
+query 78 0
+build 50 122 1 122 1 -1 -1 0
+query 122 1
+build 51 124 1 124 1 -1 -1 0
+query 124 1
+build 52 123 4 123 4 -1 -1 0
+query 123 4
+build 60 125 3 125 3 -1 -1 0
+query 125 3
+build 61 78 6 78 6 -1 -1 0
+query 78 6
+build 62 79 0 79 0 -1 -1 0
+query 79 0
+build 63 115 6 115 6 -1 -1 0
+query 115 6
+build 65 119 6 119 6 -1 -1 0
+query 119 6
+build 66 123 7 123 7 -1 -1 0
+query 123 7
+build 67 81 8 81 8 -1 -1 0
+query 81 8
+build 68 85 8 85 8 -1 -1 0
+query 85 8
+build 72 86 0 105 0 -1 -1 0
+query 105 0
+build 73 48 10 67 10 -1 -1 0
+query 67 10
+build 74 49 9 49 9 -1 -1 0
+query 49 9
+build 75 5 70 5 70 -1 -1 0
+query 5 70
+build 76 80 5 80 5 -1 -1 0
+query 80 5
+build 84 106 0 125 0 -1 -1 0
+query 125 0
+build 85 20 0 39 0 -1 -1 0
+query 39 0
+build 86 89 6 89 6 -1 -1 0
+query 89 6
+build 87 80 0 80 0 -1 -1 0
+query 80 0
+build 88 126 0 126 0 -1 -1 0
+query 126 0
+build 96 114 10 123 19 -1 -1 0
+query 123 19
+build 97 114 10 123 19 -1 -1 0
+query 123 19
+build 108 114 10 123 19 -1 -1 0
+query 123 19
+build 109 114 10 123 19 -1 -1 0
+query 123 19
+build 120 114 10 123 19 -1 -1 0
+query 123 19
+build 121 114 10 123 19 -1 -1 0
+query 123 19
+build 132 114 10 123 19 -1 -1 0
+query 123 19
+build 133 114 10 123 19 -1 -1 0
+query 123 19
+build 144 78 9 78 9 -1 -1 0
+query 78 9
+build 145 89 9 89 9 -1 -1 0
+query 89 9
+build 146 114 9 114 9 -1 -1 0
+query 114 9
+build 147 117 10 117 10 -1 -1 0
+query 117 10
+build 156 120 10 120 10 -1 -1 0
+query 120 10
+build 157 69 11 69 11 -1 -1 0
+query 69 11
+build 158 72 11 72 11 -1 -1 0
+query 72 11
+build 159 123 11 123 11 -1 -1 0
+query 123 11
+build 168 127 0 127 0 -1 -1 0
+query 127 0
+build 169 75 11 75 11 -1 -1 0
+query 75 11
+build 170 78 12 78 12 -1 -1 0
+query 78 12
+build 171 82 12 82 12 -1 -1 0
+query 82 12
+build 172 60 6 60 6 -1 -1 0
+query 60 6
+build 72 55 9 67 9 -1 -1 0
+build 72 55 9 67 9 2 -1 0
+undo
+build 72 55 9 67 9 3 -1 0
+undo
+build 72 55 9 67 9 4 -1 0
+undo
+build 72 55 9 67 9 -2 -1 0
+undo
+build 73 66 104 78 104 -1 -1 0
+build 73 66 104 78 104 5 -1 0
+undo
+build 73 66 104 78 104 -2 -1 0
+undo
+build 84 55 9 67 9 -1 -1 0
+build 72 4 53 0 53 -1 -1 0
+build 72 4 53 0 53 -1 0 0
+undo
+build 72 4 53 0 53 -1 1 0
+build 84 4 53 0 53 -1 -1 0
+build 84 4 53 0 53 -1 0 0
+undo
+build 84 4 53 0 53 -1 1 0
+# level, dezone, refused places, a natural crossing, and the bulldozer under the ground
+build 1 20 40 29 49 -1 -1 0
+build 4 114 10 123 19 -1 -1 0
+build 108 90 40 99 49 -1 -1 0
+build 40 0 0 0 0 -1 -1 0
+build 40 127 127 127 127 -1 -1 0
+build 75 64 64 64 64 -1 -1 0
+build 72 40 40 60 55 -1 -1 0
+undo
+undo
+build 0 0 0 19 0 -1 -1 1
+query 53 75
+days 50
+build 72 40 40 60 55 -1 -1 0
+build 0 40 40 60 55 -1 -1 0
+build 108 60 60 69 69 -1 -1 0
+days 50
+query 64 64

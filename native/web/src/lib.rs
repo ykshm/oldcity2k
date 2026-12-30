@@ -1,7 +1,8 @@
 //! The WebAssembly side of the web version. It reads only bytes in memory:
 //! `graphics` loads a standalone (RGBA) graphics pack, `screen` paints the city
 //! for the page and finds what changed, `game` runs the simulation, `painter`
-//! holds the painter settings and the image export, `bundle` reads the packed
+//! holds the painter settings and the image export, `tools` plans and makes the
+//! edits of the player, `query` describes a tile, `bundle` reads the packed
 //! files of the web build, and `exports` holds the C functions that TypeScript
 //! calls.
 
@@ -11,7 +12,9 @@ pub mod files;
 pub mod game;
 pub mod graphics;
 pub mod painter;
+pub mod query;
 pub mod screen;
+pub mod tools;
 
 #[cfg(target_arch = "wasm32")]
 mod exports;
