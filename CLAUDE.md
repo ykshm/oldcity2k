@@ -33,6 +33,7 @@ Reticulating Splines(シムシティ2000の再実装。以下RS)を、iPhone の
    - コードはMIT(`LICENSE`)。作者自作の画像と音はCC BY 4.0(Daniel Gimmer / Realm667)。`LICENSE`、`THIRD_PARTY_NOTICES.md`、`game/assets/licenses/`、ゲーム内のライセンス画面を残す。素材を変更した場合は、変更した旨を書く。
    - スーパーモールと14個のランドマークの絵(Wren M. Weburg)は、上流のプロジェクトでの使用許可しか確認できていない。このリポジトリの作業ツリーから削除済み(`game/assets/expanded/supermall*` と `landmarks.json`。`THIRD_PARTY_NOTICES.md` に記載)。戻さない。公開するものに含めない。
    - 音源ファイル(`game/assets/soundfonts`)とBGMは、公開するものに含めない。
+   - 上流のファイルに入っていた原作の文言は、作業ツリーから削除する(持ち主の決定。2026-12-30)。翻訳のファイル(`game/assets/localization/*.po`、`messages.pot`)は削除済み。GDScript の中の原作の英文と、原作から取った表も消す(条件7の例外。代わりの文は入れず、空にする)。原作の文章が写った画像(`.github/screenshots/`)も消す。施設の既定の名前(`SimPark System` など。保存ファイルに書かれる短い名前)は権利と関係が無いので残す(持ち主の判断)。記録は `docs/web-port/original-text-removal.md`。
    - EA・Maxisの原作データを入れない。「SimCity」を名前や説明に使わない。EAやMaxisと無関係であることの表記を残す。
 3. 上流( Realm667/Reticulating-Splines )へのpush、issue、プルリクエストを、持ち主の指示なしに出さない。
 4. Cloudflare などの管理画面の操作は持ち主が行う。支払い方法の登録が必要なサービスは使わない。
@@ -86,6 +87,7 @@ Reticulating Splines(シムシティ2000の再実装。以下RS)を、iPhone の
 - 画面の構成は「案1 下の道具バー」、建設の操作は「方式イ 置いてから確定」(1本指はいつも地図を動かす。範囲を指定して予定と費用を見てから「確定」)。持ち主が 2026-12-30 に見本を触って選んだ。内容は `docs/web-port/design/README.md`。
 - 指の位置に出る拡大図は使わない(持ち主の指摘。指の所に出ても意味が無い)。代わりに、位置を直すための丸い印(つまみ)を、対象のマスから離して出し、線でつなぐ(見本の `docs/web-port/design/proto/js/handles.js`)。持ち主は、この仕組みのまま本物の画面に作ってから触って直す、と決めた。
 - 字体は、ドットの字体となめらかな字体を設定で選べるようにする(持ち主の要望。2026-12-30)。ドットの字体は、持ち主の別のリポジトリ `ykshm/oldcity`(ブランチ `claude/loving-dijkstra-ef79ru`)が採用した PixelMplus12 の加工版(`fonts/`、`docs/ui-font-and-motion.md`)に合わせる。ライセンスの文書を付け、加工した旨を書く。
+- 画面の文言は、操作と、起きたことを、字義どおりに短く書く。原作の文を訳して使わない。原作に無い作り話、冗談、人物の口調を足さない(持ち主の指示「Claudeで汚染するな」の、主の会話による読み方)。原作で文章が中心だったもの(新聞の本文、助言の文)は、作文で埋めず、数値と事実だけを出すか、出さない。
 - 表示言語は日本語(持ち主の決定)。上流の翻訳に日本語は無いので、画面の文言は新しく書く。
 - 素材は `packs/standalone-graphics` と効果音を使う。BGM と音源は使わない。`game/assets/expanded` の絵(スーパーモールとランドマーク)は含めない。
 - Cloudflare Pages は1ファイル25MiBまで。
