@@ -18,6 +18,7 @@ members = [
     "core/view",
     "core/ui",
     "app",
+    "web",
     "xtask",
 ]
 resolver = "3"

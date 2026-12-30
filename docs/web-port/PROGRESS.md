@@ -5,13 +5,19 @@
 ## 今の状態(2026-12-30)
 
 - 方針: Godot を使わない。`native/core` を `wasm32-unknown-unknown` にして、画面は `web/` に TypeScript と canvas で作る(`CLAUDE.md` の「方針」)。
-- 段階1(最小の実験)は、手順1(ネイティブの基準の画像)で止まった。不合格の扱いで、持ち主の判断を待っている。詳細は `docs/web-port/stage1.md`。
-  - ネイティブの `--render` は `packs/standalone-graphics` を読めない(`Sprite lists must be nonempty arrays`)。Rust の `core/assets` の `GraphicsPack::load` は索引色の形式だけに対応する。standalone の形式(`master_sprites`、RGBA、`semantic_images`)を読む処理は GDScript にだけある(`game/src/assets/graphics_pack.gd`、`master_sprite_source.gd`、`true_color_pack_image.gd`)。索引色の形式の素材はリポジトリに無い(上流の検証は原作由来の `ext/graphics` を使う)。
-  - core の6部品(`sc2k_render`、`sc2k_formats`、`sc2k_assets`、`sc2k_sim`、`sc2k_view`、`sc2k_game`)は、変更なしで `wasm32-unknown-unknown` の `cargo check` を通った。リンクと実行は未確認。
-  - `native/web` と `web/` は未作成。コードの変更は無い。
-  - 追加の調査(`docs/web-port/stage1-gap.md`。読むだけで、ビルドと実行はしていない): 都市を描く本体は Rust にある(`core/render` の `Builder`、`raster_artwork`)。段階1に足りないのは、standalone の形式の読み込み、中と小の番号画像の生成、建物の下の地面の設定(`Regions::new_hd` は無効に固定。`Builder` を直接使えば避けられる)。新しい部品だけで書ける見込みで、300〜650行の見立て。RGBA の PNG の展開は Rust にある(`core/formats/src/png.rs` の `decode_rgba`)。道具、問い合わせ、予算、新しい都市、保存の本体も Rust にある。段階2以降に、動く絵(118個)の再生と標識の文字の表示が要る。夜の光、天候、雲などは Rust に一部しか無く、Web版の見た目は Godot 版の「Vanilla」の設定に相当するものになる。
-  - 比較用の画像の候補: Godot 版の `game/src/view/isometric/image_render.gd` の `create_image`(同じ `raster_artwork` を使う)。ヘッドレスで動くかは未確認。
-  - 決める必要があること: standalone の形式を読む処理を Rust に書くか。書く場合の置き場所(新しい部品 `native/web` か、`core/assets` か)と、合格の条件の変更。
+- **段階1(最小の実験)は合格**(2026-12-30)。持ち主の了承を得てから段階2へ進む。詳細は `docs/web-port/stage1.md` の「やり直し」以降。
+  - 経緯: 最初は、ネイティブの `--render` が `packs/standalone-graphics` を読めずに止まった(Rust の `core/assets` は索引色の形式だけに対応)。調査(`docs/web-port/stage1-gap.md`)のあと、持ち主が案A(読み込みを新しい部品に書く)と新しい合格の条件を了承した。
+  - 作ったもの: `native/web`(crate 名 `sc2k_web`。standalone の素材の読み込み、中と小の生成、`Builder` を直接使う描画、橋渡しの関数、ネイティブの画像を出す `render_city`)。`web/`(TypeScript と esbuild。`npm run build` で `web/dist`)。既存の crate のソースと GDScript は変更していない。既存のファイルの変更は `native/Cargo.toml`、`native/Cargo.lock`、`.gitignore` だけ。
+  - 結果: Godot 版の `create_image`、ネイティブ、ヘッドレスの Chrome の canvas の3つで、都市全体の画像(4160×2944)の全画素が一致(sha256 `e37099ad…57e1f9`)。コンソールのエラーは0件。ネイティブと canvas の一致は主の会話でも再実行して確かめた。
+  - 数字(クラウドのVMの Chrome): 表示まで約1.8秒(うち全体の描画が約1.6秒)。wasm は494KB(gzip 189KB)。表示に使う素材は1.3MB。wasm のメモリは約45MiB。
+  - 橋渡しは wasm-bindgen を使わず、`extern "C"` の関数とメモリの受け渡しで作った(関数の一覧は `stage1.md`)。
+  - スレッドと時刻取得の箇所には、この経路では当たらなかった(`Session` と1日分の計算をまだ動かしていない)。
+- 段階2で決めること:
+  - 描画の方式。全体の描き直しは約1.6秒かかるので、範囲ごとに描いて保持するか、頂点を渡して WebGL で描く。実機で測って決める。
+  - 水の上のます目の線。今は Godot 版の画像の出力と一致させるために再現している(`native/web/src/painter.rs` の `use_export_labels`)。外すと線は消える。
+  - Cloudflare Pages でのビルド。`npm run build` は Rust 1.94 と `wasm32-unknown-unknown` を使う。Pages のビルド環境で動くかは未確認。
+  - iPhone の Safari での動作、時間、メモリは未確認(4160×2944 の canvas が使えるかを含む)。
+- 画面の案の見本を並行して作っている(`docs/web-port/design/`)。持ち主は画面のデザインを最も重視している。
 - 既定のブランチ `main` は README.md だけ。作業は `claude/gifted-ptolemy-l8amjq`。`main` への反映は持ち主の了承が要る。
 
 ## リポジトリの成り立ち
@@ -32,7 +38,17 @@
 | Chromium と Playwright | 最初から入っている | `require('playwright')` がどこからでも動く |
 | apt | `libasound2-dev` | ネイティブのビルドに必要 |
 
-セットアップスクリプトの案は、段階1が終わって道具の構成が決まってから示す。
+セットアップスクリプトの案(通しでは未実行。各行は個別に実行済み):
+
+```sh
+#!/bin/bash
+set -e
+apt-get update && apt-get install -y libasound2-dev
+if [ -d oldcity2k/native ]; then (cd oldcity2k/native && rustup target add wasm32-unknown-unknown); fi
+if [ -d oldcity2k/web ]; then (cd oldcity2k/web && npm ci); fi
+```
+
+Godot 4.7.2(`docs/web-port/stage0-tools.md`)は、合格の条件1の比較をやり直すときだけ要る。
 
 ## 基準(改修前の上流 975eee8。`/home/user/work/rs` で実行)
 
