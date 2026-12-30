@@ -16,6 +16,15 @@ his own work in this project with credit. The artwork is separate from the
 MIT source license. See `game/assets/expanded/provenance.json` for the
 Supermall source and the changes made for the game.
 
+**Removed in this derived repository.** The permission above was given to the
+upstream Reticulating Splines project. This repository is a separate copy made
+for a web port experiment, so the Supermall tiles
+(`game/assets/expanded/supermall.png`, `supermall-light.png`, `supermall.json`)
+and the landmark sprites (`game/assets/expanded/landmarks.json`) were deleted
+from the working tree and are not part of any build published from here. The
+Supermall and the landmarks are therefore unavailable in builds made from this
+repository.
+
 ## Weather recordings
 
 - Files: `game/assets/audio/weather/*.ogg`.
