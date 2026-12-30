@@ -1,5 +1,8 @@
 # Central translation workspace
 
+> **This derived repository:** the PO files and `messages.pot` were deleted because
+> they contain text of the original game. See `THIRD_PARTY_NOTICES.md`. The text below is upstream's.
+
 Edit translations here. Each locale has **one PO file** containing interface,
 Visual Enhancements, Multiplayer, Quality of Life and available original-game text translations:
 `de.po`, `es.po`, `fr.po`, `it.po`, `ko.po`, `pt_BR.po`.

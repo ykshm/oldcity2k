@@ -25,6 +25,22 @@ from the working tree and are not part of any build published from here. The
 Supermall and the landmarks are therefore unavailable in builds made from this
 repository.
 
+The translation catalogs were deleted from the working tree as well:
+`game/assets/localization/de.po`, `es.po`, `fr.po`, `it.po`, `ko.po`,
+`pt_BR.po` and `messages.pot`. According to the upstream documentation
+(`docs/localization-sources.md`), the German, Spanish, Italian, French and
+Brazilian Portuguese catalogs contain interface text, help texts, newspaper
+phrases and scenario texts extracted from the original commercial editions of
+the game. The Korean catalog and the English template repeat English messages
+of the original as message keys. The catalogs also hold translations written by
+the upstream project, but the two kinds cannot be separated reliably, so the
+whole files were removed so that this derived repository does not distribute
+them. They are not part of any build published from here, but they remain in the
+Git history. The upstream Godot source code is unchanged and still contains some
+English messages of the original. In a Godot build made from this repository the
+interface is English in every language setting, and selecting another language
+only logs a load error.
+
 ## Weather recordings
 
 - Files: `game/assets/audio/weather/*.ogg`.

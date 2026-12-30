@@ -1,5 +1,9 @@
 # Localization sources and coverage
 
+> **This derived repository:** the catalogs described below (`*.po` and
+> `messages.pot`) were deleted because they contain text of the original game.
+> See `THIRD_PARTY_NOTICES.md`. The upstream document is kept as a record of the sources.
+
 Original wording from the supplied SimCity 2000 editions takes precedence.
 Missing text and new OpenSC2K functions use supplementary translations with the
 original terminology. Catalog comments identify the source or supplementary
