@@ -213,36 +213,6 @@ the project. Without them, use the available Reticulating Splines replacement pa
 See [the import documentation](docs/media-pack-format.md#import-original-game-files)
 for detailed source requirements and limitations.
 
-## Screenshots
-
-Current in-game captures from the [website gallery](https://rs.realm667.com/#screenshots),
-showing imported SimCity 2000 artwork with Reticulating Splines enhancements.
-Click an image to open the full-resolution screenshot.
-
-**Night lighting and a monster disaster in Kraddock**
-
-[![Illuminated buildings, streetlights and fires during a monster disaster in Kraddock](.github/screenshots/website/kraddock-night-disaster.jpg)](.github/screenshots/website/kraddock-night-disaster.jpg)
-
-**Rain and cloud layers over the city**
-
-[![City overview with rain and cloud layers](.github/screenshots/website/kraddock-rain-clouds.jpg)](.github/screenshots/website/kraddock-rain-clouds.jpg)
-
-**Snowfall and winter scenery**
-
-[![Snowfall, snowy terrain and clouds over Kraddock](.github/screenshots/website/kraddock-snow.jpg)](.github/screenshots/website/kraddock-snow.jpg)
-
-**Annual budget in the dark interface**
-
-[![Annual budget with tax rates, service funding and projected finances](.github/screenshots/website/annual-budget.jpg)](.github/screenshots/website/annual-budget.jpg)
-
-**The classic city newspaper**
-
-[![The Times newspaper displayed over the city](.github/screenshots/website/city-newspaper.jpg)](.github/screenshots/website/city-newspaper.jpg)
-
-**Isometric density view**
-
-[![Per-tile density overlay following the city's terrain](.github/screenshots/website/density-view.jpg)](.github/screenshots/website/density-view.jpg)
-
 ## Run Reticulating Splines
 
 Get a [Reticulating Splines release](https://github.com/Realm667/Reticulating-Splines/releases)

@@ -36,10 +36,25 @@ of the original as message keys. The catalogs also hold translations written by
 the upstream project, but the two kinds cannot be separated reliably, so the
 whole files were removed so that this derived repository does not distribute
 them. They are not part of any build published from here, but they remain in the
-Git history. The upstream Godot source code is unchanged and still contains some
-English messages of the original. In a Godot build made from this repository the
-interface is English in every language setting, and selecting another language
-only logs a load error.
+Git history. In a Godot build made from this repository the interface is English
+in every language setting, and selecting another language only logs a load error.
+
+Messages of the original in the Godot source code were blanked as well, without
+replacement text: the toolbar help (`game/src/ui/shell/button_help.gd`), the
+budget advice (`game/src/view/budget_advice.gd`), the notices
+(`game/src/application/reports.gd`), the forest protest
+(`game/src/tools/city/demolish/constants.gd`) and the newspaper phrase tables of
+the original language editions (`game/src/ui/shared/original_newspaper_tables.gd`
+and `localized_newspaper_text.gd`). In a Godot build made from this repository
+the toolbar help does not open, and the advice, the forest protest and most of
+these notices open without text. Short names and labels, such as the default
+facility names, and a few messages of unrecorded origin remain in the source
+code, and an upstream test still quotes parts of three notices.
+
+Screenshots under `.github/screenshots/` that show newspaper articles or artwork
+of the original were deleted, together with the screenshot section of
+`README.md`. These removed messages, tables and screenshots also remain in the
+Git history.
 
 ## Weather recordings
 

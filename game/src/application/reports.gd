@@ -4,19 +4,18 @@ extends RefCounted
 const CityMenuBarView = preload("res://src/ui/shell/city_menu_bar.gd")
 const Music = preload("res://src/audio/music_director.gd")
 const MENU_NO_DISASTERS := CityMenuBarView.MENU_NO_DISASTERS
-# message box text from the supplied string table, by string ID
+# The original text was removed in this derived repository.
 const NOTICE_TEXT := {
-	241: "The Army has built a base in your city.",
-	242: "An Air Force base has been placed here.",
-	243: "A Naval base is built on your coastline.",
-	244: "Six missile sites have been placed in your city.",
-	411: ("The military is unable to find a suitable\nlocation for a base near your city.  You\nhave "
-		+ "the thanks of the nation for your\npatriotic acquiesence.  SALUTE!!"),
-	119: "Because you have no police or firefighters, the National Guard has been deployed to your city",
-	284: "The people of your city love you so dearly that they\nhave thrown  a spontaneous parade in your honor.",
-	292: "Due to the current fiscal crisis, the city council urges you to cut back drastically on city expenditures.",
-	529: "The exodus has begun.",
-	530: "Your launch arcos have departed into space to found new worlds. You have been compensated for their construction.",
+	241: "",
+	242: "",
+	243: "",
+	244: "",
+	411: "",
+	119: "",
+	284: "",
+	292: "",
+	529: "",
+	530: "",
 }
 # the notices that SIMCITY.EXE shows with a picture (0x0042b870), by string ID:
 # the National Guard and the parade. the value is the BITMAPS picture

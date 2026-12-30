@@ -6,7 +6,7 @@
 
 - 翻訳のカタログ7個(`*.po` 6個と `messages.pot`)、合計 8,648,071 バイトを削除した。
 - Godot 版は起動する。ただし、どの言語を選んでも表示は英語になる。
-- ソースコードに、原作の文章が約180件埋め込まれている。変更しない決まりのため残してある。**扱いは持ち主の判断が要る**(下の「削除しなかったもの」)。
+- ソースコードに埋め込まれていた原作の文章は、最初の作業では残し、その後の持ち主の決定で消した(下の「追加の削除」)。
 - Web版(`web/dist`)には、削除したファイルも、原作の文章も入っていない。
 
 ## ファイルごとの判断
@@ -53,18 +53,82 @@ GDScript と既存の Rust の部品は変更しない決まりなので、残�
 
 | 場所 | 内容 | 量 | 根拠 |
 | --- | --- | --- | --- |
-| `game/src/ui/shell/button_help.gd` | 道具のボタンのヘルプの文 | 25文字以上の文字列が137個、約1.1万文字。ほぼファイル全体(264行) | 先頭のコメントに、Macintosh 版 1.2 の TEXT 1100〜1133、1200〜1222、1686番から取ったと書いてある(一部を変更) |
-| `game/src/view/budget_advice.gd` 8〜42行 | 予算の助言 | 33文 | 上の対応づけ |
-| `game/src/application/reports.gd` 8行から | お知らせの文 | 10文 | 「supplied string table」から取ったというコメントと番号 |
-| `game/src/tools/city/demolish/constants.gd` 11行 | 森の伐採への抗議 | 1文 | `SIMCITY.EXE string 236` というコメント |
-| `game/src/ui/shared/original_newspaper_tables.gd`(全体)と `localized_newspaper_text.gd` 143行から | 新聞の句を選ぶ表 | 20,305 バイトと1つの表 | 文章は無く、番号と個数だけ。前者は原作の各国版から取ったとコメントにある。カタログが無いので、今は使われない |
-| `game/src/tools/city/building/constants.gd` と `native/core/sim/src/sim/tools/commands/building/facilities.rs` | 施設の既定の名前(`SimPark System` など) | 約35語ずつ | 原作の保存ファイルに書かれる短い名前。出どころのコメントは無い |
+| `game/src/ui/shell/button_help.gd` | **2026-12-30 に消した(下の「追加の削除」)。** 道具のボタンのヘルプの文 | 25文字以上の文字列が137個、約1.1万文字。ほぼファイル全体(264行) | 先頭のコメントに、Macintosh 版 1.2 の TEXT 1100〜1133、1200〜1222、1686番から取ったと書いてある(一部を変更) |
+| `game/src/view/budget_advice.gd` 8〜42行 | **2026-12-30 に消した(下の「追加の削除」)。** 予算の助言 | 33文 | 上の対応づけ |
+| `game/src/application/reports.gd` 8行から | **2026-12-30 に消した(下の「追加の削除」)。** お知らせの文 | 10文 | 「supplied string table」から取ったというコメントと番号 |
+| `game/src/tools/city/demolish/constants.gd` 11行 | **2026-12-30 に消した(下の「追加の削除」)。** 森の伐採への抗議 | 1文 | `SIMCITY.EXE string 236` というコメント |
+| `game/src/ui/shared/original_newspaper_tables.gd`(全体)と `localized_newspaper_text.gd` 143行から | **2026-12-30 に消した(下の「追加の削除」)。** 新聞の句を選ぶ表 | 20,305 バイトと1つの表 | 文章は無く、番号と個数だけ。前者は原作の各国版から取ったとコメントにある。カタログが無いので、今は使われない |
+| `game/src/tools/city/building/constants.gd` と `native/core/sim/src/sim/tools/commands/building/facilities.rs` | **残す(持ち主の決定)。** 施設の既定の名前(`SimPark System` など) | 約35語ずつ | 原作の保存ファイルに書かれる短い名前。出どころのコメントは無い |
 
 判断できないもの。
 
 - `game/src/tools/city/building/constants.gd` の `NUISANCE_OBJECTION`(1文)と、`game/src/application/budget.gd` の債券の文(「Sorry, your city may not issue more bonds…」など4文)。原作の文に見えるが、出どころの記述が無い。
 - 画面の短い語(道具、条例、新聞の名前など)。削除したカタログのコメントは、画面の英語のうち300件余りを原作の画面の語に対応づけていた。大半は短い語。
-- `.github/screenshots/`: `german-translation/newspaper.png`(ドイツ語版の新聞)と `website/city-newspaper.jpg`(英語版の新聞)には、原作の新聞の文章が写っている。後者には、原作のものと見える絵も写っている。ほかの画像は開いていない。指示の対象の外なので残した。
+- `.github/screenshots/`: `german-translation/newspaper.png`(ドイツ語版の新聞)と `website/city-newspaper.jpg`(英語版の新聞)には、原作の新聞の文章が写っている。後者には、原作のものと見える絵も写っている。ほかの画像は開いていない。指示の対象の外なので残した。→ 2枚とも消した。ほかの画像もすべて見た(下の「追加の削除」)。
+
+## 追加の削除(持ち主の決定 2026-12-30)
+
+持ち主の決定: GDScript の中の原作の英文を消す(代わりの文は入れない)。原作の新聞の文章が写った画像を消す。施設の既定の名前は残す。画像は、作業の指示により、原作の絵が写っているものも対象にした。
+
+### 空にした文と表
+
+定数の名前と型、関数、ファイルは残した。原作から取ったというコメントは、削除した旨の1行に替えた。
+
+| ファイル | 消したもの | 消した後 |
+| --- | --- | --- |
+| `game/src/ui/shell/button_help.gd` | ヘルプの文 80件(41の題) | `TOPICS` は空の表。題の名前(短い語)は残る |
+| `game/src/view/budget_advice.gd` | 33文 | 33個の `""`(番号で引くため、数は変えない) |
+| `game/src/application/reports.gd` | 10文 | 番号は残し、値を `""` にした |
+| `game/src/tools/city/demolish/constants.gd` | 1文 | `""` |
+| `game/src/ui/shared/original_newspaper_tables.gd` | 4言語の表、796行 | `LANGUAGES` は空の表。参照があるのでファイルは残した |
+| `game/src/ui/shared/localized_newspaper_text.gd` | ドイツ語版の表、181行 | `TABLES` は空の表 |
+
+### 画像
+
+`.github/screenshots/` の26枚をすべて見て、24枚を消した。
+
+- 新聞の文章: `german-translation/newspaper.png`、`website/city-newspaper.jpg`(原作の写真の絵も写っている)
+- 街の絵: `image1.png`、`image1-preview.png`、`image2.png`、`image3.png`、`image5.png`、`image6.png`、`thumbnails/image1.png`、`image2.png`、`image3.png`、`image5.png`、`image6.png`、`visual-enhancements-package/` の3枚、`website/` の `annual-budget.jpg`、`kraddock-night-disaster.jpg`、`kraddock-rain-clouds.jpg`、`kraddock-snow.jpg`
+- 道具のボタンの絵だけ: `image4.png`、`thumbnails/image4.png`、`multiplayer/session.png`、`website/density-view.jpg`
+
+街の絵とボタンの絵を原作のものとした根拠: `README.md` が `website/` の画像を「imported SimCity 2000 artwork」と説明していた。それ以外の画像は 2026-10-10 までに追加されていて、作者自作の絵(`packs/standalone-graphics`、2026-10-13 に追加)より前のもの。ボタンの絵も、自作の絵とは形が違い、自作の `game/src/ui/shell/icons/` の追加(2026-10-29)より前に撮られている。
+
+残した2枚:
+
+- `german-translation/budget.png`: **判断に迷うもの**。絵は無い。ドイツ語の画面の短い語が写っている。原作のドイツ語版の語が含まれている可能性がある。
+- `multiplayer/lobby.png`: 対戦の画面。上流が書いた文だけに見える。
+
+`README.md` の画像の参照は6枚とも消した対象だったので、「Screenshots」の節ごと取り除いた。ほかの文書に参照は無い。
+
+ほかの場所: `docs/web-port/` の画面の写しは作者自作の絵で作ったもの。`game/assets` と `game/src` の画像に、画面の写しは無い。
+
+### ほかに見つけて、変更しなかったもの
+
+- `native/core/sim/src/sim/tools/query/strings.rs`: 問い合わせの名前の表(`TILE_NAMES` 154個など)。コメントに「The spelling follows the executable」とある。短い名前で、既存の Rust の部品なので変更していない。
+- `game/tests/simulation_suspension_test.gd` 153、163、166行付近: お知らせの文3つの、全文または書き出しが、試験の期待値に入っている。変更してよい範囲の外なので残した。
+- `game/src/ui/newspaper/newspaper_dialog.gd` の新聞の名前、欄の見出し、値段(`Merely Five Bucks` など): 原作の語に見えるが、出どころの記述が無い。
+- `game/src/audio/music_track_title.gd`: 曲名19個。`docs/quality-of-life.md` によると、出どころは市販のサウンドトラックの曲名。
+- `game/src/model/newspaper_layout.gd`: 実行ファイルから取った紙面の位置と文字の大きさ。数値だけで、文は無い。
+- 持ち主への確認の前から「判断できない」としていたもの(`NUISANCE_OBJECTION`、債券の4文、画面の短い語)は、そのまま。
+
+### 影響の確認の結果
+
+変更の前(HEAD の複製)と後(それに今回の6ファイルを加えた複製)を、Godot 4.7.2 のヘッドレスで比べた。ネイティブの部品は作成済みのものを使った。
+
+- `--import` と、600フレームの起動: 前後ともエラー0。
+- 確認用のスクリプトで都市の画面を開き、操作した結果(変更後にエラーは無い):
+  - ヘルプは、文が空なので開かない。
+  - お知らせは10件とも開く。8件は文が空。119番(州兵)と284番(パレード)は、もともと上流が書いた別の文に差し替えて表示しているので、文が出る。
+  - 森の伐採への抗議は、文が空のまま開く。
+  - 予算の画面は開く。助言の窓は開いていないが、コードでは空の文をそのまま表示する。
+  - 6つの言語の設定で、新聞は翻訳の表を使わない経路になる(翻訳のファイルが無いので、変更前と同じ)。
+- 上流のテスト(`game/tests`)で、通らなくなるもの:
+  - `simulation_suspension_test.gd`: お知らせの文の比較で不合格。手元では、素材が無いための失敗が変更前から2件あり、変更後は5件になった。増えた3件は、お知らせの文の比較と、それに続く2件。
+  - `control_dispatch_test.gd` の `_test_button_help`: ヘルプが開くことを確かめているので、不合格になる(コードを読んだ結果。手元では素材が無く、そこまで進まない)。
+  - `localization_test.gd`: 翻訳のファイルを消したときから不合格。変更の前後でエラーの数は同じ(9行)。
+- `budget_overflow_test.gd` は前後ともエラー0。`budget_dialog_test.gd`、`newspaper_page_test.gd`、`scene_behavior_test.gd`、`demolish_paint_test.gd` は、素材が無いため前から失敗し、エラーの数は前後で同じ。
+- `cargo check --workspace --locked`: 成功。Rust のソースに、変更した GDScript と画像への参照は無いので、`cargo test` は実行していない。
+- Web版(`web/`、`native/web`)に、変更した GDScript と画像への参照は無い(検索の結果)。
 
 ## 影響の確認
 
