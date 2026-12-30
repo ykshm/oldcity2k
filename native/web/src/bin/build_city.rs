@@ -3,13 +3,15 @@
 //!
 //! build_city prepare <city file> <output city file>
 //! build_city script <city file>
+//! build_city turns <city file>
 //! build_city run <city file> <script file> <output city file>
 //!
 //! `prepare` gives a city funds and every tool. `script` prints a script with
-//! one place for each tool. `run` makes the edits of a script and writes the
+//! one place for each tool, and `turns` one with lines that turn, among them
+//! refused ones, bridges, and neighbor connections. `run` makes the edits of a script and writes the
 //! city. A script line is one of
 //!
-//!   build <tool> <x0> <y0> <x1> <y1> <bridge> <connection> <underground>
+//!   build <tool> <x0> <y0> <x1> <y1> <bridge> <connection> <underground> [<stairs>]
 //!   undo
 //!   query <x> <y>
 //!   days <count>
@@ -40,8 +42,9 @@ fn main() {
     let result = match arguments[..] {
         ["prepare", city, output] => prepare(city, output),
         ["script", city] => script(city),
+        ["turns", city] => turns(city),
         ["run", city, script, output] => run(city, script, output),
-        _ => Err("usage: build_city prepare|script|run, refer to the source".into()),
+        _ => Err("usage: build_city prepare|script|turns|run, refer to the source".into()),
     };
 
     if let Err(error) = result {
@@ -91,6 +94,7 @@ fn script(city: &str) -> Result<(), String> {
                 bridge: -1,
                 connection: -1,
                 underground: false,
+                stairs: false,
             };
             let plan = game.plan(&request).ok()?;
             let full = plan.tiles.iter().all(|tile| tile.reason == tools::Reason::None);
@@ -121,6 +125,7 @@ fn script(city: &str) -> Result<(), String> {
                 bridge: -1,
                 connection: -1,
                 underground: false,
+                stairs: false,
             };
             let plan = game.plan(&request)?;
 
@@ -150,6 +155,7 @@ fn script(city: &str) -> Result<(), String> {
                 bridge: -1,
                 connection: -1,
                 underground: false,
+                stairs: false,
             };
 
             if game.plan(&request)?.question == Question::Connection {
@@ -160,6 +166,65 @@ fn script(city: &str) -> Result<(), String> {
                 println!("{}", line(&request));
                 break;
             }
+        }
+    }
+
+    Ok(())
+}
+
+/// Lines with one turn: for each tool a whole one, a refused one, and those
+/// with a bridge in the first or the second part or a neighbor connection.
+fn turns(city: &str) -> Result<(), String> {
+    let mut game = open(city)?;
+    game.set_speed(PAUSED)?;
+    let edge = game.session.city.map_size;
+    let ways = [(12, 6), (-6, 12), (6, -12), (-12, -6)];
+
+    for (tool, (dx, dy)) in [36, 48, 72, 73, 84, 85].into_iter().flat_map(|tool| ways.map(|way| (tool, way))) {
+        let turn = if i64::abs(dx) >= i64::abs(dy) { (dx, 0) } else { (0, dy) };
+        let mut kinds = Vec::new();
+
+        for at in 0..edge * edge {
+            let start = Vec2i::new(at % edge, at / edge);
+            let mut request = Request {
+                tool,
+                start,
+                finish: Vec2i::new(start.x + dx, start.y + dy),
+                bridge: -1,
+                connection: -1,
+                underground: false,
+                stairs: false,
+            };
+            let plan = game.plan(&request)?;
+            let wet = (0..=i64::abs(turn.0 + turn.1)).any(|step| {
+                let (x, y) = (start.x + turn.0.signum() * step, start.y + turn.1.signum() * step);
+
+                game.session.city.is_water(x, y)
+            });
+            let kind = (plan.state as i64, plan.question as i64, plan.span > 0, plan.span > 0 && wet);
+
+            if plan.tiles.is_empty() || kinds.contains(&kind) {
+                continue;
+            }
+
+            kinds.push(kind);
+
+            if plan.question != Question::None {
+                println!("{}", line(&request));
+            }
+
+            for (answer, _) in plan.options {
+                match plan.question {
+                    Question::Bridge => request.bridge = answer,
+                    _ => request.connection = answer,
+                }
+
+                println!("{}\nundo", line(&request));
+            }
+
+            // the last one stays
+            game.build(&request)?;
+            println!("{}", line(&request));
         }
     }
 
@@ -196,7 +261,7 @@ fn run(city: &str, script: &str, output: &str) -> Result<(), String> {
         println!("{text}");
 
         match (command, &numbers[..]) {
-            ("build", &[tool, x0, y0, x1, y1, bridge, connection, underground]) => {
+            ("build", &[tool, x0, y0, x1, y1, bridge, connection, underground, ref options @ ..]) => {
                 let request = Request {
                     tool,
                     start: Vec2i::new(x0, y0),
@@ -204,6 +269,7 @@ fn run(city: &str, script: &str, output: &str) -> Result<(), String> {
                     bridge,
                     connection,
                     underground: underground != 0,
+                    stairs: options.first() == Some(&1),
                 };
                 show(&game.plan(&request)?);
                 show(&game.build(&request)?);

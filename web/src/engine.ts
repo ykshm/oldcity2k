@@ -33,6 +33,7 @@ interface Exports extends WebAssembly.Exports {
   rs_view_height(view: number): number;
   rs_view_open(view: number): number;
   rs_view_close(view: number): void;
+  rs_underground(underground: number): number;
   rs_view_sync(view: number, region: number, phase: number, vehicles: number): number;
   rs_regions_ptr(): number;
   rs_regions_len(): number;
@@ -45,8 +46,8 @@ interface Exports extends WebAssembly.Exports {
   rs_export_rows(top: number, rows: number): number;
 }
 
-// x0, y0, x1, y1, bridge, connection, underground
-type PlanArguments = [number, number, number, number, number, number, number];
+// x0, y0, x1, y1, bridge, connection, underground, stairs
+type PlanArguments = [number, number, number, number, number, number, number, number];
 
 /** The graphics sizes: 0 small, 1 medium, 2 large. One large pixel is 0.25, 0.5 or 1 pixel. */
 export type View = 0 | 1 | 2;
@@ -102,6 +103,8 @@ export interface Answers {
   connection?: number;
   /** The bulldozer clears the pipes and subways. */
   underground?: boolean;
+  /** A line takes the steps of the original route and may stop early. The page does not need it. */
+  stairs?: boolean;
 }
 
 export const PlanState = { refused: 0, ready: 1, question: 2 } as const;
@@ -235,7 +238,8 @@ export class Engine {
     return Array.from({ length: values.length / TOOL.length }, (_, row) => named(TOOL, values.slice(row * TOOL.length)));
   }
 
-  /** What an edit would do. The city stays as it is. A tool for one place reads `finish`. */
+  /** What an edit would do. The city stays as it is. A tool for one place reads `finish`.
+   * A line turns one time, first along its longer way, and is refused when it cannot reach `finish`. */
   plan(tool: number, start: Place, finish: Place, answers: Answers = {}): Plan {
     this.call(() => this.wasm.rs_plan(tool, ...planArguments(start, finish, answers)));
     return this.readPlan();
@@ -267,6 +271,12 @@ export class Engine {
   /** The pixels of the whole city in a view, open or not. */
   viewSize(view: View): { width: number; height: number } {
     return { width: this.wasm.rs_view_width(view), height: this.wasm.rs_view_height(view) };
+  }
+
+  /** Show the pipes, subways and tunnels, or the ground, in all views: those that are open
+   * and those that open later. This also takes the changes of the city. Paint everything again. */
+  showUnderground(underground: boolean): void {
+    this.call(() => this.wasm.rs_underground(Number(underground)));
   }
 
   /** Prepare to paint the city as it is now. */
@@ -379,6 +389,6 @@ function named<Name extends string>(names: readonly Name[], values: number[]): R
   return Object.fromEntries(names.map((name, at) => [name, values[at]])) as Record<Name, number>;
 }
 
-function planArguments(start: Place, finish: Place, { bridge = -1, connection = -1, underground = false }: Answers): PlanArguments {
-  return [start.x, start.y, finish.x, finish.y, bridge, connection, Number(underground)];
+function planArguments(start: Place, finish: Place, { bridge = -1, connection = -1, underground = false, stairs = false }: Answers): PlanArguments {
+  return [start.x, start.y, finish.x, finish.y, bridge, connection, Number(underground), Number(stairs)];
 }

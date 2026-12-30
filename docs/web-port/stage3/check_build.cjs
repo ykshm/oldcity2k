@@ -60,8 +60,8 @@ async function edit(script) {
     lines.push(text);
 
     if (command === 'build') {
-      const [tool, x0, y0, x1, y1, bridge, connection, below] = n;
-      const edit = [tool, point(x0, y0), point(x1, y1), { bridge, connection, underground: below === 1 }];
+      const [tool, x0, y0, x1, y1, bridge, connection, below, stairs] = n;
+      const edit = [tool, point(x0, y0), point(x1, y1), { bridge, connection, underground: below === 1, stairs: stairs === 1 }];
       show(engine.plan(...edit));
       if (engine.syncView(LARGE, 256).length) throw new Error(`the plan ${text} changed the picture`);
       const done = engine.build(...edit);
@@ -118,6 +118,11 @@ async function edit(script) {
   };
   for (const [name, tool, dx, dy, wanted] of [
     ['road20', 72, 19, 0],
+    ['road20 with a turn', 72, 12, 7],
+    ['pipe20 with a turn', 48, 12, 7],
+    ['road and bridge with a turn', 72, 24, 14, (plan) => plan.question === 1 && plan.options.length > 2],
+    ['highway20 with a turn', 73, 12, 6],
+    ['blocked road with a turn', 72, 12, 7, (plan) => plan.state === 0],
     ['roadBridge', 72, 12, 0, (plan) => plan.question === 1],
     ['highway20', 73, 18, 0],
     ['zone10x10', 108, 9, 9],
@@ -129,7 +134,7 @@ async function edit(script) {
   ]) {
     const edit = find(tool, dx, dy, wanted);
     measure(`plan ${name}`, () => engine.plan(...edit));
-    if (wanted && tool === 72) continue;
+    if (name.includes('ridge') || name.startsWith('blocked')) continue;
     const samples = Array.from({ length: 50 }, () => {
       const start = performance.now();
       const done = engine.build(...edit);

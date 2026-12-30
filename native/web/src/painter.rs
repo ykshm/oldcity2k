@@ -13,6 +13,8 @@ use sc2k_view::snapshot::painter_city;
 
 /// The background of the Godot image export.
 pub const BACKGROUND: [u8; 4] = [0x18, 0x24, 0x2c, 255];
+/// The background of the underground view of the Godot version.
+pub const UNDERGROUND_BACKGROUND: [u8; 4] = [255; 4];
 /// The palette index of the road material, which traffic covers.
 const ROAD: usize = 0xa1;
 pub const ALL_ALTITUDES: i32 = 32;

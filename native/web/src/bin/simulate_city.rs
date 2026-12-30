@@ -63,7 +63,7 @@ fn run(arguments: &[String], events: bool) -> Result<(), String> {
     }
 
     let started = Instant::now();
-    let mut screen = Screen::new(&game.session.city, &art, LARGE)?;
+    let mut screen = Screen::new(&game.session.city, &art, LARGE, false)?;
     let open = milliseconds(started);
 
     let paint: Vec<[f64; 2]> = REGIONS
@@ -76,7 +76,7 @@ fn run(arguments: &[String], events: bool) -> Result<(), String> {
             Ok([mean(&times), times.iter().copied().fold(0.0, f64::max)])
         })
         .collect::<Result<_, String>>()?;
-    let mut daily_screen = Screen::new(&game.session.city, &art, LARGE)?;
+    let mut daily_screen = Screen::new(&game.session.city, &art, LARGE, false)?;
 
     let first_age = game.status()[AGE] as i64;
     let mut now = 0.0;

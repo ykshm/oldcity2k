@@ -90,11 +90,13 @@ fn pass_days(game: &mut Game, days: i64, now: &mut f64) {
 fn regions_make_the_whole_picture_while_time_passes() {
     let art = art();
 
-    for view in 0..3 {
+    for (view, underground) in [(0, false), (1, false), (2, false), (1, true), (2, true)] {
         let mut game = game();
         game.set_speed(4).unwrap();
         let mut now = 0.0;
-        let mut screen = Screen::new(&game.session.city, &art, view).unwrap();
+        // switched, as the page does it
+        let mut screen = Screen::new(&game.session.city, &art, view, !underground).unwrap();
+        screen.show(&game.session.city, &art, underground).unwrap();
         let mut pages = [256, 512].map(|edge| Page::new(&mut screen, edge));
 
         for page in &pages {
@@ -121,9 +123,9 @@ fn regions_make_the_whole_picture_while_time_passes() {
 
             if step % 6 == 5 {
                 // a new screen has no caches from before
-                let mut fresh = Screen::new(&game.session.city, &art, view).unwrap();
+                let mut fresh = Screen::new(&game.session.city, &art, view, underground).unwrap();
                 fresh.sync(&game.session.city, &art, step, true).unwrap();
-                let note = format!("view {view}, step {step}, {count:?} regions");
+                let note = format!("view {view}, underground {underground}, step {step}, {count:?} regions");
 
                 for page in &pages {
                     page.assert_whole(&mut fresh, &note);

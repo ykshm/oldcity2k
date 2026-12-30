@@ -4,22 +4,24 @@
 //! the plan and the edit agree. Every value is a number; `docs/web-port/stage3.md`
 //! lists them.
 
-use sc2k_game::edits::{self, Outcome, Selection, UNSELECTED};
+use sc2k_game::edits::{self, Outcome, Selection, UNSELECTED, Undo};
 use sc2k_game::session::Session;
-use sc2k_game::values::{boolean, int, ints, items, text};
+use sc2k_game::values::{boolean, int, ints, items, set, text};
 use sc2k_sim::sim::city::City;
 use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::ids::building_tile_ids as tiles;
 use sc2k_sim::sim::ids::sc2overlay_layout::CONNECTION_MARKER;
+use sc2k_sim::sim::ids::sc2tile_flags::WATER;
 use sc2k_sim::sim::ids::sc2zone_layout as zone;
 use sc2k_sim::sim::ids::terrain_tile_ids as terrain;
 use sc2k_sim::sim::ids::underground_tile_ids as under;
 use sc2k_sim::sim::tools::catalog::{self, MAX_SLOTS_PER_GROUP};
 use sc2k_sim::sim::tools::commands::building::{self, facilities};
 use sc2k_sim::sim::tools::commands::network::bridge::BRIDGE_CANCELLED;
-use sc2k_sim::sim::tools::highway::{SECTION_OFFSETS, snap_anchor};
+use sc2k_sim::sim::tools::commands::{DIRECTIONS, scaled};
+use sc2k_sim::sim::tools::highway::{self, FLAT_TERRAIN_SHAPE, SECTION_OFFSETS, snap_anchor};
 use sc2k_sim::sim::tools::ids::group;
-use sc2k_sim::sim::tools::network::MODE_ROAD;
+use sc2k_sim::sim::tools::network::{MODE_ROAD, TERRAIN_IS_NETWORK_SLOPE};
 use sc2k_sim::sim::tools::sounds;
 use sc2k_sim::sim::value::Value;
 use sc2k_sim::sim::{landmarks, overlay};
@@ -182,6 +184,9 @@ pub struct Request {
     pub connection: i64,
     /// The bulldozer clears the pipes and subways.
     pub underground: bool,
+    /// A line takes the steps of the original route instead of one turn, and
+    /// stops where it cannot go on.
+    pub stairs: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -325,6 +330,27 @@ impl Request {
         self.is(group::ROADS, HIGHWAY)
     }
 
+    /// The straight parts of a line with one turn, as the design of the page
+    /// draws it: first along the longer way, or along x when both are equal.
+    fn legs(&self) -> Vec<(Vec2i, Vec2i)> {
+        let (start, finish) = if self.is_highway() {
+            (snap_anchor(self.start), snap_anchor(self.finish))
+        } else {
+            (self.start, self.finish)
+        };
+        let corner = if (finish.x - start.x).abs() >= (finish.y - start.y).abs() {
+            Vec2i::new(finish.x, start.y)
+        } else {
+            Vec2i::new(start.x, finish.y)
+        };
+
+        if corner == start || corner == finish {
+            vec![(start, finish)]
+        } else {
+            vec![(start, corner), (corner, finish)]
+        }
+    }
+
     /// The tiles between start and finish, as the original map selects them.
     fn path(&self, shape: Shape) -> Vec<Vec2i> {
         match shape {
@@ -375,35 +401,271 @@ fn line(start: Vec2i, finish: Vec2i) -> Vec<Vec2i> {
     points
 }
 
-/// A command and the city after it.
-struct Trial {
+/// What an edit can change in a session.
+struct Saved {
+    city: City,
+    randoms: [i64; 3],
+    usage: (i64, i64),
+    revisions: (u64, u64),
+    undo: Option<Undo>,
+}
+
+impl Saved {
+    /// Keep the state. The undo moves here, because a new edit drops it.
+    fn take(session: &mut Session) -> Self {
+        Self {
+            city: session.city.clone(),
+            randoms: [session.randoms.random.state, session.randoms.lfsr.state, session.randoms.game.state],
+            usage: (session.engine.day.power_usage_percent, session.engine.day.water_usage_percent),
+            revisions: (session.revision, session.map_revision),
+            undo: session.undo.take(),
+        }
+    }
+
+    /// Put the state back. Gives the city of the edit.
+    fn restore(self, session: &mut Session) -> City {
+        session.undo = self.undo;
+        (session.revision, session.map_revision) = self.revisions;
+        (session.engine.day.power_usage_percent, session.engine.day.water_usage_percent) = self.usage;
+        [session.randoms.random.state, session.randoms.lfsr.state, session.randoms.game.state] = self.randoms;
+
+        std::mem::replace(&mut session.city, self.city)
+    }
+}
+
+/// The result of a request.
+struct Run {
     outcome: Outcome,
+    /// False when a line with one turn ends before its finish, and not because
+    /// the player declined a bridge. Such an edit must not stay.
+    whole: bool,
+}
+
+/// Run the command of a request, or both commands of a line that turns. The
+/// caller puts the session back when the result is not whole.
+fn run(session: &mut Session, request: &Request, shape: Shape) -> Run {
+    if shape != Shape::Line || request.stairs {
+        return Run {
+            outcome: edits::apply(session, &request.selection(shape)),
+            whole: true,
+        };
+    }
+
+    let legs = request.legs();
+
+    if let [leg] = legs[..] {
+        let outcome = run_leg(session, request, leg, true);
+        let whole = reaches(&outcome, leg.1, true) || boolean(&outcome.result, "bridge_cancelled");
+
+        return Run { outcome, whole };
+    }
+
+    let (first, second) = (legs[0], legs[1]);
+    let before = Undo::capture(session);
+    let revisions = (session.revision, session.map_revision);
+    let turns = can_turn(&session.city, request, second);
+    let outcome = run_leg(session, request, first, false);
+
+    if !reaches(&outcome, first.1, false) {
+        let whole = boolean(&outcome.result, "bridge_cancelled");
+
+        return Run { outcome, whole };
+    }
+
+    let mut last = if turns {
+        run_leg(session, request, second, true)
+    } else {
+        Outcome::default()
+    };
+    let whole = reaches(&last, second.1, true) || boolean(&last.result, "bridge_cancelled");
+    let kind = last.kind;
+    join(outcome, &mut last);
+
+    if last.ok {
+        // one edit, with one undo
+        session.undo = before.finish(session, kind);
+        (session.revision, session.map_revision) = (revisions.0 + 1, revisions.1 + 1);
+    }
+
+    Run { outcome: last, whole }
+}
+
+/// One straight part. The last part may leave the map, or cross the water past
+/// its finish as the original does; an earlier part ends at the turn.
+fn run_leg(session: &mut Session, request: &Request, (start, finish): (Vec2i, Vec2i), last: bool) -> Outcome {
+    let shore = if last {
+        Vec::new()
+    } else {
+        hide_water(&mut session.city, request.is_highway(), start, finish)
+    };
+    let mut selection = Selection {
+        start,
+        finish,
+        bridge: UNSELECTED,
+        connection: if last { request.connection } else { 0 },
+        ..request.selection(Shape::Point)
+    };
+    let mut outcome = edits::apply(session, &selection);
+
+    // a highway without a bridge refuses a bridge type, so answer only when it asks
+    if boolean(&outcome.result, "bridge_selection_required") && request.bridge != UNSELECTED {
+        selection.bridge = request.bridge;
+        outcome = edits::apply(session, &selection);
+    }
+
+    for index in shore {
+        session.city.xbit.data[index] |= WATER as u8;
+    }
+
+    outcome
+}
+
+/// Clear the water flag of the tiles around the end of a part, except on the
+/// way to it. A route that ends on a shore otherwise goes on over the water.
+/// Gives the tiles.
+fn hide_water(city: &mut City, highway: bool, start: Vec2i, finish: Vec2i) -> Vec<usize> {
+    let (step, offsets) = if highway {
+        (2, &SECTION_OFFSETS[..])
+    } else {
+        (1, &SECTION_OFFSETS[..1])
+    };
+    let back = Vec2i::new((start.x - finish.x).signum(), (start.y - finish.y).signum());
+    let mut hidden = Vec::new();
+
+    for direction in DIRECTIONS.into_iter().filter(|direction| *direction != back) {
+        for offset in offsets {
+            let point = finish + scaled(direction, step) + *offset;
+
+            if city.index_of(point.x, point.y) >= 0 && city.is_water(point.x, point.y) && city.building_id(point.x, point.y) == tiles::EMPTY
+            {
+                let index = city.index_of(point.x, point.y) as usize;
+                city.xbit.data[index] &= !(WATER as u8);
+                hidden.push(index);
+            }
+        }
+    }
+
+    hidden
+}
+
+/// Whether the original route could turn at the start of `leg`: it keeps
+/// straight on a slope, and a rail does not turn onto a slope. The command
+/// itself refuses a turn on a crossing of roads, rails and power lines.
+fn can_turn(city: &City, request: &Request, (corner, finish): (Vec2i, Vec2i)) -> bool {
+    if request.is_highway() {
+        let (buildings, ground, altitude) = (&city.xbld.data, &city.xter.data, &city.altm.data);
+
+        return highway::terrain_section_shape(buildings, ground, altitude, corner, city.map_size) == FLAT_TERRAIN_SHAPE
+            && SECTION_OFFSETS.iter().all(|offset| {
+                let tile = city.building_id(corner.x + offset.x, corner.y + offset.y);
+
+                tile < tiles::POWER_LINE_FIRST
+                    || (highway::is_highway_tile(tile)
+                        && !(tiles::HIGHWAY_ROAD_CROSSING_1..=tiles::HIGHWAY_POWER_CROSSING_2).contains(&tile))
+            });
+    }
+
+    let shape = (city.terrain_id(corner.x, corner.y) & terrain::SHAPE_MASK) as usize;
+    let next = corner + Vec2i::new((finish.x - corner.x).signum(), (finish.y - corner.y).signum());
+    let grade = city.terrain_id(next.x, next.y) != terrain::FLAT && !city.is_water(next.x, next.y);
+
+    !(TERRAIN_IS_NETWORK_SLOPE[shape] || (grade && request.is(group::RAIL, 0)))
+}
+
+/// The fields of the tiles or sections that a route covers on land.
+const LAND_FIELDS: [&str; 2] = ["dry_points", "sections"];
+const BRIDGE_FIELDS: [&str; 2] = ["bridge_points", "bridge_sections"];
+
+fn reaches(outcome: &Outcome, finish: Vec2i, over_water: bool) -> bool {
+    let fields = LAND_FIELDS.iter().chain(BRIDGE_FIELDS.iter().filter(|_| over_water));
+
+    outcome.ok && fields.into_iter().any(|name| points(&outcome.result, name).contains(&finish))
+}
+
+/// Add the first part of a line to the outcome of its last part.
+fn join(first: Outcome, last: &mut Outcome) {
+    // a part that never ran, or that could not leave the turn: the turn is the obstacle
+    let stuck = !last.ok && question_of(&last.result).0 == Question::None && !is_short(&last.result);
+
+    if last.result == Value::Nil {
+        last.result = first.result.clone();
+        set(&mut last.result, "ok", Value::Bool(false));
+        set(&mut last.result, "error", Value::Str("network cannot start on this tile".into()));
+
+        for name in ["cost", "dry_cost", "route_cost", "bridge_span_length"] {
+            set(&mut last.result, name, Value::Int(0));
+        }
+
+        for name in LAND_FIELDS.into_iter().chain(BRIDGE_FIELDS) {
+            set(&mut last.result, name, Value::Array(Vec::new()));
+        }
+    }
+
+    let span = |result: &Value| {
+        if boolean(result, "bridge_built") {
+            int(result, "bridge_span_length", 0)
+        } else {
+            0
+        }
+    };
+    let sums = [
+        ("cost", int(&last.result, "cost", 0) + first.cost),
+        // what a question shows as the cost so far
+        ("dry_cost", int(&last.result, "dry_cost", 0) + first.cost),
+        ("bridge_span_length", span(&last.result) + span(&first.result)),
+    ];
+
+    for (name, sum) in sums {
+        set(&mut last.result, name, Value::Int(sum));
+    }
+
+    for name in LAND_FIELDS.into_iter().chain(BRIDGE_FIELDS).chain(["sound_events"]) {
+        let mut all = items(&first.result, name);
+
+        if stuck && LAND_FIELDS.contains(&name) {
+            all.pop();
+        }
+
+        all.extend(items(&last.result, name));
+        set(&mut last.result, name, Value::Array(all));
+    }
+
+    if boolean(&first.result, "bridge_built") {
+        set(&mut last.result, "bridge_built", Value::Bool(true));
+    }
+
+    last.cost += first.cost;
+    last.sounds.extend(first.sounds);
+}
+
+/// Whether the funds stopped a route or a bridge.
+fn is_short(result: &Value) -> bool {
+    ["error", "bridge_error", "continuation_error"]
+        .iter()
+        .any(|name| text(result, name).starts_with("insufficient funds"))
+}
+
+/// A request and the city after it.
+struct Trial {
+    run: Run,
     city: City,
     changed: bool,
 }
 
-/// Run a command and put the session back. `funds` replaces the funds.
-fn attempt(session: &mut Session, selection: &Selection, funds: Option<i64>) -> Trial {
-    let city = session.city.clone();
-    let randoms = [session.randoms.random.state, session.randoms.lfsr.state, session.randoms.game.state];
-    let usage = (session.engine.day.power_usage_percent, session.engine.day.water_usage_percent);
-    let revisions = (session.revision, session.map_revision);
-    let undo = session.undo.take();
+/// Run a request and put the session back. `funds` replaces the funds.
+fn attempt(session: &mut Session, request: &Request, shape: Shape, funds: Option<i64>) -> Trial {
+    let saved = Saved::take(session);
 
     if let Some(funds) = funds {
         session.city.set_funds(funds);
     }
 
-    let outcome = edits::apply(session, selection);
+    let run = run(session, request, shape);
     let changed = session.undo.is_some();
-    session.undo = undo;
-    (session.revision, session.map_revision) = revisions;
-    (session.engine.day.power_usage_percent, session.engine.day.water_usage_percent) = usage;
-    [session.randoms.random.state, session.randoms.lfsr.state, session.randoms.game.state] = randoms;
 
     Trial {
-        outcome,
-        city: std::mem::replace(&mut session.city, city),
+        run,
+        city: saved.restore(session),
         changed,
     }
 }
@@ -440,9 +702,9 @@ fn attempt_answered(session: &mut Session, request: &Request, shape: Shape) -> T
     let mut request = *request;
 
     loop {
-        let trial = attempt(session, &request.selection(shape), Some(AMPLE_FUNDS));
+        let trial = attempt(session, &request, shape, Some(AMPLE_FUNDS));
 
-        match question_of(&trial.outcome.result) {
+        match question_of(&trial.run.outcome.result) {
             (Question::Bridge, answers) if request.bridge == UNSELECTED => request.bridge = answers[0],
             (Question::Connection, _) if request.connection == UNSELECTED => request.connection = 0,
             _ => return trial,
@@ -585,51 +847,70 @@ fn residents_near(city: &City, selected: Vec2i, area: i64) -> i64 {
 }
 
 fn plan_command(plan: &mut Plan, session: &mut Session, request: &Request, shape: Shape) {
-    let trial = attempt(session, &request.selection(shape), None);
-    let result = &trial.outcome.result;
+    let trial = attempt(session, request, shape, None);
+    let result = &trial.run.outcome.result;
     let (question, answers) = question_of(result);
-    plan.question = question;
+    let mut request = *request;
 
-    if question != Question::None {
+    if question == Question::None {
+        describe(plan, &session.city, &trial, &request, shape);
+
+        if plan.reason != Reason::Funds {
+            return;
+        }
+    } else {
+        plan.question = question;
         plan.state = State::Question;
         plan.reason = Reason::None;
         plan.cost = route_cost(result);
-        plan.options = answers
-            .into_iter()
-            .map(|answer| {
-                let mut request = *request;
 
-                match question {
-                    Question::Bridge => request.bridge = answer,
-                    _ => request.connection = answer,
-                }
+        for answer in answers {
+            let mut answered = request;
 
-                (answer, attempt_answered(session, &request, shape).outcome.cost)
-            })
-            .collect();
-    } else {
-        describe(plan, &session.city, &trial, request, shape);
+            match question {
+                Question::Bridge => answered.bridge = answer,
+                _ => answered.connection = answer,
+            }
+
+            let trial = attempt_answered(session, &answered, shape);
+
+            // a line with one turn offers only the answers that take it to its finish
+            if trial.run.whole && (trial.run.outcome.ok || request.stairs) {
+                plan.options.push((answer, trial.run.outcome.cost));
+            }
+        }
+
+        // a bridge that leads nowhere is no question
+        match plan.options.iter().find(|option| option.0 != BRIDGE_CANCELLED) {
+            Some(option) if question == Question::Bridge => request.bridge = option.0,
+            Some(_) => {}
+            None => plan.state = State::Refused,
+        }
     }
 
     // show the tiles of an edit that waits for an answer or for funds
-    if question != Question::None || plan.reason == Reason::Funds {
-        let mut shown = plan.clone();
-        let trial = attempt_answered(session, request, shape);
-        describe(&mut shown, &session.city, &trial, request, shape);
-        plan.tiles = shown.tiles;
-        plan.span = shown.span;
+    let mut shown = plan.clone();
+    let trial = attempt_answered(session, &request, shape);
+    describe(&mut shown, &session.city, &trial, &request, shape);
+    plan.tiles = shown.tiles;
+    plan.span = shown.span;
 
-        if plan.reason == Reason::Funds && trial.outcome.ok {
-            plan.cost = shown.cost;
-        }
+    if question != Question::None && plan.state == State::Refused {
+        (plan.question, plan.reason, plan.cost) = (Question::None, shown.reason, 0);
+        plan.options.clear();
+    } else if plan.reason == Reason::Funds && shown.state == State::Ready {
+        plan.cost = shown.cost;
+    } else if plan.reason == Reason::Funds && !request.stairs && shape == Shape::Line {
+        // more funds would not help
+        (plan.reason, plan.cost) = (shown.reason, 0);
     }
 }
 
 /// Put the result of a command in the plan. `city` is the city before it.
 fn describe(plan: &mut Plan, city: &City, trial: &Trial, request: &Request, shape: Shape) {
-    let result = &trial.outcome.result;
-    let ok = trial.outcome.ok;
-    plan.cost = if ok { trial.outcome.cost } else { int(result, "cost", 0) };
+    let result = &trial.run.outcome.result;
+    let ok = trial.run.outcome.ok;
+    plan.cost = if ok { trial.run.outcome.cost } else { int(result, "cost", 0) };
     plan.span = if boolean(result, "bridge_built") {
         int(result, "bridge_span_length", 0)
     } else {
@@ -643,7 +924,11 @@ fn describe(plan: &mut Plan, city: &City, trial: &Trial, request: &Request, shap
     plan.reason = Reason::None;
     plan.state = State::Ready;
 
-    if !ok {
+    if shape == Shape::Line && !request.stairs && !(ok && trial.run.whole) {
+        plan.state = State::Refused;
+        plan.reason = line_reason(plan, result);
+        plan.cost = 0;
+    } else if !ok {
         plan.state = State::Refused;
         plan.reason = reason_of(&text(result, "error"));
 
@@ -660,6 +945,29 @@ fn describe(plan: &mut Plan, city: &City, trial: &Trial, request: &Request, shap
     } else {
         plan.notice = notice_of(result);
     }
+}
+
+/// Why a line with one turn does not reach its finish: the text of the command
+/// when it says it, else the first tile with an obstacle.
+fn line_reason(plan: &Plan, result: &Value) -> Reason {
+    if is_short(result) {
+        return Reason::Funds;
+    }
+
+    let error = [text(result, "error"), text(result, "continuation_error")]
+        .into_iter()
+        .find(|error| !error.is_empty());
+    let known = error.map_or(Reason::RouteBlocked, |error| reason_of(&error));
+
+    if known != Reason::RouteBlocked {
+        return known;
+    }
+
+    plan.tiles
+        .iter()
+        .map(|tile| tile.reason)
+        .find(|reason| ![Reason::None, Reason::RouteBlocked].contains(reason))
+        .unwrap_or(known)
 }
 
 fn notice_of(result: &Value) -> Reason {
@@ -700,7 +1008,7 @@ fn route_tiles(city: &City, trial: &Trial, request: &Request) -> Vec<Tile> {
             city.building_id(point.x, point.y)
         }
     };
-    let result = &trial.outcome.result;
+    let result = &trial.run.outcome.result;
     let covered: Vec<Vec2i> = ["dry_points", "bridge_points", "sections", "bridge_sections"]
         .iter()
         .flat_map(|name| points(result, name))
@@ -710,20 +1018,26 @@ fn route_tiles(city: &City, trial: &Trial, request: &Request) -> Vec<Tile> {
     } else {
         (request.start, request.finish)
     };
-    // the route can end past the finish, on the far bank of a bridge
-    let way = if highway {
-        highway_line(start, finish)
-    } else {
-        line(start, finish)
+    let straight = |start, finish| {
+        if highway {
+            highway_line(start, finish)
+        } else {
+            line(start, finish)
+        }
     };
     let nearest = covered
         .iter()
         .min_by_key(|point| (finish.x - point.x).abs() + (finish.y - point.y).abs());
+    // the route can end past the finish, on the far bank of a bridge
     let rest: Vec<Vec2i> = match nearest {
-        None => way,
+        _ if !request.stairs => request
+            .legs()
+            .into_iter()
+            .flat_map(|(start, finish)| straight(start, finish))
+            .collect(),
+        None => straight(start, finish),
         Some(_) if covered.contains(&finish) => Vec::new(),
-        Some(last) if highway => highway_line(*last, finish).into_iter().skip(1).collect(),
-        Some(last) => line(*last, finish).into_iter().skip(1).collect(),
+        Some(last) => straight(*last, finish).into_iter().skip(1).collect(),
     };
     let widen = |anchors: Vec<Vec2i>| -> Vec<Vec2i> {
         if highway {
@@ -782,10 +1096,12 @@ fn route_reason(city: &City, point: Vec2i, underground: bool) -> Reason {
     if city.zone_id(x, y) == zone::MILITARY {
         Reason::Military
     } else if underground {
-        if city.underground_id(x, y) == under::EMPTY {
-            Reason::RouteBlocked
-        } else {
+        if city.underground_id(x, y) != under::EMPTY {
             Reason::Occupied
+        } else if city.terrain_id(x, y) & terrain::SHAPE_MASK != terrain::FLAT {
+            Reason::Slope
+        } else {
+            Reason::RouteBlocked
         }
     } else if city.is_water(x, y) {
         Reason::Water
@@ -805,10 +1121,10 @@ fn selected_tiles(city: &City, trial: &Trial, request: &Request, shape: Shape) -
     let edge = city.map_size;
     let after = &trial.city;
     let index = |point: Vec2i| point.x * edge + point.y;
-    let result = &trial.outcome.result;
+    let result = &trial.run.outcome.result;
     let mut selected = request.path(shape);
 
-    if request.is(group::ROADS, TUNNEL) && trial.outcome.ok {
+    if request.is(group::ROADS, TUNNEL) && trial.run.outcome.ok {
         selected = points(result, "points");
     }
 
@@ -828,7 +1144,7 @@ fn selected_tiles(city: &City, trial: &Trial, request: &Request, shape: Shape) -
     };
     let raised = |point: Vec2i| city.land_altitude(point.x, point.y) != after.land_altitude(point.x, point.y);
     let placed = |point: Vec2i| match shape {
-        _ if !trial.outcome.ok => false,
+        _ if !trial.run.outcome.ok => false,
         Shape::Area if terrain_tool => raised(point),
         Shape::Area => changed.contains(&index(point)),
         _ => true,
@@ -848,7 +1164,7 @@ fn selected_tiles(city: &City, trial: &Trial, request: &Request, shape: Shape) -
         })
         .collect();
 
-    if request.group() == group::BULLDOZER && trial.outcome.ok {
+    if request.group() == group::BULLDOZER && trial.run.outcome.ok {
         let known: HashSet<i64> = selected.iter().map(|point| index(*point)).collect();
         let mut others: Vec<i64> = changed.difference(&known).copied().collect();
         others.sort_unstable();
@@ -961,6 +1277,7 @@ pub fn reason_of(error: &str) -> Reason {
 
     match error {
         "insufficient funds" => Reason::Funds,
+        "insufficient funds for the bridge" | "insufficient funds for the highway bridge" => Reason::BridgeFunds,
         "bridge start is outside the city"
         | "building does not fit inside the map"
         | "connection is outside the city"
@@ -1036,7 +1353,19 @@ pub fn build(session: &mut Session, request: &Request) -> Result<(Plan, Connecti
     }
 
     let shape = shape_of(request.tool).ok_or("This tool is not offered")?;
-    let outcome = edits::apply(session, &request.selection(shape));
+    let bent = shape == Shape::Line && !request.stairs;
+    let saved = bent.then(|| Saved::take(session));
+    let Run { outcome, whole } = run(session, request, shape);
+
+    // the plan made the same edit, so this does not happen; never leave half a line
+    if let Some(saved) = saved
+        && !(outcome.ok && whole)
+    {
+        saved.restore(session);
+
+        return Ok((Plan::refused(Reason::Internal, session), None));
+    }
+
     let result = &outcome.result;
     plan.funds = session.city.funds();
     plan.cost = if outcome.ok { outcome.cost } else { 0 };

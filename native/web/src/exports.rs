@@ -25,6 +25,8 @@ struct State {
     game: Option<Game>,
     /// The open screens by graphics size.
     screens: [Option<Screen>; 3],
+    /// The screens show the pipes, subways and tunnels instead of the ground.
+    underground: bool,
     export: Option<Painter>,
     /// The results that the page reads after a call.
     pixels: Vec<u8>,
@@ -234,7 +236,7 @@ pub extern "C" fn rs_tools() -> i32 {
     })
 }
 
-fn request(tool: i32, from: [i32; 2], to: [i32; 2], answers: [i32; 2], underground: i32) -> Request {
+fn request(tool: i32, from: [i32; 2], to: [i32; 2], answers: [i32; 2], choices: [i32; 2]) -> Request {
     let point = |[x, y]: [i32; 2]| Vec2i::new(x.into(), y.into());
 
     Request {
@@ -243,18 +245,31 @@ fn request(tool: i32, from: [i32; 2], to: [i32; 2], answers: [i32; 2], undergrou
         finish: point(to),
         bridge: answers[0].into(),
         connection: answers[1].into(),
-        underground: underground != 0,
+        underground: choices[0] != 0,
+        stairs: choices[1] != 0,
     }
 }
 
 /// What a tool would do from tile (x0, y0) to (x1, y1); a tool for one place
 /// reads (x1, y1). `bridge` and `connection` answer the questions of an earlier
-/// plan, or are -1. The city stays as it is. `rs_numbers_ptr` gives the plan
-/// and `rs_tiles_ptr` its tiles.
+/// plan, or are -1. A line turns one time and reaches (x1, y1), or it is
+/// refused; with `stairs` it takes the steps of the original route and may stop
+/// early. The city stays as it is. `rs_numbers_ptr` gives the plan and
+/// `rs_tiles_ptr` its tiles.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn rs_plan(tool: i32, x0: i32, y0: i32, x1: i32, y1: i32, bridge: i32, connection: i32, underground: i32) -> i32 {
-    let request = request(tool, [x0, y0], [x1, y1], [bridge, connection], underground);
+pub extern "C" fn rs_plan(
+    tool: i32,
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    bridge: i32,
+    connection: i32,
+    underground: i32,
+    stairs: i32,
+) -> i32 {
+    let request = request(tool, [x0, y0], [x1, y1], [bridge, connection], [underground, stairs]);
 
     run(|state| {
         let plan = state.game()?.plan(&request)?;
@@ -267,8 +282,18 @@ pub extern "C" fn rs_plan(tool: i32, x0: i32, y0: i32, x1: i32, y1: i32, bridge:
 /// Make the edit of `rs_plan` with the same arguments, and give the same results.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
-pub extern "C" fn rs_build(tool: i32, x0: i32, y0: i32, x1: i32, y1: i32, bridge: i32, connection: i32, underground: i32) -> i32 {
-    let request = request(tool, [x0, y0], [x1, y1], [bridge, connection], underground);
+pub extern "C" fn rs_build(
+    tool: i32,
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    bridge: i32,
+    connection: i32,
+    underground: i32,
+    stairs: i32,
+) -> i32 {
+    let request = request(tool, [x0, y0], [x1, y1], [bridge, connection], [underground, stairs]);
 
     run(|state| {
         let plan = state.game()?.build(&request)?;
@@ -347,7 +372,7 @@ pub extern "C" fn rs_view_open(view: usize) -> i32 {
     run(|state| {
         let game = state.game.as_ref().ok_or("No city is open")?;
         let art = state.art.as_ref().ok_or("No graphics are loaded")?;
-        let screen = Screen::new(&game.session.city, art, view)?;
+        let screen = Screen::new(&game.session.city, art, view, state.underground)?;
         state.screens[view] = Some(screen);
 
         Ok(())
@@ -362,6 +387,24 @@ pub extern "C" fn rs_view_close(view: usize) {
             *screen = None;
         }
     });
+}
+
+/// Show the pipes, subways and tunnels with 1, or the ground with 0, in every
+/// open graphics size and in those that open later. It takes the changes of the
+/// city too. The page paints everything again.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_underground(underground: i32) -> i32 {
+    run(|state| {
+        state.underground = underground != 0;
+
+        for screen in state.screens.iter_mut().flatten() {
+            let game = state.game.as_ref().ok_or("No city is open")?;
+            let art = state.art.as_ref().ok_or("No graphics are loaded")?;
+            screen.show(&game.session.city, art, state.underground)?;
+        }
+
+        Ok(())
+    })
 }
 
 /// Take the changes of the city into an open graphics size. `rs_regions_ptr`
@@ -430,9 +473,9 @@ pub extern "C" fn rs_tile_at(x: f64, y: f64) -> i32 {
     STATE
         .with_borrow(|state| {
             let screen = state.screens.iter().flatten().next()?;
-            let (tile_x, tile_y) = picking::tile_at(screen.maps(), (x, y))?;
+            let (tile_x, tile_y) = picking::tile_at(screen.surface(), (x, y))?;
 
-            Some(tile_x * screen.maps().edge + tile_y)
+            Some(tile_x * screen.surface().edge + tile_y)
         })
         .unwrap_or(-1)
 }
@@ -443,13 +486,13 @@ pub extern "C" fn rs_tile_at(x: f64, y: f64) -> i32 {
 pub extern "C" fn rs_tile_corners(x: i32, y: i32) -> i32 {
     run(|state| {
         let screen = state.screens.iter().flatten().next().ok_or("No graphics size is open")?;
-        let edge = screen.maps().edge;
+        let edge = screen.surface().edge;
 
         if !(0..edge).contains(&x) || !(0..edge).contains(&y) {
             return Err("The tile is outside the map".into());
         }
 
-        state.numbers = picking::surface_polygon(screen.maps(), x, y)
+        state.numbers = picking::surface_polygon(screen.surface(), x, y)
             .iter()
             .flat_map(|(x, y)| [*x, *y])
             .collect();

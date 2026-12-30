@@ -2,15 +2,18 @@
 //! and the rectangles that changed since the last look at the simulation. The
 //! page keeps the painted pixels.
 
-use crate::painter::{self, ALL_ALTITUDES, BACKGROUND, Use};
+use crate::painter::{self, ALL_ALTITUDES, BACKGROUND, UNDERGROUND_BACKGROUND, Use};
 use sc2k_render::{Builder, City as PainterCity, Draw, Rect};
 use sc2k_sim::sim::city::City;
 use sc2k_sim::sim::ids::building_tile_ids::DEVELOPED_FIRST;
+use sc2k_sim::sim::ids::sc2tile_flags::WATER;
+use sc2k_sim::sim::ids::terrain_tile_ids::{SHAPE_MASK, SURFACE_WATER_FIRST};
 use sc2k_view::art::CityArt;
 use sc2k_view::geometry::{divisor, view_size};
 use sc2k_view::moving::{marker_cells, moving_draws, things_of};
 use sc2k_view::snapshot::painter_city;
 use sc2k_view::sync::sync;
+use std::collections::HashMap;
 
 /// The widest building, in tiles.
 const WIDEST_BUILDING: i32 = 4;
@@ -36,10 +39,13 @@ pub struct Screen {
     altitude_bytes: Vec<u8>,
     /// The draws of each tile at the last sync.
     drawn: Vec<Vec<Drawn>>,
+    /// The maps with dry water beds, which the underground view shows.
+    beds: Option<PainterCity>,
 }
 
 impl Screen {
-    pub fn new(city: &City, art: &CityArt, view: usize) -> Result<Self, String> {
+    /// The ground, or the pipes, subways and tunnels, in graphics size `view`.
+    pub fn new(city: &City, art: &CityArt, view: usize, underground: bool) -> Result<Self, String> {
         let mut maps = painter_city(city, ALL_ALTITUDES);
         let mut altitude_bytes = Vec::new();
         // the first sync fills the byte cache; the maps are already current
@@ -62,18 +68,35 @@ impl Screen {
             building_tiles,
             altitude_bytes,
             drawn: Vec::new(),
+            beds: None,
         };
-        screen.place_moving(city, art, 0, true);
-        screen.drawn = (0..screen.builder.city.altitude.len())
-            .map(|cell| screen.tile(cell))
-            .collect::<Result<_, _>>()?;
+        screen.show(city, art, underground)?;
 
         Ok(screen)
     }
 
-    /// The painted maps, for the tile under a point.
-    pub fn maps(&self) -> &PainterCity {
-        &self.builder.city
+    /// Show the ground, or what lies under it, with the maps of `city` now.
+    pub fn show(&mut self, city: &City, art: &CityArt, underground: bool) -> Result<(), String> {
+        let altitude_bytes = &mut self.altitude_bytes;
+        self.builder.config.underground = underground;
+        // every painted tile is old
+        self.builder.edit_city(|maps| {
+            sync(maps, city, altitude_bytes);
+
+            (0..maps.altitude.len()).collect()
+        });
+        self.beds = underground.then(|| beds(&self.builder.city));
+        self.place_moving(city, art, 0, true);
+        self.drawn = (0..self.builder.city.altitude.len())
+            .map(|cell| self.tile(cell))
+            .collect::<Result<_, _>>()?;
+
+        Ok(())
+    }
+
+    /// The maps of the surface that shows, for the tile under a point.
+    pub fn surface(&self) -> &PainterCity {
+        self.beds.as_ref().unwrap_or(&self.builder.city)
     }
 
     /// The RGBA pixels of a rectangle of the picture. Pixels outside the
@@ -83,7 +106,9 @@ impl Screen {
             return Err("The rectangle is empty".into());
         }
 
-        Ok(self.builder.raster_artwork(bounds, BACKGROUND, 1, 0)?.0)
+        let background = if self.beds.is_some() { UNDERGROUND_BACKGROUND } else { BACKGROUND };
+
+        Ok(self.builder.raster_artwork(bounds, background, 1, 0)?.0)
     }
 
     /// Take the maps and moving objects of `city`. Gives the rectangles whose
@@ -103,6 +128,10 @@ impl Screen {
             add_buildings(maps, building_tiles, &mut changed);
             changed
         });
+        if self.beds.is_some() && !changed.is_empty() {
+            self.beds = Some(beds(&self.builder.city));
+        }
+
         let edge = self.builder.city.edge;
         let mut look = vec![false; self.drawn.len()];
 
@@ -151,18 +180,23 @@ impl Screen {
         Ok(rects)
     }
 
-    /// Replace the moving draws. Gives the tiles that had or have one.
+    /// Replace the moving draws. Gives the tiles that had or have one. Nothing
+    /// moves in the underground view.
     fn place_moving(&mut self, city: &City, art: &CityArt, phase: i64, vehicles: bool) -> Vec<usize> {
-        let mut moving = moving_draws(
-            &self.builder.city,
-            &things_of(city),
-            &art.views[self.view],
-            &marker_cells(city),
-            self.view,
-            phase,
-            i64::from(ALL_ALTITUDES),
-            vehicles,
-        );
+        let mut moving = if self.beds.is_some() {
+            HashMap::new()
+        } else {
+            moving_draws(
+                &self.builder.city,
+                &things_of(city),
+                &art.views[self.view],
+                &marker_cells(city),
+                self.view,
+                phase,
+                i64::from(ALL_ALTITUDES),
+                vehicles,
+            )
+        };
 
         // the painter keeps a mirrored copy of each flipped sprite
         for draws in moving.values_mut() {
@@ -196,6 +230,26 @@ impl Screen {
             surface_grid: draw.surface_grid,
         }
     }
+}
+
+/// The maps as the underground view draws them: the land under the water, with
+/// the slope of each shore and deep water shape, and no water.
+fn beds(maps: &PainterCity) -> PainterCity {
+    let mut maps = maps.clone();
+
+    for terrain in &mut maps.terrain {
+        *terrain = if i64::from(*terrain) < SURFACE_WATER_FIRST {
+            *terrain & SHAPE_MASK as u8
+        } else {
+            0
+        };
+    }
+
+    for flags in &mut maps.flags {
+        *flags &= !(WATER as u8);
+    }
+
+    maps
 }
 
 /// Add the anchor tiles of the buildings that stand on the `changed` cells. The
