@@ -94,7 +94,11 @@ Reticulating Splines(シムシティ2000の再実装。以下RS)を、iPhone の
 ### 段階1: 最小の実験
 
 - core の部品を WebAssembly にビルドする。`generated-128.SC2` と画像の素材を読み込み、都市全体を1枚の画像として canvas に表示する。ヘッドレスの Chrome で確認する。
-- 合格の条件: 画像が表示され、ネイティブの `--render` の出力と同等である。
+- standalone の素材を読む処理は、新しい部品 `native/web` に Rust で書く(案A。既存の部品は変えない)。
+- 合格の条件(2026-12-30 に変更。ネイティブの `--render` は手元の素材では動かないため):
+  1. Rust で作った画像が、Godot 版の画像の出力(`game/src/view/isometric/image_render.gd` の `create_image`)と一致する。Godot 版の出力がヘッドレスで動かない場合は、GDScript の読み込み結果とスプライトごとに比べる。
+  2. wasm の出力が、同じ Rust の処理をネイティブで動かした出力と一致する。
+  3. canvas に表示され、コンソールにエラーが無い。
 - 不合格の場合: 原因を報告して止まる。旧方針に戻すかは持ち主が決める。
 
 ### 段階2: 表示と時間
