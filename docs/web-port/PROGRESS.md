@@ -5,7 +5,11 @@
 ## 今の状態(2026-12-30)
 
 - 方針: Godot を使わない。`native/core` を `wasm32-unknown-unknown` にして、画面は `web/` に TypeScript と canvas で作る(`CLAUDE.md` の「方針」)。
-- 段階1(最小の実験)を実行中。結果は `docs/web-port/stage1.md` に書く。
+- 段階1(最小の実験)は、手順1(ネイティブの基準の画像)で止まった。不合格の扱いで、持ち主の判断を待っている。詳細は `docs/web-port/stage1.md`。
+  - ネイティブの `--render` は `packs/standalone-graphics` を読めない(`Sprite lists must be nonempty arrays`)。Rust の `core/assets` の `GraphicsPack::load` は索引色の形式だけに対応する。standalone の形式(`master_sprites`、RGBA、`semantic_images`)を読む処理は GDScript にだけある(`game/src/assets/graphics_pack.gd`、`master_sprite_source.gd`、`true_color_pack_image.gd`)。索引色の形式の素材はリポジトリに無い(上流の検証は原作由来の `ext/graphics` を使う)。
+  - core の6部品(`sc2k_render`、`sc2k_formats`、`sc2k_assets`、`sc2k_sim`、`sc2k_view`、`sc2k_game`)は、変更なしで `wasm32-unknown-unknown` の `cargo check` を通った。リンクと実行は未確認。
+  - `native/web` と `web/` は未作成。コードの変更は無い。
+  - 決める必要があること: standalone の形式を読む処理を Rust に書くか。書く場合の置き場所(新しい部品 `native/web` か、`core/assets` か)と、合格の条件の変更。
 - 既定のブランチ `main` は README.md だけ。作業は `claude/gifted-ptolemy-l8amjq`。`main` への反映は持ち主の了承が要る。
 
 ## リポジトリの成り立ち

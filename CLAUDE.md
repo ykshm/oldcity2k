@@ -70,6 +70,7 @@ Reticulating Splines(シムシティ2000の再実装。以下RS)を、iPhone の
 - Godot に依存しない部品: `native/core/sim`(約5.6万行)、`core/render`(約1.1万行)、`core/assets`、`core/formats`、`core/view`、`core/game`。外部ライブラリは `core/formats` の miniz_oxide だけ。
 - `core/sim`、`core/game`、`core/render`、`core/view` はファイルを直接読まない。ファイルを読むのは `core/assets`(packs、import)と `core/platform`。
 - 都市全体を画像として描く処理が Rust 側にある(`native/app` の `--render`。`core/view/tests/renders.rs` が検証している)。
+  - ただし、Rust の素材の読み込み(`core/assets` の `GraphicsPack::load`)は索引色の形式だけに対応する。`packs/standalone-graphics` の形式(`master_sprites`、RGBA)は GDScript でしか読めず、`--render` は手元の素材では動かない(段階1で確認。`docs/web-port/stage1.md`)。
 - 新しい都市の生成は `core/sim/src/sim/new_city` にある。
 - テスト用の都市が `game/tests/fixtures/cities/generated-128.SC2` にある。
 - 直す必要がある箇所: `std::thread` の3か所(`core/game/src/runner.rs`、`core/sim/src/sim/budget.rs`、`core/sim/src/sim/tools/rotation.rs`)。`Instant::now` などの時刻取得(`core/sim/src/sim/budget.rs`、`core/game/src/speed.rs`、`core/sim/src/formats/store.rs`)。
