@@ -81,7 +81,7 @@ Reticulating Splines(シムシティ2000の再実装。以下RS)を、iPhone の
 - 画面のコードは `web/` に置く。`npm run build` で `web/dist` に出力する。
 - フレームワークは使わないか、最小限にする。使う場合は理由を報告する。
 - 画面は iPhone の縦持ちとタッチ操作を前提に作る。
-- 表示言語は持ち主に確認する(上流の翻訳に日本語は無い)。
+- 表示言語は日本語(持ち主の決定)。上流の翻訳に日本語は無いので、画面の文言は新しく書く。
 - 素材は `packs/standalone-graphics` と効果音を使う。BGM と音源は使わない。`game/assets/expanded` の絵(スーパーモールとランドマーク)は含めない。
 - Cloudflare Pages は1ファイル25MiBまで。
 
