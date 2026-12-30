@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>街づくりゲーム 画面の案くらべ</title>
+<meta name="claude:search" content="街づくりゲームをスマートフォンの縦持ちで遊ぶための、画面の構成の案を3つ比べる見本。仮の地図の上で、道路や区画や建物を指で実際に置ける。建設の操作は「なぞって置く」と「置いてから確定」の2つを切り替えられる。予算、グラフ、地図などの情報の画面への入り方も試せる。シミュレーションは動かない。">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14212E">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layouts.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<main id="top">
+  <div class="top-in">
+    <h1>画面の案くらべ</h1>
+    <p>3つの案を、同じ仮の街で触って比べます。街は育ちません。数字は仮のものです。</p>
+    <h2>1. 建設の方式を選ぶ</h2>
+    <div id="modes"></div>
+    <p class="note">どの案の中でも、「案1・ア」のようなボタンから切り替えられます。</p>
+    <h2>2. 案を開く</h2>
+    <div class="gos">
+      <button type="button" class="go" id="go1">
+        <svg viewBox="0 0 54 96" aria-hidden="true"><rect class="m" width="54" height="96" rx="6"/><path class="p" d="M0 6a6 6 0 0 1 6-6h42a6 6 0 0 1 6 6v5H0z"/><path class="p" d="M0 80h54v10a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6z"/><path class="a" d="M4 84h6v7H4zM12.5 84h6v7h-6zM21 84h6v7h-6zM29.5 84h6v7h-6zM38 84h5v7h-5zM45.5 84h5v7h-5z"/></svg>
+        <span><b>案1 下の道具バー</b><small>分類を下に並べます。道具は、下から出るシートで選びます。</small></span></button>
+      <button type="button" class="go" id="go2">
+        <svg viewBox="0 0 54 96" aria-hidden="true"><rect class="m" width="54" height="96" rx="6"/><rect class="p" x="4" y="4" width="27" height="11" rx="3"/><rect class="p" x="4" y="83" width="15" height="9" rx="4.5"/><rect class="p" x="21" y="85" width="13" height="7" rx="3.5"/><circle class="a" cx="44" cy="85" r="7"/></svg>
+        <span><b>案2 地図を最大に</b><small>地図を画面いっぱいに出します。道具は、右下のボタン1つから開きます。</small></span></button>
+      <button type="button" class="go" id="go3">
+        <svg viewBox="0 0 54 96" aria-hidden="true"><rect class="m" width="54" height="96" rx="6"/><path class="p" d="M0 6a6 6 0 0 1 6-6h42a6 6 0 0 1 6 6v11H0z"/><path class="p" d="M44 17h10v73a6 6 0 0 1-6 6h-4z"/><path class="a" d="M46 20h6v6h-6zM46 28h6v6h-6zM46 36h6v6h-6zM46 44h6v6h-6zM46 52h6v6h-6zM46 60h6v6h-6zM46 68h6v6h-6zM46 76h6v6h-6zM46 84h6v6h-6z"/></svg>
+        <span><b>案3 原作に近い並び</b><small>道具の列を端に縦に置きます。左右を入れ替えられます。</small></span></button>
+    </div>
+    <h2>試してほしいこと</h2>
+    <ol>
+      <li>街の右の空き地に、道路を10マスほど引く。</li>
+      <li>その道路の横に、住宅の区画を置く。</li>
+      <li>発電所を1つ置く。</li>
+      <li>予算を開いて、税率を変える。</li>
+      <li>片手だけで、もう一度やってみる。</li>
+    </ol>
+    <footer>
+      <p>絵: Reticulating Splines assets、作者 Daniel Gimmer(Realm667)、ライセンス CC BY 4.0(creativecommons.org/licenses/by/4.0/)。出典 github.com/Realm667/Reticulating-Splines。絵は変更せず、画面で拡大し、重ねて表示しています。</p>
+      <p>この見本は、Electronic Arts および Maxis とは関係がありません。原作のデータは使っていません。</p>
+    </footer>
+  </div>
+</main>
+<div id="stage" hidden>
+  <canvas id="map" aria-label="仮の街の地図"></canvas>
+  <div id="hud"></div>
+</div>
+<div id="load" role="progressbar" aria-label="読み込み中"><span>街の絵を読み込んでいます</span></div>
+</body>
+</html>

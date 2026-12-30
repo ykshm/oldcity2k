@@ -17,7 +17,7 @@
   - 水の上のます目の線。今は Godot 版の画像の出力と一致させるために再現している(`native/web/src/painter.rs` の `use_export_labels`)。外すと線は消える。
   - Cloudflare Pages でのビルド。`npm run build` は Rust 1.94 と `wasm32-unknown-unknown` を使う。Pages のビルド環境で動くかは未確認。
   - iPhone の Safari での動作、時間、メモリは未確認(4160×2944 の canvas が使えるかを含む)。
-- 画面の案の見本を並行して作っている(`docs/web-port/design/`)。持ち主は画面のデザインを最も重視している。
+- 画面の案の見本ができた(`docs/web-port/design/`。説明は `README.md`、見本は `proto/`、画面の写しは `shots/`)。構成の案が3つ(案1 下の道具バー、案2 地図を最大に、案3 原作に近い並び)と、建設の方式が2つ(ア なぞって置く、イ 置いてから確定)。持ち主が iPhone で開けるように、claude.ai のアーティファクト「街づくりゲーム 画面の案くらべ」として作成した(持ち主だけが見られる)。持ち主の選択を待っている。持ち主は画面のデザインを最も重視している。
 - 既定のブランチ `main` は README.md だけ。作業は `claude/gifted-ptolemy-l8amjq`。`main` への反映は持ち主の了承が要る。
 
 ## リポジトリの成り立ち
