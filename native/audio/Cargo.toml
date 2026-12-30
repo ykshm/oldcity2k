@@ -1,0 +1,15 @@
+[package]
+name = "opensc2k_audio"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "Native MIDI synthesizer for OpenSC2K"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sc2k_audio = { path = "../core/audio" }
+# The music thread calls the synthesizer. Each synthesizer belongs to one player.
+godot = { version = "0.5.5", features = ["api-4-7", "experimental-threads"] }

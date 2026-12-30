@@ -1,0 +1,178 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/city_windows/city_graph_window.gd" id="1_dd4sk"]
+[ext_resource type="Script" path="res://src/view/city_graph_control.gd" id="2_n5puo"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_881vh"]
+resource_local_to_scene = true
+
+[node name="GraphWindow" type="Window"]
+title = "Graph Window"
+size = Vector2i(860, 560)
+visible = true
+transient = true
+min_size = Vector2i(700, 480)
+script = ExtResource("1_dd4sk")
+
+[node name="Background" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_type_variation = "PanelPadding5_3_5_3"
+
+[node name="Margin" type="MarginContainer" parent="Background"]
+layout_mode = 2
+theme_type_variation = "DialogMargin"
+
+[node name="Column" type="VBoxContainer" parent="Background/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ChartFrame" type="PanelContainer" parent="Background/Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = "PanelPadding5_3_5_3"
+
+[node name="Chart" type="Control" parent="Background/Margin/Column/ChartFrame"]
+custom_minimum_size = Vector2(620, 330)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+script = ExtResource("2_n5puo")
+
+[node name="Controls" type="HBoxContainer" parent="Background/Margin/Column"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="SeriesChoices" type="GridContainer" parent="Background/Margin/Column/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 2
+columns = 4
+
+[node name="CitySize" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "City Size graph (S)"
+button_pressed = true
+text = "City Size"
+
+[node name="Residents" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Residents graph (R)"
+button_pressed = true
+text = "Residents"
+
+[node name="Commerce" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Commerce graph (C)"
+button_pressed = true
+text = "Commerce"
+
+[node name="Industry" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Industry graph (I)"
+button_pressed = true
+text = "Industry"
+
+[node name="Traffic" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Traffic graph (T)"
+text = "Traffic"
+
+[node name="Pollution" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Pollution graph (P)"
+text = "Pollution"
+
+[node name="Value" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Value graph (V)"
+text = "Value"
+
+[node name="Crime" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Crime graph (X)"
+text = "Crime"
+
+[node name="Power" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Power % graph (p)"
+text = "Power %"
+
+[node name="Water" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Water % graph (w)"
+text = "Water %"
+
+[node name="Health" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Health graph (h)"
+text = "Health"
+
+[node name="Education" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Education graph (e)"
+text = "Education"
+
+[node name="Unemployment" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Unemployment graph (u)"
+text = "Unemployment"
+
+[node name="GNP" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "GNP graph (g)"
+text = "GNP"
+
+[node name="NatNPop" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Nat'n Pop. graph (n)"
+text = "Nat'n Pop."
+
+[node name="FedRate" type="CheckBox" parent="Background/Margin/Column/Controls/SeriesChoices"]
+custom_minimum_size = Vector2(132, 24)
+layout_mode = 2
+tooltip_text = "Fed Rate graph (%)"
+text = "Fed Rate"
+
+[node name="TimeScales" type="VBoxContainer" parent="Background/Margin/Column/Controls"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+
+[node name="TimeScaleLabel" type="Label" parent="Background/Margin/Column/Controls/TimeScales"]
+layout_mode = 2
+text = "Time Scale"
+
+[node name="Scale1Year" type="CheckBox" parent="Background/Margin/Column/Controls/TimeScales"]
+layout_mode = 2
+button_pressed = true
+button_group = SubResource("ButtonGroup_881vh")
+text = "1 Year"
+
+[node name="Scale10Years" type="CheckBox" parent="Background/Margin/Column/Controls/TimeScales"]
+layout_mode = 2
+button_group = SubResource("ButtonGroup_881vh")
+text = "10 Years"
+
+[node name="Scale100Yrs" type="CheckBox" parent="Background/Margin/Column/Controls/TimeScales"]
+layout_mode = 2
+button_group = SubResource("ButtonGroup_881vh")
+text = "100 Yrs"

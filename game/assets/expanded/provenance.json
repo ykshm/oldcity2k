@@ -1,0 +1,98 @@
+{
+  "content": "Eight original Reticulating Splines rewards and Wren Weburg’s Supermall, shared by RS and SC2K tilesets",
+  "authoring": "GFX workflow, AI-assisted artwork and native palette/lighting refinement; integration by EXP",
+  "delivery_date": "2026-11-09",
+  "source_delivery": "exp-glass-lighting-20261108, with approved opera variant D from exp-opera-d-final-20261109",
+  "original_game_pixels_included": false,
+  "palette_data": "Indexed JSON uses static slots of the standalone SC2000-compatible palette; reserved fast indices 171-219 and slow indices 224-239 are excluded. Authored PNG masters and brightmap bytes remain unchanged. Views use nearest-neighbor sampling.",
+  "asset_license": "No separate asset license grant is made by this integration; project asset licensing decisions remain applicable.",
+  "assets": [
+    {
+      "path": "forschungszentrum-light.png",
+      "sha256": "841c4fedfbaf8e6661bc38726d01818e41d106d8d9ea923e9a25a6e4d3e146eb"
+    },
+    {
+      "path": "forschungszentrum.png",
+      "sha256": "7a9c7ee9546e11df9042964562c78493edb1815f25ec7c16f0f59f3d54a75ad8"
+    },
+    {
+      "path": "kongresszentrum-light.png",
+      "sha256": "8bb60413e7be11a0ad854864837f7a626fd439b8e31148d8dcd41e1d3c51a604"
+    },
+    {
+      "path": "kongresszentrum.png",
+      "sha256": "d283c2ae816d79596a10f7c157fa5e8924507539d6b410576dbbf0e5fc32ade6"
+    },
+    {
+      "path": "metropolpark-light.png",
+      "sha256": "201c899ef5055b82aa0965858c62d243cd9efdba57dd5b62f203d97f55eacaef"
+    },
+    {
+      "path": "metropolpark.png",
+      "sha256": "56fddd116594178dae142146ccf415db086df921c7527c4fd8d34d198d19f223"
+    },
+    {
+      "path": "nationalbibliothek-light.png",
+      "sha256": "55029020f7ecdd90e56636e8305b9ffc4f55c225a60e9dfad8d0d372179078dc"
+    },
+    {
+      "path": "nationalbibliothek.png",
+      "sha256": "b27ff315f6e0e3ad003d8fbe69541d50dac7a39c182d3fb4e924bf5f958f815d"
+    },
+    {
+      "path": "nationalmuseum-light.png",
+      "sha256": "c82762a1cd8b867460c91d401db85cf5cfbe2c53da8d0d5ff90c4a4cbf32c16e"
+    },
+    {
+      "path": "nationalmuseum.png",
+      "sha256": "bca189ceee8180a2738d2c7bf903ab15b9c60d3edab8f4bfa7528cee92069d1c"
+    },
+    {
+      "path": "opernhaus-light.png",
+      "sha256": "f1dcb0e8c49dd98b6f6748d1a2a7810daa7e0896ec6fe355a3d9ee1ee2ae0afc"
+    },
+    {
+      "path": "opernhaus.png",
+      "sha256": "2c4cf2453920d9e91be4aee9f88332c1365d1fe813900f14343837f7f8b9071e"
+    },
+    {
+      "path": "universitaetsklinikum-light.png",
+      "sha256": "1d3477a6840ab53656ea422dfe61c68a427515ce7fe6973bc5202f22c6139bbf"
+    },
+    {
+      "path": "universitaetsklinikum.png",
+      "sha256": "c4ac55c7c2e432f75c0df826f0afb81e3ff39796d95492db71b9c166d97d014f"
+    },
+    {
+      "path": "weltausstellung-light.png",
+      "sha256": "1a7a3b11fd71764f7acea70f056ec19965de4f3cd3e3c6d1fadf83c6c02f92af"
+    },
+    {
+      "path": "weltausstellung.png",
+      "sha256": "c1f7dfee9486639fd5af676e53f8ca3b18839f1e2c5e80880f3eb3b080a49b84"
+    },
+    {
+      "path": "supermall.png",
+      "sha256": "05599bbf1a940b77f6105cdb5b9a0eaf92690511610760fdfc71c42a9ab1eb86"
+    },
+    {
+      "path": "supermall-light.png",
+      "sha256": "9d7c84d187e9dca43835e5f595bfbeab4b368f79308c584d4295aabfdaa22cdf"
+    },
+    {
+      "path": "supermall.json",
+      "sha256": "a02790f2a7a95858c17ee84dc1dc502188f80909b890776576f13efbfb420cd6"
+    }
+  ],
+  "opera_revision": "Variant D and its soft facade/dome brightmap approved by Daniel on 2026-11-09.",
+  "static_palette_revision": {
+    "date": "2026-11-13",
+    "reason": "Prevent accidental color cycling on the eight metropolis rewards",
+    "method": "Replace only reserved-cycle indices with the closest static palette RGB (weighted squared distance R:2 G:4 B:3); preserve transparent indices, dimensions and all other indices."
+  },
+  "supermall": {
+    "credit": "Mall of America, original SCURK artwork by Wren Weburg",
+    "permission": "Written permission dated 2026-12-14 for Reticulating Splines with attribution. No separate license granted.",
+    "source": "moa_win.mif, sprites 1201–1206, arranged per moa_read.txt. Static palette conversion and custom emission mask for Reticulating Splines."
+  }
+}

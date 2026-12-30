@@ -1,0 +1,45 @@
+class_name DisasterStartConstants
+extends RefCounted
+
+const DISASTER_NONE := 0
+const DISASTER_FIRE := 1
+const DISASTER_FLOOD := 2
+const DISASTER_RIOT := 3
+const DISASTER_TOXIC_SPILL := 4
+const DISASTER_AIR_CRASH := 5
+const DISASTER_EARTHQUAKE := 6
+const DISASTER_TORNADO := 7
+const DISASTER_MONSTER := 8
+const DISASTER_MELTDOWN := 9
+const DISASTER_MICROWAVE := 10
+const DISASTER_VOLCANO := 11
+const DISASTER_FIRESTORM := 12
+const DISASTER_MASS_RIOTS := 13
+const DISASTER_MASS_FLOODS := 14
+const DISASTER_POLLUTION := 15
+const DISASTER_HURRICANE := 16
+const DISASTER_HELICOPTER_CRASH := 17
+const DISASTER_PLANE_CRASH := 18
+const TYPE_AIRPLANE := Sc2ThingLayout.Type.AIRPLANE
+const TYPE_MONSTER := Sc2ThingLayout.Type.MONSTER
+const TYPE_EXPLOSION := Sc2ThingLayout.Type.EXPLOSION
+const TYPE_TORNADO := Sc2ThingLayout.Type.TORNADO
+const SOUND_SIREN := 520
+const SOUND_FLOOD := 511
+const SOUND_RIOT := 512
+const SOUND_MICROWAVE := 514
+const SOUND_EARTHQUAKE := 504
+const SOUND_VOLCANO := 507
+const SOUND_HURRICANE := 502
+# the plays of the siren when a disaster starts. SIMCITY.EXE 0x0045cf10 asks
+# for five, and the siren then continues. presentation preference: three
+const SIREN_PLAYS := 3
+const VOLCANO_BUDGET := 25000
+const MISC_CITY_CENTER_X := Sc2MiscLayout.CITY_CENTER_X
+const MISC_CITY_CENTER_Y := Sc2MiscLayout.CITY_CENTER_Y
+const MISC_NORMAL_POPULATION := Sc2MiscLayout.NORMAL_POPULATION
+const RIOT_OVERLAY_FORWARD := 0xfd
+const RIOT_OVERLAY_REVERSE := 0xfe
+const NUCLEAR_POWER_PLANT := BuildingTileIds.NUCLEAR_POWER
+const RADIOACTIVITY_TILE := BuildingTileIds.RADIOACTIVE_WASTE
+const MICROWAVE_POWER_PLANT := BuildingTileIds.MICROWAVE_POWER

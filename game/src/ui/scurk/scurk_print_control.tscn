@@ -1,0 +1,170 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/scurk/scurk_print_control.gd" id="1_njrvu"]
+[ext_resource type="Script" path="res://src/ui/scurk/scurk_print_preview.gd" id="2_x2ed6"]
+
+[node name="ScurkPrintControl" type="Window"]
+visible = true
+title = "Prints of the City"
+size = Vector2i(760, 680)
+min_size = Vector2i(760, 680)
+script = ExtResource("1_njrvu")
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_type_variation = "PanelPadding0_0_0_0"
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="Content" type="VBoxContainer" parent="Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PrintsOfTheCityLabel" type="Label" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Prints of the City"
+horizontal_alignment = 1
+
+[node name="PrintOptions" type="GridContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="MagnificationLabel" type="Label" parent="Panel/Margin/Content/PrintOptions"]
+layout_mode = 2
+text = "Magnification"
+
+[node name="MagnificationSelector" type="OptionButton" parent="Panel/Margin/Content/PrintOptions"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 0
+item_count = 3
+popup/item_0/text = "1x - Small"
+popup/item_0/id = 0
+popup/item_1/text = "2x - Medium"
+popup/item_1/id = 1
+popup/item_2/text = "4x - Large"
+popup/item_2/id = 2
+
+[node name="ViewLabel" type="Label" parent="Panel/Margin/Content/PrintOptions"]
+layout_mode = 2
+text = "View"
+
+[node name="ViewSelector" type="OptionButton" parent="Panel/Margin/Content/PrintOptions"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 0
+item_count = 2
+popup/item_0/text = "Above Ground"
+popup/item_0/id = 0
+popup/item_1/text = "Below Ground"
+popup/item_1/id = 1
+
+[node name="OutputLabel" type="Label" parent="Panel/Margin/Content/PrintOptions"]
+layout_mode = 2
+text = "Output"
+
+[node name="ColorSelector" type="OptionButton" parent="Panel/Margin/Content/PrintOptions"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 0
+item_count = 2
+popup/item_0/text = "Color"
+popup/item_0/id = 0
+popup/item_1/text = "Black and White"
+popup/item_1/id = 1
+
+[node name="PrintWhatLabel" type="Label" parent="Panel/Margin/Content/PrintOptions"]
+layout_mode = 2
+text = "Print What"
+
+[node name="PrintWhatSelector" type="OptionButton" parent="Panel/Margin/Content/PrintOptions"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 0
+item_count = 2
+popup/item_0/text = "Entire City"
+popup/item_0/id = 0
+popup/item_1/text = "Selected Pages"
+popup/item_1/id = 1
+
+[node name="LayersRow" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="LayersLabel" type="Label" parent="Panel/Margin/Content/LayersRow"]
+custom_minimum_size = Vector2(78, 0)
+layout_mode = 2
+text = "Layers"
+
+[node name="BuildingsCheck" type="CheckBox" parent="Panel/Margin/Content/LayersRow"]
+layout_mode = 2
+button_pressed = true
+text = "Buildings"
+
+[node name="InfrastructureCheck" type="CheckBox" parent="Panel/Margin/Content/LayersRow"]
+layout_mode = 2
+button_pressed = true
+text = "Infrastructure"
+
+[node name="ZonesCheck" type="CheckBox" parent="Panel/Margin/Content/LayersRow"]
+layout_mode = 2
+button_pressed = true
+text = "Zones"
+
+[node name="SignsCheck" type="CheckBox" parent="Panel/Margin/Content/LayersRow"]
+layout_mode = 2
+button_pressed = true
+text = "Signs"
+
+[node name="WaterMainsCheck" type="CheckBox" parent="Panel/Margin/Content/LayersRow"]
+layout_mode = 2
+button_pressed = true
+text = "Water mains"
+
+[node name="PipesCheck" type="CheckBox" parent="Panel/Margin/Content/LayersRow"]
+layout_mode = 2
+button_pressed = true
+text = "Pipes"
+
+[node name="Preview" type="Control" parent="Panel/Margin/Content"]
+texture_filter = 2
+custom_minimum_size = Vector2(560, 310)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_x2ed6")
+
+[node name="StatusLabel" type="Label" parent="Panel/Margin/Content"]
+layout_mode = 2
+text = "Select the print options."
+text_overrun_behavior = 3
+
+[node name="Actions" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="SelectAllButton" type="Button" parent="Panel/Margin/Content/Actions"]
+layout_mode = 2
+text = "Select All"
+
+[node name="ClearAllButton" type="Button" parent="Panel/Margin/Content/Actions"]
+layout_mode = 2
+text = "Clear All"
+
+[node name="SavePdfButton" type="Button" parent="Panel/Margin/Content/Actions"]
+layout_mode = 2
+text = "Save Printable PDF..."
+
+[node name="Close" type="Button" parent="Panel/Margin/Content/Actions"]
+layout_mode = 2
+text = "Close"

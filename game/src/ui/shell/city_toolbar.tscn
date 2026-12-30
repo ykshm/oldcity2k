@@ -1,0 +1,319 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/shell/city_toolbar.gd" id="1_3va6y"]
+[ext_resource type="Shader" path="res://src/ui/shared/frosted_panel.gdshader" id="3_glass"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_glass"]
+shader = ExtResource("3_glass")
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_06b3w"]
+resource_local_to_scene = true
+
+[node name="CityToolbar" type="PanelContainer"]
+material = SubResource("ShaderMaterial_glass")
+custom_minimum_size = Vector2(180, 0)
+size_flags_horizontal = 0
+script = ExtResource("1_3va6y")
+theme_type_variation = "CityToolbarPanel"
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
+
+[node name="Column" type="VBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="StartCityButton" type="Button" parent="Margin/Column"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Start City"
+
+[node name="RegenerateTerrainButton" type="Button" parent="Margin/Column"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Regenerate Terrain"
+
+[node name="SeaLevelReference" type="Button" parent="Margin/Column"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+tooltip_text = "Show the sea-level reference on the height map."
+
+[node name="LandscapeTools" type="GridContainer" parent="Margin/Column"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 3
+columns = 3
+
+[node name="CityToolRows" type="VBoxContainer" parent="Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 2
+
+[node name="ToolGroups" type="GridContainer" parent="Margin/Column/CityToolRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
+columns = 3
+
+[node name="SpecialTools" type="GridContainer" parent="Margin/Column/CityToolRows"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 2
+columns = 2
+
+[node name="RotationButtons" type="HBoxContainer" parent="Margin/Column/CityToolRows"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 2
+
+[node name="RotateCounterClockwiseButton" type="Button" parent="Margin/Column/CityToolRows/RotationButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "Rotate Counter-Clockwise"
+disabled = true
+text = "R"
+icon_alignment = 1
+metadata/toolbar_region = Rect2i(405, 0, 27, 23)
+
+[node name="RotateClockwiseButton" type="Button" parent="Margin/Column/CityToolRows/RotationButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "Rotate Clockwise"
+disabled = true
+text = "R"
+icon_alignment = 1
+metadata/toolbar_region = Rect2i(433, 0, 27, 23)
+
+[node name="ZoomButtons" type="HBoxContainer" parent="Margin/Column/CityToolRows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="ZoomOutButton" type="Button" parent="Margin/Column/CityToolRows/ZoomButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "Zoom Out (Q / -)"
+text = "Z"
+icon_alignment = 1
+metadata/toolbar_region = Rect2i(462, 0, 23, 23)
+
+[node name="ZoomInButton" type="Button" parent="Margin/Column/CityToolRows/ZoomButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+tooltip_text = "Zoom In (E / +)"
+text = "Z"
+icon_alignment = 1
+metadata/toolbar_region = Rect2i(486, 0, 23, 23)
+
+[node name="LandscapeSpacer" type="Control" parent="Margin/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ChildPaletteDivider" type="HSeparator" parent="Margin/Column"]
+layout_mode = 2
+
+[node name="BrushControls" type="VBoxContainer" parent="Margin/Column"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Margin/Column/BrushControls"]
+layout_mode = 2
+text = "Brush"
+
+[node name="SizeRow" type="HBoxContainer" parent="Margin/Column/BrushControls"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="Margin/Column/BrushControls/SizeRow"]
+visible = false
+layout_mode = 2
+text = "Size"
+
+[node name="BrushSizeInput" type="SpinBox" parent="Margin/Column/BrushControls/SizeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Brush size in tiles (1–15)"
+min_value = 1.0
+max_value = 15.0
+value = 1.0
+
+[node name="BrushShapeInput" type="OptionButton" parent="Margin/Column/BrushControls/SizeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+selected = 1
+item_count = 2
+popup/item_0/text = "Square"
+popup/item_0/id = 0
+popup/item_1/text = "Round"
+popup/item_1/id = 1
+
+[node name="ForestDensityRow" type="VBoxContainer" parent="Margin/Column/BrushControls"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="ForestDensityLabel" type="Label" parent="Margin/Column/BrushControls/ForestDensityRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ForestDensity" type="HSlider" parent="Margin/Column/BrushControls/ForestDensityRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 50.0
+max_value = 150.0
+step = 25.0
+value = 100.0
+
+[node name="Divider" type="HSeparator" parent="Margin/Column/BrushControls"]
+layout_mode = 2
+
+[node name="ViewLayersHeading" type="Label" parent="Margin/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_type_variation = &"SectionHeading"
+text = "Visible Layers"
+horizontal_alignment = 1
+
+[node name="ViewModes" type="VBoxContainer" parent="Margin/Column"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="CityView" type="CheckBox" parent="Margin/Column/ViewModes"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show the city isometric view."
+button_pressed = true
+button_group = SubResource("ButtonGroup_06b3w")
+text = "City"
+
+[node name="UndergroundView" type="CheckBox" parent="Margin/Column/ViewModes"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show the underground isometric view."
+button_group = SubResource("ButtonGroup_06b3w")
+text = "Underground"
+
+[node name="HeightView" type="CheckBox" parent="Margin/Column/ViewModes"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show terrain height and transparent water."
+button_group = SubResource("ButtonGroup_06b3w")
+text = "Height Map"
+
+[node name="DataViewInput" type="OptionButton" parent="Margin/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Replace structures with current tile values."
+fit_to_longest_item = false
+text_overrun_behavior = 3
+
+[node name="Layers" type="GridContainer" parent="Margin/Column"]
+layout_mode = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 2
+columns = 1
+
+[node name="BuildingsVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide buildings in the city view."
+button_pressed = true
+text = "Buildings"
+
+[node name="NetworksVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide networks in the city view."
+button_pressed = true
+text = "Networks"
+
+[node name="WaterVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide water in the city view."
+button_pressed = true
+text = "Water"
+
+[node name="TreesVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide trees in the city view."
+button_pressed = true
+text = "Trees"
+
+[node name="SignsVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide signs in the city view."
+button_pressed = true
+text = "Signs"
+
+[node name="VehiclesVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide airplanes, helicopters, ships, boats and trains. Hidden vehicles make no sound and cannot crash."
+button_pressed = true
+text = "Vehicles"
+
+[node name="WaterMainsVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide water mains in the underground view."
+button_pressed = true
+text = "Water mains"
+
+[node name="PipesVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide pipes beneath buildings in the underground view."
+button_pressed = true
+text = "Pipes"
+
+[node name="SubwaysVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide subways in the underground view."
+button_pressed = true
+text = "Subways"
+
+[node name="TunnelsVisible" type="CheckBox" parent="Margin/Column/Layers"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+tooltip_text = "Show or hide road tunnels in the underground view."
+button_pressed = true
+text = "Tunnels"

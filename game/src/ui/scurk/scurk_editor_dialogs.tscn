@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/scurk/scurk_editor_dialogs.gd" id="script"]
+[ext_resource type="PackedScene" path="res://src/ui/scurk/scurk_pick_copy_control.tscn" id="pick"]
+
+[node name="Dialogs" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("script")
+mouse_filter = 2
+
+[node name="Open" type="FileDialog" parent="."]
+access = 2
+file_mode = 0
+filters = PackedStringArray("*.scurk ; SCURK projects", "*.MIF, *.mif ; SCURK tile sets")
+title = "Open SCURK project or tile set"
+
+[node name="Save" type="FileDialog" parent="."]
+access = 2
+file_mode = 4
+filters = PackedStringArray("*.MIF, *.mif ; SCURK tile sets")
+title = "Save tile set"
+
+[node name="Import" type="FileDialog" parent="."]
+access = 2
+file_mode = 0
+filters = PackedStringArray("*.BMP, *.bmp, *.GIF, *.gif, *.PNG, *.png ; Indexed images (BMP, GIF, PNG)")
+title = "Import indexed PNG, GIF, or BMP"
+
+[node name="Export" type="FileDialog" parent="."]
+access = 2
+file_mode = 4
+filters = PackedStringArray("*.png ; 256-color indexed PNG")
+title = "Export image"
+
+[node name="Discard" type="ConfirmationDialog" parent="."]
+title = "Unsaved SCURK changes"
+ok_button_text = "Discard"
+
+[node name="Close" type="ConfirmationDialog" parent="."]
+title = "Close SCURK"
+dialog_text = "Close SCURK and return to the main menu?"
+ok_button_text = "Close"
+exclusive = true
+
+[node name="Error" type="AcceptDialog" parent="."]
+title = "SCURK error"
+
+[node name="ExportOptions" type="ConfirmationDialog" parent="."]
+title = "Export image"
+exclusive = true
+size = Vector2i(320, 190)
+
+[node name="Content" type="VBoxContainer" parent="ExportOptions"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="ExportOptions/Content"]
+layout_mode = 2
+text = "Image size"
+
+[node name="View" type="OptionButton" parent="ExportOptions/Content"]
+layout_mode = 2
+
+[node name="FormatLabel" type="Label" parent="ExportOptions/Content"]
+layout_mode = 2
+text = "Format"
+
+[node name="Format" type="OptionButton" parent="ExportOptions/Content"]
+layout_mode = 2
+tooltip_text = "Indexed formats keep the palette indices. The animated GIF shows the palette color cycle."
+
+[node name="PickCopy" parent="." instance=ExtResource("pick")]
+layout_mode = 1
+
+[node name="GenerateOptions" type="ConfirmationDialog" parent="."]
+title = "Generate smaller sizes"
+exclusive = true
+ok_button_text = "Generate"
+size = Vector2i(390, 190)
+
+[node name="Content" type="VBoxContainer" parent="GenerateOptions"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Source" type="Label" parent="GenerateOptions/Content"]
+layout_mode = 2
+text = "Generate from the Large artwork:"
+
+[node name="Medium" type="CheckBox" parent="GenerateOptions/Content"]
+layout_mode = 2
+text = "Medium (half size)"
+button_pressed = true
+
+[node name="Small" type="CheckBox" parent="GenerateOptions/Content"]
+layout_mode = 2
+text = "Small (quarter size)"
+button_pressed = true
+
+[node name="Notice" type="Label" parent="GenerateOptions/Content"]
+layout_mode = 2
+text = "Replaces artwork and layers in the selected sizes.\nYou can edit the results or undo generation."

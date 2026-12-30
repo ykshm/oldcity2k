@@ -1,0 +1,36 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/debug/debug_record_table.gd" id="1"]
+[ext_resource type="Script" path="res://src/debug/debug_virtual_table.gd" id="2"]
+
+[node name="Records" type="VBoxContainer"]
+script = ExtResource("1")
+
+[node name="Controls" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Search" type="LineEdit" parent="Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Filter records, fields, or values…"
+
+[node name="ShowEmpty" type="CheckBox" parent="Controls"]
+layout_mode = 2
+text = "Include empty"
+
+[node name="Live" type="CheckBox" parent="Controls"]
+layout_mode = 2
+button_pressed = true
+text = "Live refresh"
+
+[node name="Refresh" type="Button" parent="Controls"]
+layout_mode = 2
+text = "Refresh now"
+
+[node name="Table" type="Control" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2")
+
+[node name="Total" type="Label" parent="."]
+layout_mode = 2

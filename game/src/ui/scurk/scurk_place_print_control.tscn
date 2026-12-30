@@ -1,0 +1,219 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/scurk/scurk_place_print_control.gd" id="1_wk7rl"]
+[ext_resource type="Script" path="res://src/ui/scurk/scurk_place_object_list.gd" id="2_objlist"]
+
+[node name="SCURKPlacePrint" type="Window"]
+title = "SCURK Place & Print"
+size = Vector2i(440, 680)
+visible = true
+min_size = Vector2i(440, 680)
+script = ExtResource("1_wk7rl")
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_type_variation = "PanelPadding0_0_0_0"
+
+[node name="Margin" type="MarginContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="Content" type="VBoxContainer" parent="Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PlacePrintWorkAreaLabel" type="Label" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "Place & Print Work Area"
+horizontal_alignment = 1
+
+[node name="Instructions" type="Label" parent="Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "Select an object. Then click its anchor tile in the city. SCURK placement does not use city funds or normal development gates."
+autowrap_mode = 3
+
+[node name="WorkspaceRow" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WorkspaceLabel" type="Label" parent="Panel/Margin/Content/WorkspaceRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Workspace"
+
+[node name="ModeSelector" type="OptionButton" parent="Panel/Margin/Content/WorkspaceRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 0
+item_count = 2
+popup/item_0/text = "Object Selector"
+popup/item_0/id = 0
+popup/item_1/text = "Edit Tools"
+popup/item_1/id = 1
+
+[node name="GroupRow" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ObjectGroupLabel" type="Label" parent="Panel/Margin/Content/GroupRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Object Group"
+
+[node name="GroupSelector" type="OptionButton" parent="Panel/Margin/Content/GroupRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+selected = 0
+item_count = 9
+popup/item_0/text = "Residential"
+popup/item_0/id = 0
+popup/item_1/text = "Commercial"
+popup/item_1/id = 1
+popup/item_2/text = "Industrial"
+popup/item_2/id = 2
+popup/item_3/text = "Special"
+popup/item_3/id = 3
+popup/item_4/text = "Power"
+popup/item_4/id = 4
+popup/item_5/text = "Transportation"
+popup/item_5/id = 5
+popup/item_6/text = "Misc"
+popup/item_6/id = 6
+popup/item_7/text = "Construction"
+popup/item_7/id = 9
+popup/item_8/text = "All"
+popup/item_8/id = 10
+
+[node name="ZoneRow" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BuildingZoneLabel" type="Label" parent="Panel/Margin/Content/ZoneRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Building Zone"
+
+[node name="ZoneSelector" type="OptionButton" parent="Panel/Margin/Content/ZoneRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Select the saved zone type for transitional Residential, Commercial, or Industrial objects. Other objects use their fixed zone type."
+selected = 0
+item_count = 10
+popup/item_0/text = "Automatic"
+popup/item_0/id = 0
+popup/item_1/text = "Light Residential"
+popup/item_1/id = 1
+popup/item_2/text = "Dense Residential"
+popup/item_2/id = 2
+popup/item_3/text = "Light Commercial"
+popup/item_3/id = 3
+popup/item_4/text = "Dense Commercial"
+popup/item_4/id = 4
+popup/item_5/text = "Light Industrial"
+popup/item_5/id = 5
+popup/item_6/text = "Dense Industrial"
+popup/item_6/id = 6
+popup/item_7/text = "Military"
+popup/item_7/id = 7
+popup/item_8/text = "Airport or Seaport"
+popup/item_8/id = 8
+popup/item_9/text = "Special"
+popup/item_9/id = 9
+
+[node name="FlipRow" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="OrientationLabel" type="Label" parent="Panel/Margin/Content/FlipRow"]
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+text = "Orientation"
+
+[node name="FlipButton" type="CheckButton" parent="Panel/Margin/Content/FlipRow"]
+layout_mode = 2
+tooltip_text = "Place the object as a mirror image."
+text = "Flip"
+
+[node name="PlaceObjectList" type="Tree" parent="Panel/Margin/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_objlist")
+
+[node name="PlaceEditToolList" type="ItemList" parent="Panel/Margin/Content"]
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+allow_reselect = true
+item_count = 25
+item_0/text = "Bulldozer"
+item_1/text = "Level Terrain"
+item_2/text = "Raise Terrain"
+item_3/text = "Lower Terrain"
+item_4/text = "De-zone"
+item_5/text = "Pond, Lake, or River"
+item_6/text = "Water Pipes"
+item_7/text = "Light Residential"
+item_8/text = "Dense Residential"
+item_9/text = "Light Commercial"
+item_10/text = "Dense Commercial"
+item_11/text = "Light Industrial"
+item_12/text = "Dense Industrial"
+item_13/text = "Seaport Zone"
+item_14/text = "Airport Zone"
+item_15/text = "Military Zone"
+item_16/text = "Road"
+item_17/text = "Highway"
+item_18/text = "Tunnel"
+item_19/text = "On-ramp"
+item_20/text = "Power Line"
+item_21/text = "Rail"
+item_22/text = "Subway"
+item_23/text = "Subway-to-Rail Connector"
+item_24/text = "Center"
+
+[node name="SelectionLabel" type="Label" parent="Panel/Margin/Content"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "Select an object."
+autowrap_mode = 3
+text_overrun_behavior = 3
+
+[node name="OutputActions" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="ExportBmpButton" type="Button" parent="Panel/Margin/Content/OutputActions"]
+layout_mode = 2
+text = "Export BMP..."
+
+[node name="PrintCity" type="Button" parent="Panel/Margin/Content/OutputActions"]
+layout_mode = 2
+tooltip_text = "Choose the city pages, detail, view, layers, and output color."
+text = "Print City..."
+
+[node name="HistoryActions" type="HBoxContainer" parent="Panel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="UndoButton" type="Button" parent="Panel/Margin/Content/HistoryActions"]
+layout_mode = 2
+disabled = true
+text = "Undo"
+
+[node name="RedoButton" type="Button" parent="Panel/Margin/Content/HistoryActions"]
+layout_mode = 2
+disabled = true
+text = "Redo"
+
+[node name="Close" type="Button" parent="Panel/Margin/Content/HistoryActions"]
+layout_mode = 2
+text = "Close"

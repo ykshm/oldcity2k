@@ -1,0 +1,567 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/startup/new_city_terrain_dialog.gd" id="1_yoq8j"]
+[ext_resource type="Script" path="res://src/ui/shared/dialog_title_bar.gd" id="2_pepar"]
+
+[ext_resource type="Script" path="res://src/ui/shared/refresh_icon_button.gd" id="3_refresh"]
+
+[ext_resource type="Texture2D" path="res://assets/ui/expanded/chronicle.svg" id="4_chronicle"]
+[ext_resource type="Texture2D" path="res://assets/ui/expanded/rewards.svg" id="4_rewards"]
+[ext_resource type="Texture2D" path="res://assets/ui/expanded/upgrades.svg" id="4_upgrades"]
+[ext_resource type="Texture2D" path="res://src/ui/city_windows/icons/achievements/skyline.svg" id="4_landmarks"]
+
+[sub_resource type="StyleBoxFlat" id="Style_chronicle"]
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+bg_color = Color(0.10, 0.12, 0.14, 0.16)
+border_width_left = 3
+border_color = Color(0.75, 0.56, 0.30, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="StyleBoxFlat" id="Style_rewards"]
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+bg_color = Color(0.10, 0.12, 0.14, 0.16)
+border_width_left = 3
+border_color = Color(0.72, 0.64, 0.32, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="StyleBoxFlat" id="Style_upgrades"]
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+bg_color = Color(0.10, 0.12, 0.14, 0.16)
+border_width_left = 3
+border_color = Color(0.35, 0.61, 0.66, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[sub_resource type="StyleBoxFlat" id="Style_landmarks"]
+content_margin_left = 10.0
+content_margin_top = 5.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+bg_color = Color(0.10, 0.12, 0.14, 0.16)
+border_width_left = 3
+border_color = Color(0.68, 0.49, 0.84, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_left = 3
+corner_radius_bottom_right = 3
+
+[node name="NewCityOverlay" type="ColorRect"]
+visible = true
+z_index = 910
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 0.22)
+script = ExtResource("1_yoq8j")
+
+[node name="Center" type="Control" parent="."]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="NewCityDialog" type="PanelContainer" parent="Center"]
+custom_minimum_size = Vector2(960, 0)
+layout_mode = 0
+offset_right = 960.0
+offset_bottom = 540.0
+theme_type_variation = "FloatingPanel"
+
+[node name="Content" type="VBoxContainer" parent="Center/NewCityDialog"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleBar" type="ColorRect" parent="Center/NewCityDialog/Content"]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+color = Color(0.25, 0.25, 0.25, 1)
+script = ExtResource("2_pepar")
+
+[node name="Body" type="ScrollContainer" parent="Center/NewCityDialog/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+follow_focus = true
+
+[node name="Columns" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 18
+
+[node name="Fields" type="VBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns"]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="CityDetailsLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "City Details"
+
+[node name="CityFields" type="GridContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 5
+columns = 2
+
+[node name="CityNameLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+text = "City Name"
+vertical_alignment = 1
+
+[node name="CityNameRow" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CityNameInput" type="LineEdit" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields/CityNameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The name of the city."
+max_length = 30
+
+[node name="RandomName" type="Button" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields/CityNameRow"]
+layout_mode = 2
+script = ExtResource("3_refresh")
+custom_minimum_size = Vector2(28, 0)
+icon_alignment = 1
+tooltip_text = "Make a random city name."
+
+[node name="MayorNameLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+text = "Mayor Name"
+vertical_alignment = 1
+
+[node name="MayorNameInput" type="LineEdit" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The name of the mayor."
+max_length = 23
+
+[node name="DifficultyLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+text = "Difficulty"
+vertical_alignment = 1
+
+[node name="DifficultyInput" type="OptionButton" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The money at the start. Difficulty also sets the national economy."
+selected = 0
+item_count = 3
+popup/item_0/text = "Easy — $20,000"
+popup/item_0/id = 1
+popup/item_1/text = "Medium — $10,000"
+popup/item_1/id = 2
+popup/item_2/text = "Hard — $10,000 bond at 3%"
+popup/item_2/id = 3
+
+[node name="StartingYearLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+text = "Starting Year"
+vertical_alignment = 1
+
+[node name="YearInput" type="OptionButton" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The first year of the city. The year sets the buildings and inventions that you can use."
+selected = 0
+item_count = 4
+popup/item_0/text = "1900"
+popup/item_0/id = 1900
+popup/item_1/text = "1950"
+popup/item_1/id = 1950
+popup/item_2/text = "2000"
+popup/item_2/id = 2000
+popup/item_3/text = "2050"
+popup/item_3/id = 2050
+
+[node name="MapSizeLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+text = "Map Size"
+vertical_alignment = 1
+
+[node name="SizeInput" type="OptionButton" parent="Center/NewCityDialog/Content/Body/Columns/Fields/CityFields"]
+layout_mode = 2
+tooltip_text = "The number of tiles on each side of the map.\nSimCity 2000 compatibility uses only 128 × 128."
+selected = 0
+item_count = 8
+popup/item_0/text = "128 × 128"
+popup/item_0/id = 128
+popup/item_1/text = "256 × 256"
+popup/item_1/id = 256
+popup/item_2/text = "384 × 384"
+popup/item_2/id = 384
+popup/item_3/text = "512 × 512"
+popup/item_3/id = 512
+popup/item_4/text = "640 × 640"
+popup/item_4/id = 640
+popup/item_5/text = "1024 × 1024"
+popup/item_5/id = 1024
+popup/item_6/text = "2048 × 2048"
+popup/item_6/id = 2048
+popup/item_7/text = "4096 × 4096"
+popup/item_7/id = 4096
+
+[node name="TerrainDivider" type="HSeparator" parent="Center/NewCityDialog/Content/Body/Columns/Fields"]
+layout_mode = 2
+
+[node name="TerrainLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Terrain"
+
+[node name="TerrainFields" type="GridContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 5
+columns = 2
+
+[node name="FeaturesLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+size_flags_vertical = 0
+text = "Features"
+vertical_alignment = 1
+
+[node name="OceanRow" type="GridContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 1
+
+[node name="OceanInput" type="CheckBox" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/OceanRow"]
+layout_mode = 2
+text = "Ocean"
+
+[node name="RiverInput" type="CheckBox" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/OceanRow"]
+layout_mode = 2
+text = "River"
+
+[node name="FeatureGapLabel" type="Control" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="FeatureGap" type="Control" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="HillsRow" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+alignment = 2
+
+[node name="TerrainPreview" type="TextureRect" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/HillsRow"]
+visible = false
+texture_filter = 1
+custom_minimum_size = Vector2(18, 19)
+layout_mode = 2
+stretch_mode = 3
+
+[node name="HillsLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/HillsRow"]
+layout_mode = 2
+text = "Hills"
+vertical_alignment = 1
+
+[node name="HillsInputGroup" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="HillsInput" type="HSlider" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/HillsInputGroup"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 47.0
+
+[node name="HillsValue" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/HillsInputGroup"]
+visible = false
+custom_minimum_size = Vector2(30, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="WaterRow" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+alignment = 2
+
+[node name="TerrainPreview" type="TextureRect" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/WaterRow"]
+visible = false
+texture_filter = 1
+custom_minimum_size = Vector2(18, 19)
+layout_mode = 2
+stretch_mode = 3
+
+[node name="WaterLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/WaterRow"]
+layout_mode = 2
+text = "Water"
+vertical_alignment = 1
+
+[node name="WaterInputGroup" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="WaterInput" type="HSlider" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/WaterInputGroup"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 47.0
+
+[node name="WaterValue" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/WaterInputGroup"]
+visible = false
+custom_minimum_size = Vector2(30, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="TreesRow" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+alignment = 2
+
+[node name="TerrainPreview" type="TextureRect" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/TreesRow"]
+visible = false
+texture_filter = 1
+custom_minimum_size = Vector2(18, 19)
+layout_mode = 2
+stretch_mode = 3
+
+[node name="TreesLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/TreesRow"]
+layout_mode = 2
+text = "Trees"
+vertical_alignment = 1
+
+[node name="TreesInputGroup" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="TreesInput" type="HSlider" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/TreesInputGroup"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 47.0
+
+[node name="TreesValue" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/TreesInputGroup"]
+visible = false
+custom_minimum_size = Vector2(30, 0)
+layout_mode = 2
+horizontal_alignment = 2
+
+[node name="TerrainHint" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Fields"]
+visible = false
+modulate = Color(0.72, 0.72, 0.72, 1)
+layout_mode = 2
+
+[node name="Preview" type="VBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="TerrainPreviewLabel" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Preview"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Terrain Preview"
+horizontal_alignment = 1
+
+[node name="PreviewFrame" type="PanelContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview"]
+custom_minimum_size = Vector2(320, 320)
+layout_mode = 2
+size_flags_vertical = 0
+
+[node name="TerrainPreview" type="TextureRect" parent="Center/NewCityDialog/Content/Body/Columns/Preview/PreviewFrame"]
+texture_filter = 1
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PreviewStatus" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Preview"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+text = "Generating terrain..."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Regenerate" type="Button" parent="Center/NewCityDialog/Content/Body/Columns/Preview"]
+layout_mode = 2
+tooltip_text = "Make new terrain with the same settings."
+text = "Regenerate Terrain"
+
+[node name="ExpandedFeatures" type="VBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Divider" type="HSeparator" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures"]
+layout_mode = 2
+
+[node name="Heading" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures"]
+layout_mode = 2
+text = "Expanded features"
+autowrap_mode = 3
+
+[node name="Cards" type="GridContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures"]
+layout_mode = 2
+theme_override_constants/h_separation = 7
+theme_override_constants/v_separation = 7
+columns = 2
+
+[node name="Chronicle" type="PanelContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 16
+tooltip_text = "Review the last ten completed years of your city: population, finances, annual statistics, major buildings and disasters. Available in single-player cities and regions after the first completed year."
+theme_override_styles/panel = SubResource("Style_chronicle")
+
+[node name="Content" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Chronicle"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Icon" type="TextureRect" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Chronicle/Content"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("4_chronicle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Chronicle/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "Ten-year city chronicle"
+autowrap_mode = 3
+
+
+[node name="Rewards" type="PanelContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 16
+tooltip_text = "Nine unique buildings unlock as your population record rises from 150,000 to 4 million residents, including the National Museum, Opera House and World Exhibition Grounds. They provide benefits when powered and have upkeep costs."
+theme_override_styles/panel = SubResource("Style_rewards")
+
+[node name="Content" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Rewards"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Icon" type="TextureRect" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Rewards/Content"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("4_rewards")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Rewards/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "Nine metropolis rewards"
+autowrap_mode = 3
+
+
+[node name="Upgrades" type="PanelContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 16
+tooltip_text = "Upgrade eligible facilities through the building query. Stage 1 requires a population record of 25,000 and the year 1920; stage 2 requires 100,000 and 1950. Construction takes time, keeps the existing service running and increases capacity and, where applicable, upkeep."
+theme_override_styles/panel = SubResource("Style_upgrades")
+
+[node name="Content" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Upgrades"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Icon" type="TextureRect" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Upgrades/Content"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("4_upgrades")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Upgrades/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "Two building upgrade stages"
+autowrap_mode = 3
+
+
+[node name="Landmarks" type="PanelContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 0
+mouse_default_cursor_shape = 16
+tooltip_text = "Choose from 14 landmarks in architecture competitions. Each completed landmark grants a lasting benefit."
+theme_override_styles/panel = SubResource("Style_landmarks")
+
+[node name="Content" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Landmarks"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Icon" type="TextureRect" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Landmarks/Content"]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(0.9, 0.76, 1, 1)
+texture = ExtResource("4_landmarks")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Cards/Landmarks/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+text = "Unique buildings"
+autowrap_mode = 3
+
+
+[node name="Buttons" type="HBoxContainer" parent="Center/NewCityDialog/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ActionSpacer" type="Control" parent="Center/NewCityDialog/Content/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="HideTip" type="Label" parent="Center/NewCityDialog/Content/Buttons"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+size_flags_horizontal = 0
+theme_type_variation = "HelpLabel"
+theme_override_font_sizes/font_size = 12
+text = "Hold the right mouse button to hide this dialog."
+
+[node name="Cancel" type="Button" parent="Center/NewCityDialog/Content/Buttons"]
+custom_minimum_size = Vector2(80, 30)
+layout_mode = 2
+text = "Cancel"
+
+[node name="Start" type="Button" parent="Center/NewCityDialog/Content/Buttons"]
+custom_minimum_size = Vector2(80, 30)
+layout_mode = 2
+text = "Done"
+
+[node name="PreviewTimer" type="Timer" parent="."]
+wait_time = 0.12
+one_shot = true

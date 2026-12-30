@@ -1,0 +1,74 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/settings/about_dialog.gd" id="1_about"]
+[ext_resource type="Script" path="res://src/ui/settings/about_artwork.gd" id="2_artwork"]
+[ext_resource type="Texture2D" path="res://assets/branding/reticulating-splines-logo.png" id="3_logo"]
+[ext_resource type="PackedScene" path="res://src/ui/shared/frosted_dialog_backdrop.tscn" id="5_glass"]
+
+[node name="AboutDialog" type="AcceptDialog"]
+visible = true
+title = "About Reticulating Splines"
+size = Vector2i(760, 550)
+min_size = Vector2i(380, 200)
+exclusive = true
+script = ExtResource("1_about")
+
+[node name="Content" type="VBoxContainer" parent="."]
+
+[node name="GameTitle" type="TextureRect" parent="Content"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+texture = ExtResource("3_logo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Version" type="Label" parent="Content"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Tabs" type="TabContainer" parent="Content"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="About" type="HBoxContainer" parent="Content/Tabs"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Scene" type="VBoxContainer" parent="Content/Tabs/About"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Artwork" type="Control" parent="Content/Tabs/About/Scene"]
+layout_mode = 2
+size_flags_vertical = 3
+texture_filter = 1
+mouse_filter = 2
+script = ExtResource("2_artwork")
+
+[node name="MissingArtwork" type="Label" parent="Content/Tabs/About/Scene"]
+layout_mode = 2
+text = "Import the original game files\nto see the scene."
+horizontal_alignment = 1
+
+[node name="Summary" type="RichTextLabel" parent="Content/Tabs/About"]
+custom_minimum_size = Vector2(0, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+bbcode_enabled = true
+selection_enabled = true
+
+
+[node name="Licenses" type="VBoxContainer" parent="Content/Tabs"]
+layout_mode = 2
+metadata/_tab_name = "Licenses and credits"
+
+[node name="LicensePicker" type="OptionButton" parent="Content/Tabs/Licenses"]
+layout_mode = 2
+
+[node name="LicenseText" type="RichTextLabel" parent="Content/Tabs/Licenses"]
+layout_mode = 2
+size_flags_vertical = 3
+selection_enabled = true
+
+[node name="FrostedBackdrop" parent="." instance=ExtResource("5_glass")]

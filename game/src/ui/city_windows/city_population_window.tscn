@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/city_windows/city_population_window.gd" id="1_xtqid"]
+[ext_resource type="Script" path="res://src/view/population_window_control.gd" id="2_crc4u"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_m7ekg"]
+resource_local_to_scene = true
+
+[node name="PopulationWindow" type="Window"]
+title = "Population"
+size = Vector2i(700, 450)
+visible = true
+transient = true
+min_size = Vector2i(560, 380)
+script = ExtResource("1_xtqid")
+
+[node name="Background" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_type_variation = "PanelPadding5_3_5_3"
+
+[node name="Margin" type="MarginContainer" parent="Background"]
+layout_mode = 2
+theme_type_variation = "DialogMargin"
+
+[node name="Column" type="VBoxContainer" parent="Background/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ChartFrame" type="PanelContainer" parent="Background/Margin/Column"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_type_variation = "PanelPadding5_3_5_3"
+
+[node name="Chart" type="Control" parent="Background/Margin/Column/ChartFrame"]
+custom_minimum_size = Vector2(600, 330)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+script = ExtResource("2_crc4u")
+
+[node name="Modes" type="HBoxContainer" parent="Background/Margin/Column"]
+layout_mode = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="Population" type="CheckBox" parent="Background/Margin/Column/Modes"]
+custom_minimum_size = Vector2(120, 28)
+layout_mode = 2
+button_pressed = true
+button_group = SubResource("ButtonGroup_m7ekg")
+text = "Population"
+
+[node name="Health" type="CheckBox" parent="Background/Margin/Column/Modes"]
+custom_minimum_size = Vector2(120, 28)
+layout_mode = 2
+button_group = SubResource("ButtonGroup_m7ekg")
+text = "Health"
+
+[node name="Education" type="CheckBox" parent="Background/Margin/Column/Modes"]
+custom_minimum_size = Vector2(120, 28)
+layout_mode = 2
+button_group = SubResource("ButtonGroup_m7ekg")
+text = "Education"

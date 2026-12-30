@@ -1,0 +1,131 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/startup/main_menu_control.gd" id="1_h28vu"]
+[ext_resource type="Script" path="res://src/ui/startup/main_menu_city_background.gd" id="2_lsbxt"]
+
+[ext_resource type="Texture2D" path="res://assets/branding/reticulating-splines-logo.png" id="3_logo"]
+[ext_resource type="Shader" path="res://src/ui/shared/frosted_panel.gdshader" id="5_glass"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_glass"]
+shader = ExtResource("5_glass")
+
+[node name="MainMenu" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.0627451, 0.15686275, 0.19607843, 1)
+script = ExtResource("1_h28vu")
+
+[node name="CityBackground" type="Control" parent="."]
+texture_filter = 1
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("2_lsbxt")
+
+[node name="GlassBackgroundCopy" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Center"]
+material = SubResource("ShaderMaterial_glass")
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+theme_type_variation = "MainMenuPanel"
+
+[node name="Content" type="VBoxContainer" parent="Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="GameTitle" type="TextureRect" parent="Center/Panel/Content"]
+auto_translate_mode = 2
+texture_filter = 4
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("3_logo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ImportAssets" type="Button" parent="Center/Panel/Content"]
+visible = false
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "Import Assets"
+
+[node name="ContinueCity" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Continue City"
+
+[node name="StartNewCity" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Start New City"
+
+[node name="OpenCity" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Open City"
+
+[node name="PlayScenario" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Play Scenario"
+
+[node name="Multiplayer" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Multiplayer"
+
+[node name="SCURK" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "SCURK"
+
+[node name="CityAchievements" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "City achievements"
+
+[node name="Settings" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Settings"
+
+[node name="Support" type="HBoxContainer" parent="Center/Panel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AboutOpenSC2K" type="Button" parent="Center/Panel/Content/Support"]
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "About"
+
+[node name="Feedback" type="Button" parent="Center/Panel/Content/Support"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "Feedback"
+
+[node name="Exit" type="Button" parent="Center/Panel/Content"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Exit"

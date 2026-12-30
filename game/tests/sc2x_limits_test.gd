@@ -1,0 +1,50 @@
+extends SceneTree
+## SC2X version 4 record budgets: a full facility pool is reported and never
+## evicts a record. Original cities keep the original allocation. The
+## moving-object budget of dispatch is a native unit test.
+
+var checks := 0
+var failures := 0
+
+
+func _initialize() -> void:
+	_check_facility_pool()
+	print("SC2X limits: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+
+	if not ok:
+		failures += 1
+		push_error(message)
+
+
+func _fill(city: CityState, count: int, tile_id: int) -> void:
+	var chunk := city.document.find_chunk("XMIC")
+	var records := chunk.decoded_payload.duplicate()
+
+	for record in range(BuildingCommand.MICROSIM_DYNAMIC_FIRST, BuildingCommand.MICROSIM_DYNAMIC_FIRST + count):
+		records[record * CityState.MICROSIM_RECORD_SIZE] = tile_id
+
+	chunk.set_decoded_payload(records)
+
+
+func _check_facility_pool() -> void:
+	var city := CityState.from_document(Sc2xDocument.create_empty(16).document)
+	# a 16-tile city has 54 individual facility records
+	var budget := 54
+	city.set_funds(1000000)
+	_fill(city, budget - 1, BuildingTileIds.HOSPITAL)
+	var last := BuildingCommand.apply(
+		city, CityToolIds.Group.SERVICES, CityToolIds.Services.POLICE_STATION, Vector2i(4, 4), SimLfsrRandom.new(1), SimRandom.new(1))
+	_check(last.ok and OverlayData.is_facility(city.text_overlay_id(4, 4)), "The last record under the budget is used")
+	var before := city.document.find_chunk("XBLD").decoded_payload.duplicate()
+	var full := BuildingCommand.apply(
+		city, CityToolIds.Group.SERVICES, CityToolIds.Services.POLICE_STATION, Vector2i(9, 9), SimLfsrRandom.new(1), SimRandom.new(1))
+	_check(not full.ok and full.error.contains("facility records are in use"), "A full pool is reported to the player")
+	_check(city.document.find_chunk("XBLD").decoded_payload == before, "A full pool builds nothing without a record")
+	var shared := BuildingCommand.apply(
+		city, CityToolIds.Group.EDUCATION, CityToolIds.Education.LIBRARY, Vector2i(12, 12), SimLfsrRandom.new(1), SimRandom.new(1))
+	_check(shared.ok, "Shared categories keep their own slots when the pool is full")

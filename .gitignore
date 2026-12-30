@@ -1,0 +1,37 @@
+# Local copyrighted evidence
+/references/
+
+# Godot generated data
+.godot/
+game/.godot/
+*.tmp
+*.log
+__pycache__/
+
+# Reverse-engineering workspaces
+*.gpr
+*.rep/
+ghidra-project/
+ghidra/
+
+# Platform files
+.DS_Store
+
+# Local writable reference VM
+/local/
+
+# Local example packs extracted from copyrighted original media
+/ext/graphics/
+/ext/sound/
+/ext/music/
+/ext/data/
+
+.gdls/
+
+# Native library build output
+/native/target/
+# the FluidSynth build, and the output of the crates before the workspace
+/native/*/target/
+/game/bin/
+
+.env

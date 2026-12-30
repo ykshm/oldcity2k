@@ -1,0 +1,2644 @@
+[
+  {
+    "id": "remote_privacy_test",
+    "script": "tests/remote_privacy_test.gd",
+    "domain": "scripting",
+    "lane": "product"
+  },
+  {
+    "id": "menu_motion_gpu_test",
+    "script": "tests/menu_motion_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "qol_followup_regressions_test",
+    "script": "tests/qol_followup_regressions_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "map_background_gpu_test",
+    "script": "tests/map_background_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "building_upgrades_ui_test",
+    "script": "tests/building_upgrades_ui_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "building_upgrades_test",
+    "script": "tests/building_upgrades_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "lane": "product",
+    "id": "expanded_city_test",
+    "script": "tests/expanded_city_test.gd",
+    "domain": "simulation"
+  },
+  {
+    "id": "expanded_graphics_gpu_test",
+    "script": "tests/expanded_graphics_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "expanded_ui_test",
+    "script": "tests/expanded_ui_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "printed_paper_gpu_test",
+    "script": "tests/printed_paper_gpu_test.gd",
+    "domain": "ui",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "annual_city_review_test",
+    "script": "tests/annual_city_review_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "city_achievement_test",
+    "script": "tests/city_achievement_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "expanded_city_achievements_test",
+    "script": "tests/expanded_city_achievements_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "simcity_classic_import_test",
+    "script": "tests/simcity_classic_import_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "touch_building_placement_test",
+    "script": "tests/touch_building_placement_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "region_snapshot_gpu_test",
+    "script": "tests/region_snapshot_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "cloud_application_test",
+    "script": "tests/cloud_application_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "android_bundled_packs_test",
+    "script": "tests/android_bundled_packs_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "cloud_credentials_test",
+    "script": "tests/cloud_credentials_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "cloud_sync_test",
+    "script": "tests/cloud_sync_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "cloud_ui_test",
+    "script": "tests/cloud_ui_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "city_gamepad_test",
+    "script": "tests/city_gamepad_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "map_navigation_test",
+    "script": "tests/map_navigation_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "building_mix_animation_gpu_test",
+    "script": "tests/building_mix_animation_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "native_artwork_filter_test",
+    "script": "tests/native_artwork_filter_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "classic_native_pack_test",
+    "script": "tests/classic_native_pack_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "packs/standalone-graphics/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "building_variants_test",
+    "script": "tests/building_variants_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "sun_glow_gpu_test",
+    "script": "tests/sun_glow_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "knowledge_workflow_test",
+    "script": "tests/knowledge_workflow_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "knowledge_test",
+    "script": "tests/knowledge_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "presentation_colors_gpu_test",
+    "script": "tests/presentation_colors_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "classic_cheats_test",
+    "script": "tests/classic_cheats_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "enamel_sign_gpu_test",
+    "script": "tests/enamel_sign_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "city_save_backup_test",
+    "script": "tests/city_save_backup_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "city_preview_test",
+    "script": "tests/city_preview_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "game/tests/fixtures/cities/generated-128.SC2"
+    ]
+  },
+  {
+    "id": "ocean_neighbor_load_test",
+    "script": "tests/ocean_neighbor_load_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "visual_raster_test",
+    "script": "tests/visual_raster_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "startup_loading_test",
+    "script": "tests/startup_loading_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "toolbar_flyout_test",
+    "script": "tests/toolbar_flyout_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "standalone_first_import_test",
+    "script": "tests/standalone_first_import_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "packs/standalone-graphics/graphics/pack.json",
+      "packs/standalone-audio/sound/pack.json",
+      "packs/standalone-audio/music/pack.json"
+    ]
+  },
+  {
+    "id": "pack_library_test",
+    "script": "tests/pack_library_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "quality_of_life_test",
+    "script": "tests/quality_of_life_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json",
+      "ext/music/pack.json",
+      "ext/sound/pack.json"
+    ]
+  },
+  {
+    "id": "localization_catalogs_test",
+    "python": "tools/check_localization.py",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_polish_test",
+    "script": "tests/multiplayer_polish_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_next_test",
+    "script": "tests/multiplayer_next_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "coop_multiplayer_test",
+    "script": "tests/coop_multiplayer_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "coop_ui_test",
+    "script": "tests/coop_ui_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "graded_network_lights_test",
+    "script": "tests/graded_network_lights_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "diagonal_network_test",
+    "script": "tests/diagonal_network_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "disaster_visual_test",
+    "script": "tests/disaster_visual_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "disaster_visual_gpu_test",
+    "script": "tests/disaster_visual_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "city_life_render_cache_test",
+    "script": "tests/city_life_render_cache_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "environment_parameters_test",
+    "script": "tests/environment_parameters_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "weather_audio_test",
+    "script": "tests/weather_audio_test.gd",
+    "domain": "audio",
+    "lane": "product"
+  },
+  {
+    "id": "city_ambience_test",
+    "script": "tests/city_ambience_test.gd",
+    "domain": "audio",
+    "lane": "product"
+  },
+  {
+    "id": "water_reflections_test",
+    "script": "tests/water_reflections_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "water_reflections_gpu_test",
+    "script": "tests/water_reflections_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "cloud_visual_test",
+    "script": "tests/cloud_visual_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "cloud_visual_gpu_test",
+    "script": "tests/cloud_visual_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "visual_environment_test",
+    "script": "tests/visual_environment_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "legacy_city_atmosphere_test",
+    "script": "tests/legacy_city_atmosphere_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "nature_landscape_test",
+    "script": "tests/nature_landscape_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "water_edge_color_gpu_test",
+    "script": "tests/water_edge_color_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "seasonal_shore_gpu_test",
+    "script": "tests/seasonal_shore_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "tilt_shift_gpu_test",
+    "script": "tests/tilt_shift_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "zoom_blur_gpu_test",
+    "script": "tests/zoom_blur_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "nature_terrain_gpu_test",
+    "script": "tests/nature_terrain_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "underground_cache_transition_test",
+    "script": "tests/underground_cache_transition_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "rotation_cache_test",
+    "script": "tests/rotation_cache_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "visual_preparation_test",
+    "script": "tests/visual_preparation_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "detail_light_zoom_test",
+    "script": "tests/detail_light_zoom_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "street_light_fade_gpu_test",
+    "script": "tests/street_light_fade_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "tree_growth_fade_gpu_test",
+    "script": "tests/tree_growth_fade_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "fog_height_gpu_test",
+    "script": "tests/fog_height_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "fog_visual_gpu_test",
+    "script": "tests/fog_visual_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "visual_environment_gpu_test",
+    "script": "tests/visual_environment_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "visual_luts_test",
+    "script": "tests/visual_luts_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "visual_luts_gpu_test",
+    "script": "tests/visual_luts_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "city_life_artwork_test",
+    "script": "tests/city_life_artwork_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "city_life_test",
+    "script": "tests/city_life_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "traffic_motion_test",
+    "script": "tests/traffic_motion_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "ship_artwork_gpu_test",
+    "script": "tests/ship_artwork_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "train_artwork_gpu_test",
+    "script": "tests/train_artwork_gpu_test.gd",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "traffic_shadow_gpu_test",
+    "script": "tests/traffic_shadow_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "city_life_gpu_test",
+    "script": "tests/city_life_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "vehicle_lights_test",
+    "script": "tests/vehicle_lights_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "vehicle_lights_gpu_test",
+    "script": "tests/vehicle_lights_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "planning_and_flocks_test",
+    "script": "tests/planning_and_flocks_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "visual_settings_usability_test",
+    "script": "tests/visual_settings_usability_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "sc2x_edge_render_test",
+    "script": "tests/sc2x_edge_render_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "sc2x_edge_buildings_test",
+    "script": "tests/sc2x_edge_buildings_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "day23_outcomes_test",
+    "script": "tests/day23_outcomes_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "bridge_collapse_test",
+    "script": "tests/bridge_collapse_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "data_view_geometry_cache_test",
+    "script": "tests/data_view_geometry_cache_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "trip_overlay_parity_test",
+    "script": "tests/trip_overlay_parity_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "new_city_dialog_options_test",
+    "script": "tests/new_city_dialog_options_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "record_layouts_test",
+    "script": "tests/record_layouts_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "ordered_chunk_commit_test",
+    "script": "tests/ordered_chunk_commit_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "city_tool_selection_test",
+    "script": "tests/city_tool_selection_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "place_print_input_test",
+    "script": "tests/place_print_input_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "facility_metadata_test",
+    "script": "tests/facility_metadata_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "ordinance_identity_test",
+    "script": "tests/ordinance_identity_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "city_calendar_test",
+    "script": "tests/city_calendar_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "thing_layout_test",
+    "script": "tests/thing_layout_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "shared_tile_fields_test",
+    "script": "tests/shared_tile_fields_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "city_mirror_copy_test",
+    "script": "tests/city_mirror_copy_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "network_tile_membership_test",
+    "script": "tests/network_tile_membership_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "binary_data_test",
+    "script": "tests/binary_data_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "budget_dialog_test",
+    "script": "tests/budget_dialog_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "budget_overflow_test",
+    "script": "tests/budget_overflow_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "benchmark_inputs",
+    "python": "tools/test_benchmark_inputs.py",
+    "domain": "tools",
+    "lane": "product",
+    "timeout": 90,
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "benchmark_failures",
+    "python": "tools/test_benchmark_failures.py",
+    "domain": "tools",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "city_render_task_test",
+    "script": "tests/city_render_task_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "edit_payload_copy_test",
+    "script": "tests/edit_payload_copy_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "maxis_man_response_test",
+    "script": "tests/maxis_man_response_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "export_scene_layout_test",
+    "script": "tests/export_scene_layout_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "scene_behavior_test",
+    "script": "tests/scene_behavior_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "members": [
+      "tests/suites/scenes/about_scene_test.gd",
+      "tests/suites/scenes/picture_notice_scene_test.gd",
+      "tests/suites/scenes/scenario_scene_test.gd",
+      "tests/suites/scenes/player_dialog_scene_test.gd",
+      "tests/suites/scenes/city_window_scene_test.gd",
+      "tests/suites/scenes/settings_scene_test.gd",
+      "tests/suites/scenes/sidebar_scene_test.gd",
+      "tests/suites/scenes/workspace_scene_test.gd",
+      "tests/suites/scenes/closed_dialogs_scene_test.gd"
+    ],
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "simulation_slice_budget_test",
+    "script": "tests/simulation_slice_budget_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "overview_zoom_test",
+    "script": "tests/overview_zoom_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "tile_count_test",
+    "script": "tests/tile_count_test.gd",
+    "domain": "simulation",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "simulation_timing_test",
+    "script": "tests/simulation_timing_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "simulation_animation_clock_test",
+    "script": "tests/simulation_animation_clock_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "launch_effect_render_test",
+    "script": "tests/launch_effect_render_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "moving_foreground_union_test",
+    "script": "tests/moving_foreground_union_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "simulation_debug_window_test",
+    "script": "tests/simulation_debug_window_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "debug_actions_test",
+    "script": "tests/debug_actions_test.gd",
+    "domain": "simulation",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "debug_city_tables_test",
+    "script": "tests/debug_city_tables_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "debug_object_fields_test",
+    "script": "tests/debug_object_fields_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "about_music_test",
+    "script": "tests/about_music_test.gd",
+    "domain": "audio",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json",
+      "ext/music/pack.json",
+      "ext/sound/pack.json"
+    ]
+  },
+  {
+    "id": "native_data_map_optimization_test",
+    "script": "tests/native_data_map_optimization_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "indexed_png_test",
+    "script": "tests/indexed_png_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "gpu_texture_pages_test",
+    "script": "tests/gpu_texture_pages_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "gpu_atlas_growth_test",
+    "script": "tests/gpu_atlas_growth_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "native_graphics_settings_test",
+    "script": "tests/native_graphics_settings_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "console_window_test",
+    "script": "tests/console_window_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "script_runtime_test",
+    "script": "tests/script_runtime_test.gd",
+    "domain": "scripting",
+    "lane": "product"
+  },
+  {
+    "id": "scripting_api_test",
+    "script": "tests/scripting_api_test.gd",
+    "domain": "scripting",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "scripting_examples_test",
+    "script": "tests/scripting_examples_test.gd",
+    "domain": "scripting",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "mod_manifest_test",
+    "script": "tests/mod_manifest_test.gd",
+    "domain": "scripting",
+    "lane": "product"
+  },
+  {
+    "id": "mods_workflow_test",
+    "script": "tests/mods_workflow_test.gd",
+    "domain": "scripting",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "scripting_types_test",
+    "script": "tests/scripting_types_test.gd",
+    "domain": "scripting",
+    "lane": "product"
+  },
+  {
+    "id": "scripting_workflow_test",
+    "script": "tests/scripting_workflow_test.gd",
+    "domain": "scripting",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "remote_api_test",
+    "script": "tests/remote_api_test.gd",
+    "domain": "scripting",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "ui_automation_test",
+    "script": "tests/ui_automation_test.gd",
+    "domain": "scripting",
+    "lane": "product",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "ui_automation_test_native",
+    "script": "tests/ui_automation_test.gd",
+    "domain": "scripting",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "control_binding_test",
+    "script": "tests/control_binding_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "control_bindings_store_test",
+    "script": "tests/control_bindings_store_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "control_dispatch_test",
+    "script": "tests/control_dispatch_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "controls_settings_test",
+    "script": "tests/controls_settings_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "ui_theme_test",
+    "script": "tests/ui_theme_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "ui_scale_test",
+    "script": "tests/ui_scale_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "ui_control_gallery_test",
+    "script": "tests/ui_control_gallery_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "settings_viewport_height_test",
+    "script": "tests/settings_viewport_height_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "map_texture_budget_gpu_test",
+    "script": "tests/map_texture_budget_gpu_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "dark_underground_shader_test",
+    "script": "tests/dark_underground_shader_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "underground_visibility_test",
+    "script": "tests/underground_visibility_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "status_compass_test",
+    "script": "tests/status_compass_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "water_shortage_status_test",
+    "script": "tests/water_shortage_status_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "workspace_overlay_test",
+    "script": "tests/workspace_overlay_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "johab_text_resource_test",
+    "script": "tests/johab_text_resource_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "johab_newspaper_test",
+    "script": "tests/johab_newspaper_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "localization_test",
+    "script": "tests/localization_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "graphics_pack_test",
+    "script": "tests/graphics_pack_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "hd_sprite_pack_test",
+    "script": "tests/hd_sprite_pack_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "independent_startup_test",
+    "script": "tests/independent_startup_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "asset_source_original_test",
+    "script": "tests/asset_source_original_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "windows_bitmap_rle8_test",
+    "script": "tests/windows_bitmap_rle8_test.gd",
+    "domain": "formats",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "pe_named_bitmap_test",
+    "script": "tests/pe_named_bitmap_test.gd",
+    "domain": "formats",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "pe_icon_cursor_test",
+    "script": "tests/pe_icon_cursor_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_graphics_pack_test",
+    "script": "tests/scurk_graphics_pack_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "desktop_runtime_test",
+    "script": "tests/desktop_runtime_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "test_runner",
+    "script": "tests/test_runner.gd",
+    "domain": "core",
+    "lane": "product",
+    "args": [
+      "{references}"
+    ],
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "runtime_ui_smoke",
+    "script": "tests/runtime_ui_smoke.gd",
+    "domain": "integration",
+    "lane": "product",
+    "args": [
+      "{references}",
+      "--quick"
+    ],
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "debug_view_layers_test",
+    "script": "tests/debug_view_layers_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "debug_mode_workflow_test",
+    "script": "tests/debug_mode_workflow_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "debug_tools_workflow_test",
+    "script": "tests/debug_tools_workflow_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "report_help_test",
+    "script": "tests/report_help_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "sc2kfix_tile_set_restore_test",
+    "script": "tests/sc2kfix_tile_set_restore_test.gd",
+    "domain": "scurk",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "autosave_test",
+    "script": "tests/autosave_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "expanded_limits_test",
+    "script": "tests/expanded_limits_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "sc2x_format_test",
+    "script": "tests/sc2x_format_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "sc2x_reference_conversion_test",
+    "script": "tests/sc2x_reference_conversion_test.gd",
+    "domain": "formats",
+    "lane": "product",
+    "args": [
+      "{references}"
+    ],
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "sc2x_limits_test",
+    "script": "tests/sc2x_limits_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "facility_record_repair_test",
+    "script": "tests/facility_record_repair_test.gd",
+    "domain": "simulation",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "no_disasters_aircraft_test",
+    "script": "tests/no_disasters_aircraft_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "map_edge_limits_test",
+    "script": "tests/map_edge_limits_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "onramp_orientation_test",
+    "script": "tests/onramp_orientation_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "native_data_maps_test",
+    "script": "tests/native_data_maps_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "industrial_connection_regression_test",
+    "script": "tests/industrial_connection_regression_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "highway_connection_geometry_test",
+    "script": "tests/highway_connection_geometry_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "naval_base_regression_test",
+    "script": "tests/naval_base_regression_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "army_base_regression_test",
+    "script": "tests/army_base_regression_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "city_mirror_invariant_test",
+    "script": "tests/city_mirror_invariant_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "eq_decay_regression_test",
+    "script": "tests/eq_decay_regression_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "land_value_isolation_test",
+    "script": "tests/land_value_isolation_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "data_map_regression_test",
+    "script": "tests/data_map_regression_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "utility_capacity_regression_test",
+    "script": "tests/utility_capacity_regression_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "original_compatibility_test",
+    "script": "tests/original_compatibility_test.gd",
+    "domain": "formats",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "native_data_maps_ui_test",
+    "script": "tests/native_data_maps_ui_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "isometric_data_view_test",
+    "script": "tests/isometric_data_view_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "large_render_patch_test",
+    "script": "tests/large_render_patch_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "small_city_test",
+    "script": "tests/small_city_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "large_city_test",
+    "script": "tests/large_city_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "tile_edit_sync_test",
+    "script": "tests/tile_edit_sync_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "edit_dirty_indices_test",
+    "script": "tests/edit_dirty_indices_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "file_dialog_history_test_write",
+    "script": "tests/file_dialog_history_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "args": [
+      "write"
+    ],
+    "state": "file-history"
+  },
+  {
+    "id": "file_dialog_history_test_read",
+    "script": "tests/file_dialog_history_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "args": [
+      "read"
+    ],
+    "state": "file-history"
+  },
+  {
+    "id": "large_city_simulation_test",
+    "script": "tests/large_city_simulation_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "large_city_simulation_test_native_maps",
+    "script": "tests/large_city_simulation_test.gd",
+    "domain": "simulation",
+    "lane": "product",
+    "args": [
+      "--native"
+    ]
+  },
+  {
+    "id": "large_city_ui_test",
+    "script": "tests/large_city_ui_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "city_region_renderer_test",
+    "script": "tests/city_region_renderer_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "city_region_cache_test",
+    "script": "tests/city_region_cache_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "zone_ground_render_test",
+    "script": "tests/zone_ground_render_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "city_region_occlusion_test",
+    "script": "tests/city_region_occlusion_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "frame_simulation_test",
+    "script": "tests/frame_simulation_test.gd",
+    "domain": "simulation",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "toolbar_interaction_test",
+    "script": "tests/toolbar_interaction_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "neighbor_connection_count_test",
+    "script": "tests/neighbor_connection_count_test.gd",
+    "domain": "simulation",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "simulation_suspension_test",
+    "script": "tests/simulation_suspension_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "city_png_export_test",
+    "script": "tests/city_png_export_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "usability_polish_test",
+    "script": "tests/usability_polish_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "terrain_workflow_test",
+    "script": "tests/terrain_workflow_test.gd",
+    "domain": "tools",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "new_city_workflow_test",
+    "script": "tests/new_city_workflow_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "terrain_layout_test",
+    "script": "tests/terrain_layout_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "meandering_terrain_test",
+    "script": "tests/meandering_terrain_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "coastal_canyon_test",
+    "script": "tests/coastal_canyon_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "terrain_surface_continuity_test",
+    "script": "tests/terrain_surface_continuity_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "landscape_brush_test",
+    "script": "tests/landscape_brush_test.gd",
+    "domain": "tools",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "city_nature_paint_test",
+    "script": "tests/city_nature_paint_test.gd",
+    "domain": "tools",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "demolish_paint_test",
+    "script": "tests/demolish_paint_test.gd",
+    "domain": "tools",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "landscape_editor_tools_test",
+    "script": "tests/landscape_editor_tools_test.gd",
+    "domain": "tools",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "presentation_refinements_test",
+    "script": "tests/presentation_refinements_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "live_terrain_stretch_test",
+    "script": "tests/live_terrain_stretch_test.gd",
+    "domain": "tools",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "frosted_tooltip_test",
+    "script": "tests/frosted_tooltip_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "map_legend_render_test",
+    "script": "tests/map_legend_render_test.gd",
+    "domain": "ui",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "frosted_tooltip_render_test",
+    "script": "tests/frosted_tooltip_render_test.gd",
+    "domain": "ui",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "placement_error_tooltip_test",
+    "script": "tests/placement_error_tooltip_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "menu_music_test",
+    "script": "tests/menu_music_test.gd",
+    "domain": "audio",
+    "lane": "product"
+  },
+  {
+    "id": "music_mix_test",
+    "script": "tests/music_mix_test.gd",
+    "domain": "audio",
+    "lane": "product"
+  },
+  {
+    "id": "disaster_sound_loop_test",
+    "script": "tests/disaster_sound_loop_test.gd",
+    "domain": "audio",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "title_music_startup_test",
+    "script": "tests/title_music_startup_test.gd",
+    "domain": "audio",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "connection_sign_test",
+    "script": "tests/connection_sign_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "stream_waterfall_render_test",
+    "script": "tests/stream_waterfall_render_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "newspaper_page_test",
+    "script": "tests/newspaper_page_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "editor_stream_slopes_test",
+    "script": "tests/editor_stream_slopes_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "recorded_soundtrack_test",
+    "script": "tests/recorded_soundtrack_test.gd",
+    "domain": "audio",
+    "lane": "product",
+    "requires": [
+      "ffmpeg"
+    ]
+  },
+  {
+    "id": "app_paths_test",
+    "script": "tests/app_paths_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "soundtrack_settings_test",
+    "script": "tests/soundtrack_settings_test.gd",
+    "domain": "audio",
+    "lane": "product",
+    "requires": [
+      "ext/music/pack.json"
+    ]
+  },
+  {
+    "id": "city_gpu_geometry_test",
+    "script": "tests/city_gpu_geometry_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "region_zoom_coverage_test",
+    "script": "tests/region_zoom_coverage_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "city_gpu_cache_test",
+    "script": "tests/city_gpu_cache_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "city_foreground_cache_test",
+    "script": "tests/city_foreground_cache_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "update_check_test",
+    "script": "tests/update_check_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "renderer_settings_test",
+    "script": "tests/renderer_settings_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "camera_query_settings_test",
+    "script": "tests/camera_query_settings_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "large_city_busy_test",
+    "script": "tests/large_city_busy_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "closer_zoom_test",
+    "script": "tests/closer_zoom_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "query_details_test",
+    "script": "tests/query_details_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "media_controls_test",
+    "script": "tests/media_controls_test.gd",
+    "domain": "audio",
+    "lane": "product"
+  },
+  {
+    "id": "network_preview_test",
+    "script": "tests/network_preview_test.gd",
+    "domain": "tools",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "network_terrain_test",
+    "script": "tests/network_terrain_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "highway_terrain_route_test",
+    "script": "tests/highway_terrain_route_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "bridge_continuation_test",
+    "script": "tests/bridge_continuation_test.gd",
+    "domain": "tools",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "slope_hit_test",
+    "script": "tests/slope_hit_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "menu_background_lifecycle_test",
+    "script": "tests/menu_background_lifecycle_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "menu_background_lifecycle_test_native",
+    "script": "tests/menu_background_lifecycle_test.gd",
+    "domain": "ui",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "traffic_region_bounds_test",
+    "script": "tests/traffic_region_bounds_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "simulation_region_refresh_test",
+    "script": "tests/simulation_region_refresh_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "city_render_retention_test",
+    "script": "tests/city_render_retention_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "city_render_retention_test_native",
+    "script": "tests/city_render_retention_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "render_signature_revision_test",
+    "script": "tests/render_signature_revision_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "static_overlay_signature_test",
+    "script": "tests/static_overlay_signature_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": []
+  },
+  {
+    "id": "city_dynamic_command_cache_test",
+    "script": "tests/city_dynamic_command_cache_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "city_foreground_palette_test",
+    "script": "tests/city_foreground_palette_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "driver": "scene-batch"
+  },
+  {
+    "id": "masked_flag_signature_test",
+    "script": "tests/masked_flag_signature_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "city_gpu_prefetch_test",
+    "script": "tests/city_gpu_prefetch_test.gd",
+    "domain": "rendering",
+    "lane": "product"
+  },
+  {
+    "id": "media_pack_test",
+    "script": "tests/media_pack_test.gd",
+    "domain": "formats",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json",
+      "ext/sound/pack.json",
+      "ext/music/pack.json"
+    ]
+  },
+  {
+    "id": "toolbar_audio_test",
+    "script": "tests/toolbar_audio_test.gd",
+    "domain": "audio",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json",
+      "ext/sound/pack.json"
+    ]
+  },
+  {
+    "id": "pack_settings_test",
+    "script": "tests/pack_settings_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "scurk_editor_render_test",
+    "script": "tests/scurk_editor_render_test.gd",
+    "domain": "scurk",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "scurk_edit_session_test",
+    "script": "tests/scurk_edit_session_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_sprite_ids_test",
+    "script": "tests/scurk_sprite_ids_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_placement_metadata_test",
+    "script": "tests/scurk_placement_metadata_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_mif_codec_test",
+    "script": "tests/scurk_mif_codec_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_project_test",
+    "script": "tests/scurk_project_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_project_archive_test",
+    "script": "tests/scurk_project_archive_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_zip_test",
+    "script": "tests/scurk_zip_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_project_palette_test",
+    "script": "tests/scurk_project_palette_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_paint_options_test",
+    "script": "tests/scurk_paint_options_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_canvas_tools_test",
+    "script": "tests/scurk_canvas_tools_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_context_preview_test",
+    "script": "tests/scurk_context_preview_test.gd",
+    "domain": "scurk",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "scurk_studio_test",
+    "script": "tests/scurk_studio_test.gd",
+    "domain": "scurk",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "scurk_interface_feedback_test",
+    "script": "tests/scurk_interface_feedback_test.gd",
+    "domain": "scurk",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_editor_ui_test",
+    "script": "tests/scurk_editor_ui_test.gd",
+    "domain": "scurk",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "scurk_png_import_test",
+    "script": "tests/scurk_png_import_test.gd",
+    "domain": "scurk",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "music_preferences_test",
+    "script": "tests/music_preferences_test.gd",
+    "domain": "audio",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "midi_synth_thread_test",
+    "script": "tests/midi_synth_thread_test.gd",
+    "domain": "audio",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "fluidsynth_music_test",
+    "script": "tests/fluidsynth_music_test.gd",
+    "domain": "audio",
+    "lane": "product"
+  },
+  {
+    "id": "scurk_gif_export_test",
+    "script": "tests/scurk_gif_export_test.gd",
+    "domain": "scurk",
+    "lane": "product",
+    "driver": "gif",
+    "requires": [
+      "pillow"
+    ]
+  },
+  {
+    "id": "no_assets_startup_test",
+    "script": "tests/no_assets_startup_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "import_packs_runtime_test",
+    "script": "tests/import_packs_runtime_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "saved_camera_test",
+    "script": "tests/saved_camera_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "trip_reach_test",
+    "script": "tests/trip_reach_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "trip_footprint_test",
+    "script": "tests/trip_footprint_test.gd",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "trip_destination_marker_test",
+    "script": "tests/trip_destination_marker_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "dialog_lifecycle_test",
+    "script": "tests/dialog_lifecycle_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "city_gpu_geometry_test_native",
+    "script": "tests/city_gpu_geometry_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "moving_cadence_app_test",
+    "script": "tests/moving_cadence_app_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "vehicle_layer_test",
+    "script": "tests/vehicle_layer_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "moving_occlusion_native_test",
+    "script": "tests/moving_occlusion_native_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "isometric_data_view_test_native",
+    "script": "tests/isometric_data_view_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "large_render_patch_test_native",
+    "script": "tests/large_render_patch_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "graphics_test_palette_padding_preserves_encoded_indices",
+    "python": "tools/test_graphics_tools.py",
+    "args": [
+      "GraphicsToolsTest.test_palette_padding_preserves_encoded_indices"
+    ],
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "validation_runner",
+    "python": "tools/test_validation_runner.py",
+    "domain": "tools",
+    "lane": "product"
+  },
+  {
+    "id": "runtime_ui_integration",
+    "script": "tests/runtime_ui_smoke.gd",
+    "domain": "integration",
+    "lane": "integration",
+    "args": [
+      "{references}"
+    ],
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "sc2_import_container_test",
+    "script": "tests/sc2_import_container_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "sc2_import_audio_test",
+    "script": "tests/sc2_import_audio_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "sc2_import_graphics_test",
+    "script": "tests/sc2_import_graphics_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "sc2_import_data_test",
+    "script": "tests/sc2_import_data_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "sc2_import_disc_test",
+    "script": "tests/sc2_import_disc_test.gd",
+    "domain": "formats",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "sc2_import_dialog_test",
+    "script": "tests/sc2_import_dialog_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "generated_city_fixtures_test",
+    "script": "tests/generated_city_fixtures_test.gd",
+    "domain": "formats",
+    "lane": "product"
+  },
+  {
+    "id": "city_native_region_test",
+    "script": "tests/city_native_region_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "city_native_region_test_native",
+    "script": "tests/city_native_region_test.gd",
+    "domain": "rendering",
+    "lane": "native",
+    "requires": [
+      "ext/graphics/pack.json"
+    ],
+    "driver": "scene-batch"
+  },
+  {
+    "id": "golden_corpus_test",
+    "script": "tests/golden_corpus_test.gd",
+    "domain": "formats",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000",
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
+    "id": "golden_corpus_import_test",
+    "script": "tests/golden_corpus_import_test.gd",
+    "domain": "formats",
+    "lane": "product",
+    "requires": [
+      "references/SIMCITY2000"
+    ]
+  },
+  {
+    "id": "golden_new_city_test",
+    "script": "tests/golden_new_city_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_region_test",
+    "script": "tests/multiplayer_region_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "region_campaign_test",
+    "script": "tests/region_campaign_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "region_terrain_test",
+    "script": "tests/region_terrain_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "region_ui_test",
+    "script": "tests/region_ui_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_region_expansion_test",
+    "script": "tests/multiplayer_region_expansion_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_large_map_test",
+    "script": "tests/multiplayer_large_map_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_seats_test",
+    "script": "tests/multiplayer_seats_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_lobby_test",
+    "script": "tests/multiplayer_lobby_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_competition_test",
+    "script": "tests/multiplayer_competition_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_netcode_test",
+    "script": "tests/multiplayer_netcode_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_pipeline_test",
+    "script": "tests/multiplayer_pipeline_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_load_test",
+    "script": "tests/multiplayer_load_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "mayor_test",
+    "script": "tests/mayor_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "mayor_session_test",
+    "script": "tests/mayor_session_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_growth_test",
+    "script": "tests/multiplayer_growth_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_stability_test",
+    "script": "tests/multiplayer_stability_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_dialog_test",
+    "script": "tests/multiplayer_dialog_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_online_test",
+    "script": "tests/multiplayer_online_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "singleplayer_activity_test",
+    "script": "tests/singleplayer_activity_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_lan_test",
+    "script": "tests/multiplayer_lan_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
+    "id": "forest_growth_test",
+    "script": "tests/forest_growth_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "multiplayer_timed_land_test",
+    "script": "tests/multiplayer_timed_land_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  }
+]

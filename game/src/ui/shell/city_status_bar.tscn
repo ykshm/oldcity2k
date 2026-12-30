@@ -1,0 +1,91 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/ui/shell/city_status_bar.gd" id="1"]
+[ext_resource type="Script" path="res://src/view/rci_status_control.gd" id="2"]
+[ext_resource type="Script" path="res://src/ui/shell/status_compass.gd" id="3"]
+
+[node name="CityStatusBar" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 31)
+script = ExtResource("1")
+theme_type_variation = "CityStatusBarPanel"
+
+[node name="Metrics" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Message" type="Label" parent="Metrics"]
+custom_minimum_size = Vector2(150, 22)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Ready."
+vertical_alignment = 1
+text_overrun_behavior = 3
+metadata/always_status_tooltip = true
+
+[node name="MessageDivider" type="VSeparator" parent="Metrics"]
+layout_mode = 2
+
+[node name="Weather" type="Label" parent="Metrics"]
+custom_minimum_size = Vector2(120, 20)
+layout_mode = 2
+text = "Weather: --"
+vertical_alignment = 1
+text_overrun_behavior = 0
+
+[node name="WeatherDivider" type="VSeparator" parent="Metrics"]
+layout_mode = 2
+
+[node name="RCI" type="Control" parent="Metrics"]
+custom_minimum_size = Vector2(100, 24)
+layout_mode = 2
+mouse_filter = 1
+script = ExtResource("2")
+
+[node name="RCIDivider" type="VSeparator" parent="Metrics"]
+layout_mode = 2
+
+[node name="Reports" type="Label" parent="Metrics"]
+custom_minimum_size = Vector2(180, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+vertical_alignment = 1
+text_overrun_behavior = 3
+metadata/always_status_tooltip = true
+
+[node name="LocateDisaster" type="Button" parent="Metrics"]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+visible = false
+focus_mode = 0
+tooltip_text = "Center the map view on the active disaster."
+text = "Locate"
+
+[node name="ReportsDivider" type="VSeparator" parent="Metrics"]
+layout_mode = 2
+
+[node name="Speed" type="Label" parent="Metrics"]
+custom_minimum_size = Vector2(122, 20)
+layout_mode = 2
+text = "Speed: --"
+vertical_alignment = 1
+text_overrun_behavior = 0
+
+[node name="SpeedDivider" type="VSeparator" parent="Metrics"]
+layout_mode = 2
+
+[node name="Compass" type="Control" parent="Metrics"]
+custom_minimum_size = Vector2(32, 24)
+layout_mode = 2
+mouse_filter = 1
+tooltip_text = "North points lower-right."
+script = ExtResource("3")
+
+[node name="CompassDivider" type="VSeparator" parent="Metrics"]
+layout_mode = 2
+
+[node name="Zoom" type="Label" parent="Metrics"]
+custom_minimum_size = Vector2(85, 20)
+layout_mode = 2
+text = "Zoom: 100%"
+vertical_alignment = 1
+text_overrun_behavior = 3

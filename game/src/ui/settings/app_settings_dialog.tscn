@@ -1,0 +1,935 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/ui/settings/app_settings_dialog.gd" id="1_wx7kb"]
+[ext_resource type="Script" path="res://src/ui/settings/controls_binding_list.gd" id="controls_binding_list"]
+
+[node name="AppSettingsDialog" type="AcceptDialog"]
+visible = true
+title = "Reticulating Splines Settings"
+size = Vector2i(700, 500)
+min_size = Vector2i(700, 0)
+script = ExtResource("1_wx7kb")
+
+[node name="Tabs" type="TabContainer" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(660, 0)
+offset_right = 660.0
+offset_bottom = 350.0
+size_flags_vertical = 3
+current_tab = 0
+
+[node name="General" type="ScrollContainer" parent="Tabs"]
+horizontal_scroll_mode = 0
+layout_mode = 2
+theme_override_constants/separation = 16
+metadata/_tab_index = 0
+
+[node name="Fields" type="GridContainer" parent="Tabs/General"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="DefaultMayorNameLabel" type="Label" parent="Tabs/General/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+text = "Mayor name"
+
+[node name="DefaultMayorEdit" type="LineEdit" parent="Tabs/General/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The mayor name for new cities."
+placeholder_text = "Mayor"
+max_length = 23
+
+[node name="LanguageLabel" type="Label" parent="Tabs/General/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+text = "Language"
+
+[node name="LanguageSelector" type="OptionButton" parent="Tabs/General/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "The language of menus, windows and bundled original-game text. Custom text stays as entered."
+
+[node name="RecentAutosavesSpacer" type="Control" parent="Tabs/General/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="RecentAutosavesCheck" type="CheckBox" parent="Tabs/General/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Save a copy of the open city each minute to the OpenSC2K Autosaves folder\nin the temporary folder, and keep the copies of the last 10 minutes.\nFile > Open Autosave Folder shows them. The city file does not change."
+text = "Keep autosaves of the last 10 minutes"
+
+[node name="ActivitySpacer" type="Control" parent="Tabs/General/Fields"]
+layout_mode = 2
+
+[node name="ActivityOptions" type="VBoxContainer" parent="Tabs/General/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ShareActivityCheck" type="CheckBox" parent="Tabs/General/Fields/ActivityOptions"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Share single-player activity online"
+
+[node name="ActivityNotice" type="Label" parent="Tabs/General/Fields/ActivityOptions"]
+layout_mode = 2
+autowrap_mode = 3
+text = "City name, game mode and population are public on rs.realm667.com. No save files or player names are uploaded."
+
+[node name="UpdatesSpacer" type="Control" parent="Tabs/General/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="UpdatesRow" type="HBoxContainer" parent="Tabs/General/Fields"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="CheckForUpdatesCheck" type="CheckBox" parent="Tabs/General/Fields/UpdatesRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "When OpenSC2K starts, not more than one time each day, it sends a request to GitHub\nto find a newer release of the OpenSC2K project. The request contains only the data\nthat is necessary to make the request. OpenSC2K shares no other information."
+text = "Check for updates periodically"
+
+[node name="CheckUpdatesNowButton" type="Button" parent="Tabs/General/Fields/UpdatesRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Check GitHub for a newer release now."
+text = "Check now"
+
+[node name="UpdateStatusSpacer" type="Control" parent="Tabs/General/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="UpdateStatusLabel" type="Label" parent="Tabs/General/Fields"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+autowrap_mode = 2
+theme_type_variation = &"HelpLabel"
+
+[node name="UI" type="ScrollContainer" parent="Tabs"]
+visible = false
+horizontal_scroll_mode = 0
+layout_mode = 2
+theme_override_constants/separation = 16
+metadata/_tab_index = 1
+
+[node name="Fields" type="GridContainer" parent="Tabs/UI"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="ThemeLabel" type="Label" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+text = "Theme"
+
+[node name="ThemeSelector" type="OptionButton" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Choose the appearance of menus and windows."
+item_count = 5
+selected = 0
+popup/item_0/text = "Light Theme"
+popup/item_0/id = 0
+popup/item_1/text = "Dark Theme"
+popup/item_1/id = 1
+popup/item_2/text = "Classic Windows"
+popup/item_2/id = 2
+popup/item_3/text = "Classic DOS"
+popup/item_3/id = 3
+popup/item_4/text = "Classic Mac"
+popup/item_4/id = 4
+
+[node name="MapBackgroundLabel" type="Label" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+text = "Map background"
+
+[node name="MapBackgroundSelector" type="OptionButton" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+item_count = 6
+selected = 0
+popup/item_0/text = "Classic"
+popup/item_0/id = 0
+popup/item_1/text = "Graphite"
+popup/item_1/id = 1
+popup/item_2/text = "Drafting Table"
+popup/item_2/id = 2
+popup/item_3/text = "Atlas"
+popup/item_3/id = 3
+popup/item_4/text = "Diorama"
+popup/item_4/id = 4
+popup/item_5/text = "Day & Night"
+popup/item_5/id = 5
+
+[node name="CityTransitionLabel" type="Label" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+text = "City transition"
+
+[node name="CityTransitionSelector" type="OptionButton" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+item_count = 5
+selected = 0
+popup/item_0/text = "Atmospheric fog"
+popup/item_0/id = 0
+popup/item_1/text = "Cloud cover"
+popup/item_1/id = 1
+popup/item_2/text = "Focus shift"
+popup/item_2/id = 2
+popup/item_3/text = "Isometric reveal"
+popup/item_3/id = 3
+popup/item_4/text = "Off"
+popup/item_4/id = 4
+
+[node name="TranslucentMenusSpacer" type="Control" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="TranslucentMenusCheck" type="CheckBox" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Use translucent backgrounds with a frosted glass effect."
+button_pressed = true
+text = "Translucent interface"
+
+[node name="UiScaleLabel" type="Label" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+text = "UI scale"
+
+[node name="UiScaleSelector" type="OptionButton" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Size of menus, windows, and text. 2.0 is the standard size. Smaller values show more of the city. The city map keeps its own sharp pixel size."
+item_count = 3
+selected = 2
+popup/item_0/text = "1.0"
+popup/item_0/id = 0
+popup/item_1/text = "1.5"
+popup/item_1/id = 1
+popup/item_2/text = "2.0"
+popup/item_2/id = 2
+
+[node name="ExactScaleSpacer" type="Control" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="ExactScaleCheck" type="CheckBox" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Use the selected UI scale in screen pixels: 2.0 draws at exactly twice the size. Classic themes always use exact scaling. The city zoom stays independent."
+text = "Exact UI scale"
+
+[node name="PlanningHintsSpacer" type="Control" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="PlanningHintsCheck" type="CheckBox" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Show planning hints while building"
+tooltip_text = "Preview station connections, water output, service areas, park influence and transport access while zoning."
+
+[node name="RegionBackdropsSpacer" type="Control" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="RegionBackdropsCheck" type="CheckBox" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+button_pressed = true
+text = "Show surrounding city areas"
+tooltip_text = "Show frozen, gray views of owned city areas around the active city. The region overview remains available when hidden."
+
+[node name="Audio" type="ScrollContainer" parent="Tabs"]
+visible = false
+layout_mode = 2
+horizontal_scroll_mode = 0
+metadata/_tab_index = 2
+
+[node name="Content" type="VBoxContainer" parent="Tabs/Audio"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="PackFields" type="GridContainer" parent="Tabs/Audio/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="MusicVolumeLabel" type="Label" parent="Tabs/Audio/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+text = "Music"
+vertical_alignment = 1
+
+[node name="MusicSlider" type="HSlider" parent="Tabs/Audio/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 32)
+layout_mode = 2
+tooltip_text = "The volume of the music."
+
+[node name="SoundEffectsVolumeLabel" type="Label" parent="Tabs/Audio/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+text = "Sound Effects"
+vertical_alignment = 1
+
+[node name="EffectsSlider" type="HSlider" parent="Tabs/Audio/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 32)
+layout_mode = 2
+tooltip_text = "The volume of the sound effects."
+
+[node name="CitySoundsLabel" type="Label" parent="Tabs/Audio/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+text = "City Sounds"
+vertical_alignment = 1
+
+[node name="CitySoundsSelector" type="OptionButton" parent="Tabs/Audio/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+size_flags_horizontal = 0
+tooltip_text = "How often the city plays vehicle sounds such as trains, aircraft, ships, and boats.\nReduced plays no more than one vehicle sound every 30 seconds. Off plays none.\nDisaster sounds always play."
+selected = 0
+item_count = 3
+popup/item_0/text = "Default"
+popup/item_0/id = 0
+popup/item_1/text = "Reduced"
+popup/item_1/id = 1
+popup/item_2/text = "Off"
+popup/item_2/id = 2
+
+[node name="CityAmbienceSpacer" type="Control" parent="Tabs/Audio/Content/PackFields"]
+layout_mode = 2
+
+[node name="CityAmbienceCheck" type="CheckBox" parent="Tabs/Audio/Content/PackFields"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 32)
+button_pressed = true
+text = "Spatial city ambience"
+tooltip_text = "Hear nearby traffic, people and water. Zoom out to hear wind and distant city sounds."
+
+[node name="CityAmbienceVolume" type="Label" parent="Tabs/Audio/Content/PackFields"]
+layout_mode = 2
+text = "Ambience volume"
+
+[node name="CityAmbienceSlider" type="HSlider" parent="Tabs/Audio/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 32)
+layout_mode = 2
+value = 55.0
+
+[node name="ShuffleSpacer" type="Label" parent="Tabs/Audio/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+
+[node name="BackgroundAudioCheck" type="CheckBox" parent="Tabs/Audio/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Continue to play music and sounds when OpenSC2K is not the active window."
+text = "Play music and sounds in background"
+
+[node name="ToolbarSoundSpacer" type="Label" parent="Tabs/Audio/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+
+[node name="ToolbarSoundsCheck" type="CheckBox" parent="Tabs/Audio/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Play a click sound when you select a toolbar or main menu button."
+button_pressed = true
+text = "Play interface sounds"
+
+[node name="SoundFontLabel" type="Label" parent="Tabs/Audio/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_vertical = 0
+text = "Music SoundFont"
+vertical_alignment = 1
+
+[node name="SoundFontControls" type="VBoxContainer" parent="Tabs/Audio/Content/PackFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SoundFontSelector" type="OptionButton" parent="Tabs/Audio/Content/PackFields/SoundFontControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 32)
+layout_mode = 2
+size_flags_horizontal = 0
+tooltip_text = "The General MIDI SoundFont that plays the MIDI music.\nA custom SoundFont that fails to load falls back to the system sound set."
+
+[node name="SoundFontRow" type="HBoxContainer" parent="Tabs/Audio/Content/PackFields/SoundFontControls"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SoundFontEdit" type="LineEdit" parent="Tabs/Audio/Content/PackFields/SoundFontControls/SoundFontRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "An SF2, SF3 or DLS General MIDI SoundFont file. OpenSC2K reads it in place and does not copy or change it."
+placeholder_text = "SF2, SF3 or DLS file"
+
+[node name="SoundFontBrowse" type="Button" parent="Tabs/Audio/Content/PackFields/SoundFontControls/SoundFontRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Browse..."
+
+[node name="SoundFontStatus" type="Label" parent="Tabs/Audio/Content/PackFields/SoundFontControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+autowrap_mode = 3
+theme_type_variation = &"HelpLabel"
+
+[node name="Graphics" type="ScrollContainer" parent="Tabs"]
+visible = false
+layout_mode = 2
+horizontal_scroll_mode = 0
+metadata/_tab_index = 3
+
+[node name="Content" type="VBoxContainer" parent="Tabs/Graphics"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 16
+
+[node name="PackFields" type="GridContainer" parent="Tabs/Graphics/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="FullscreenSpacer" type="Control" parent="Tabs/Graphics/Content/PackFields"]
+layout_mode = 2
+
+[node name="FullscreenCheck" type="CheckBox" parent="Tabs/Graphics/Content/PackFields"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Run the game in full screen mode when enabled, otherwise run in a resizable window."
+text = "Fullscreen"
+
+[node name="ResolutionLabel" type="Label" parent="Tabs/Graphics/Content/PackFields"]
+layout_mode = 2
+text = "Window resolution"
+
+[node name="ResolutionSelector" type="OptionButton" parent="Tabs/Graphics/Content/PackFields"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Window size in screen pixels. Fullscreen uses the monitor resolution. Oversized windows are fitted to the available desktop."
+
+[node name="RendererLabel" type="Label" parent="Tabs/Graphics/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+vertical_alignment = 1
+text = "Renderer"
+
+[node name="RendererSelector" type="OptionButton" parent="Tabs/Graphics/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Use this renderer now and for new cities. If GPU setup fails, use the CPU renderer."
+selected = 0
+item_count = 2
+popup/item_0/text = "GPU (recommended)"
+popup/item_0/id = 0
+popup/item_1/text = "CPU"
+popup/item_1/id = 1
+
+[node name="GraphicsSizeLabel" type="Label" parent="Tabs/Graphics/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_vertical = 0
+vertical_alignment = 1
+text = "Graphics Size"
+
+[node name="Fields" type="GridContainer" parent="Tabs/Graphics/Content/PackFields"]
+layout_mode = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 8
+columns = 4
+
+[node name="OverviewGraphicsSelectorGroup" type="HBoxContainer" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+
+[node name="OverviewGraphicsSelector" type="OptionButton" parent="Tabs/Graphics/Content/PackFields/Fields/OverviewGraphicsSelectorGroup"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+tooltip_text = "The graphics size at 10% zoom. Larger graphics show more detail.\nHigher zoom levels cannot use a smaller size."
+selected = 0
+item_count = 3
+popup/item_0/text = "Small"
+popup/item_0/id = 0
+popup/item_1/text = "Medium"
+popup/item_1/id = 1
+popup/item_2/text = "Large"
+popup/item_2/id = 2
+
+[node name="Scale10ZoomLabel" type="Label" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+vertical_alignment = 1
+text = "10%"
+
+[node name="Zoom200Group" type="HBoxContainer" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+
+[node name="Zoom200" type="OptionButton" parent="Tabs/Graphics/Content/PackFields/Fields/Zoom200Group"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+tooltip_text = "The graphics size at 200% zoom. Larger graphics show more detail.\nThis size cannot be smaller than the size at 100% zoom."
+selected = 0
+item_count = 3
+popup/item_0/text = "Small"
+popup/item_0/id = 0
+popup/item_1/text = "Medium"
+popup/item_1/id = 1
+popup/item_2/text = "Large"
+popup/item_2/id = 2
+
+[node name="Scale200ZoomLabel" type="Label" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+vertical_alignment = 1
+text = "200%"
+
+[node name="Zoom25Group" type="HBoxContainer" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+
+[node name="Zoom25" type="OptionButton" parent="Tabs/Graphics/Content/PackFields/Fields/Zoom25Group"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+tooltip_text = "The graphics size at 25% zoom. Larger graphics show more detail.\nThis size cannot be smaller than the size at 10% zoom."
+selected = 0
+item_count = 3
+popup/item_0/text = "Small"
+popup/item_0/id = 0
+popup/item_1/text = "Medium"
+popup/item_1/id = 1
+popup/item_2/text = "Large"
+popup/item_2/id = 2
+
+[node name="Scale25ZoomLabel" type="Label" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+vertical_alignment = 1
+text = "25%"
+
+[node name="Zoom300Group" type="HBoxContainer" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+
+[node name="Zoom300" type="OptionButton" parent="Tabs/Graphics/Content/PackFields/Fields/Zoom300Group"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+tooltip_text = "The graphics size at 300% zoom. Larger graphics show more detail.\nThis size cannot be smaller than the size at 200% zoom."
+selected = 0
+item_count = 3
+popup/item_0/text = "Small"
+popup/item_0/id = 0
+popup/item_1/text = "Medium"
+popup/item_1/id = 1
+popup/item_2/text = "Large"
+popup/item_2/id = 2
+
+[node name="Scale300ZoomLabel" type="Label" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+vertical_alignment = 1
+text = "300%"
+
+[node name="Zoom50Group" type="HBoxContainer" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+
+[node name="Zoom50" type="OptionButton" parent="Tabs/Graphics/Content/PackFields/Fields/Zoom50Group"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+tooltip_text = "The graphics size at 50% zoom. Larger graphics show more detail.\nThis size cannot be smaller than the size at 25% zoom."
+selected = 0
+item_count = 3
+popup/item_0/text = "Small"
+popup/item_0/id = 0
+popup/item_1/text = "Medium"
+popup/item_1/id = 1
+popup/item_2/text = "Large"
+popup/item_2/id = 2
+
+[node name="Scale50ZoomLabel" type="Label" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+vertical_alignment = 1
+text = "50%"
+
+[node name="Zoom400Group" type="HBoxContainer" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+
+[node name="Zoom400" type="OptionButton" parent="Tabs/Graphics/Content/PackFields/Fields/Zoom400Group"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+tooltip_text = "The graphics size at 400% zoom. Larger graphics show more detail.\nThis size cannot be smaller than the size at 300% zoom."
+selected = 0
+item_count = 3
+popup/item_0/text = "Small"
+popup/item_0/id = 0
+popup/item_1/text = "Medium"
+popup/item_1/id = 1
+popup/item_2/text = "Large"
+popup/item_2/id = 2
+
+[node name="Scale400ZoomLabel" type="Label" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+vertical_alignment = 1
+text = "400%"
+
+[node name="Zoom100Group" type="HBoxContainer" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+
+[node name="Zoom100" type="OptionButton" parent="Tabs/Graphics/Content/PackFields/Fields/Zoom100Group"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 32)
+layout_mode = 2
+tooltip_text = "The graphics size at 100% zoom. Larger graphics show more detail.\nThis size cannot be smaller than the size at 50% zoom."
+selected = 0
+item_count = 3
+popup/item_0/text = "Small"
+popup/item_0/id = 0
+popup/item_1/text = "Medium"
+popup/item_1/id = 1
+popup/item_2/text = "Large"
+popup/item_2/id = 2
+
+[node name="Scale100ZoomLabel" type="Label" parent="Tabs/Graphics/Content/PackFields/Fields"]
+layout_mode = 2
+vertical_alignment = 1
+text = "100%"
+
+[node name="GraphicsSizeHelpSpacer" type="Control" parent="Tabs/Graphics/Content/PackFields"]
+layout_mode = 2
+
+[node name="GraphicsSizeHelp" type="Label" parent="Tabs/Graphics/Content/PackFields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = "HelpLabel"
+theme_override_font_sizes/font_size = 12
+text = "Choose the graphics size for each zoom level. Larger graphics show more detail. Higher zoom levels cannot use a smaller size."
+autowrap_mode = 2
+
+[node name="HdGraphicsSpacer" type="Control" parent="Tabs/Graphics/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="HdGraphicsCheck" type="CheckBox" parent="Tabs/Graphics/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Show the art of the HD graphics pack. Load an HD graphics pack in the Data tab to use it."
+button_pressed = true
+text = "HD graphics"
+
+[node name="SpriteCorrectionsSpacer" type="Control" parent="Tabs/Graphics/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="SpriteCorrectionsCheck" type="CheckBox" parent="Tabs/Graphics/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Use the sc2kfix corrections of the original Windows sprites:\naligned buildings and the animated colours of the DOS and Macintosh versions.\nThey do not apply while a SCURK tile set is loaded or HD graphics show."
+text = "sc2kfix sprite corrections"
+
+[node name="DarkUndergroundSpacer" type="Control" parent="Tabs/Graphics/Content/PackFields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="DarkUndergroundCheck" type="CheckBox" parent="Tabs/Graphics/Content/PackFields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+tooltip_text = "Show the underground view on a dark background,\nwith brighter lines for pipes, water mains, and subways."
+text = "Dark underground view"
+
+[node name="Controls" type="ScrollContainer" parent="Tabs"]
+visible = false
+layout_mode = 2
+horizontal_scroll_mode = 0
+metadata/_tab_index = 4
+
+[node name="ControlsMargin" type="MarginContainer" parent="Tabs/Controls"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_right = 12
+
+[node name="ControlsList" type="VBoxContainer" parent="Tabs/Controls/ControlsMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("controls_binding_list")
+
+[node name="Data" type="ScrollContainer" parent="Tabs"]
+horizontal_scroll_mode = 0
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 16
+metadata/_tab_index = 5
+
+[node name="Content" type="VBoxContainer" parent="Tabs/Data"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 14
+
+[node name="PackErrorLabel" type="Label" parent="Tabs/Data/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+theme_type_variation = "ErrorLabel"
+
+[node name="Fields" type="GridContainer" parent="Tabs/Data/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 16
+columns = 2
+
+[node name="DataPackLabel" type="Label" parent="Tabs/Data/Content/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_vertical = 0
+vertical_alignment = 1
+text = "Data pack"
+
+[node name="DataPackControls" type="VBoxContainer" parent="Tabs/Data/Content/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="BrowseRow" type="HBoxContainer" parent="Tabs/Data/Content/Fields/DataPackControls"]
+layout_mode = 2
+
+[node name="DataPackEdit" type="LineEdit" parent="Tabs/Data/Content/Fields/DataPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The pack.json file of a data pack. The data pack supplies text, newspapers, the city template, cities, and scenarios. Leave this empty to use the imported data pack."
+placeholder_text = "Automatic (user://packs/data/pack.json)"
+
+[node name="DataBrowse" type="Button" parent="Tabs/Data/Content/Fields/DataPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Browse..."
+
+[node name="DataPackName" type="Label" parent="Tabs/Data/Content/Fields/DataPackControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = "HelpLabel"
+
+[node name="GraphicsPackLabel" type="Label" parent="Tabs/Data/Content/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_vertical = 0
+vertical_alignment = 1
+text = "Graphics pack"
+
+[node name="GraphicsPackControls" type="VBoxContainer" parent="Tabs/Data/Content/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="BrowseRow" type="HBoxContainer" parent="Tabs/Data/Content/Fields/GraphicsPackControls"]
+layout_mode = 2
+
+[node name="FolderEdit" type="LineEdit" parent="Tabs/Data/Content/Fields/GraphicsPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The pack.json file of a graphics pack. Leave this empty to use the imported graphics pack."
+placeholder_text = "Automatic (user://packs/graphics/pack.json)"
+
+[node name="GraphicsBrowse" type="Button" parent="Tabs/Data/Content/Fields/GraphicsPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Browse..."
+
+[node name="GraphicsPackName" type="Label" parent="Tabs/Data/Content/Fields/GraphicsPackControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = "HelpLabel"
+
+[node name="HdPackLabel" type="Label" parent="Tabs/Data/Content/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_vertical = 0
+vertical_alignment = 1
+text = "HD sprite pack"
+
+[node name="HdPackControls" type="VBoxContainer" parent="Tabs/Data/Content/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="BrowseRow" type="HBoxContainer" parent="Tabs/Data/Content/Fields/HdPackControls"]
+layout_mode = 2
+
+[node name="HdPackEdit" type="LineEdit" parent="Tabs/Data/Content/Fields/HdPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The pack.json file of an HD sprite pack. It replaces the look of the city sprites with full-color art. The GPU renderer shows it. Leave this empty to show the sprites of the graphics pack."
+placeholder_text = "None"
+
+[node name="HdBrowse" type="Button" parent="Tabs/Data/Content/Fields/HdPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Browse..."
+
+[node name="HdPackName" type="Label" parent="Tabs/Data/Content/Fields/HdPackControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = "HelpLabel"
+
+[node name="SoundPackLabel" type="Label" parent="Tabs/Data/Content/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_vertical = 0
+vertical_alignment = 1
+text = "Sound pack"
+
+[node name="SoundPackControls" type="VBoxContainer" parent="Tabs/Data/Content/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="BrowseRow" type="HBoxContainer" parent="Tabs/Data/Content/Fields/SoundPackControls"]
+layout_mode = 2
+
+[node name="SoundPackEdit" type="LineEdit" parent="Tabs/Data/Content/Fields/SoundPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The pack.json file of a sound pack. Leave this empty to use the imported sound pack."
+placeholder_text = "Automatic (user://packs/sound/pack.json)"
+
+[node name="SoundBrowse" type="Button" parent="Tabs/Data/Content/Fields/SoundPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Browse..."
+
+[node name="SoundPackName" type="Label" parent="Tabs/Data/Content/Fields/SoundPackControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = "HelpLabel"
+
+[node name="MusicPackLabel" type="Label" parent="Tabs/Data/Content/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+size_flags_vertical = 0
+vertical_alignment = 1
+text = "Music pack"
+
+[node name="MusicPackControls" type="VBoxContainer" parent="Tabs/Data/Content/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="BrowseRow" type="HBoxContainer" parent="Tabs/Data/Content/Fields/MusicPackControls"]
+layout_mode = 2
+
+[node name="MusicPackEdit" type="LineEdit" parent="Tabs/Data/Content/Fields/MusicPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "The pack.json file of a music pack. Leave this empty to use the imported music pack."
+placeholder_text = "Automatic (user://packs/music/pack.json)"
+
+[node name="MusicBrowse" type="Button" parent="Tabs/Data/Content/Fields/MusicPackControls/BrowseRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Browse..."
+
+[node name="MusicPackName" type="Label" parent="Tabs/Data/Content/Fields/MusicPackControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+clip_text = true
+text_overrun_behavior = 3
+theme_type_variation = "HelpLabel"
+
+[node name="ImportSpacer" type="Control" parent="Tabs/Data/Content/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="ImportButton" type="Button" parent="Tabs/Data/Content/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 0
+tooltip_text = "Import graphics, sounds, music, and game data from your copy of SimCity 2000."
+text = "Import Original SimCity 2000 Game Data"

@@ -1,0 +1,1160 @@
+{
+  "canvas_convention": "legacy",
+  "master_scale": 1,
+  "projection": "2:1 dimetric",
+  "notes": "Current Classic Native source dimensions. No resampling or per-sprite overrides. Existing footprint SVGs illustrate the older centered-footprint-v1 2x convention only.",
+  "buildings": [
+    {
+      "id": 1112,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        18
+      ]
+    },
+    {
+      "id": 1113,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        18
+      ]
+    },
+    {
+      "id": 1114,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        18
+      ]
+    },
+    {
+      "id": 1115,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1116,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1117,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1118,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1119,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1120,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        19
+      ]
+    },
+    {
+      "id": 1121,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        19
+      ]
+    },
+    {
+      "id": 1122,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        20
+      ]
+    },
+    {
+      "id": 1123,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        21
+      ]
+    },
+    {
+      "id": 1124,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        23
+      ]
+    },
+    {
+      "id": 1125,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        27
+      ]
+    },
+    {
+      "id": 1126,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        20
+      ]
+    },
+    {
+      "id": 1127,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        18
+      ]
+    },
+    {
+      "id": 1128,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        32
+      ]
+    },
+    {
+      "id": 1129,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        43
+      ]
+    },
+    {
+      "id": 1130,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        25
+      ]
+    },
+    {
+      "id": 1131,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        34
+      ]
+    },
+    {
+      "id": 1132,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        21
+      ]
+    },
+    {
+      "id": 1133,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        28
+      ]
+    },
+    {
+      "id": 1134,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        20
+      ]
+    },
+    {
+      "id": 1135,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        26
+      ]
+    },
+    {
+      "id": 1136,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        18
+      ]
+    },
+    {
+      "id": 1137,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        18
+      ]
+    },
+    {
+      "id": 1138,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1139,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1140,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        34
+      ]
+    },
+    {
+      "id": 1141,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        39
+      ]
+    },
+    {
+      "id": 1142,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        36
+      ]
+    },
+    {
+      "id": 1143,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        44
+      ]
+    },
+    {
+      "id": 1144,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        53
+      ]
+    },
+    {
+      "id": 1145,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        56
+      ]
+    },
+    {
+      "id": 1146,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        78
+      ]
+    },
+    {
+      "id": 1147,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        77
+      ]
+    },
+    {
+      "id": 1148,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        33
+      ]
+    },
+    {
+      "id": 1149,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        37
+      ]
+    },
+    {
+      "id": 1150,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        42
+      ]
+    },
+    {
+      "id": 1151,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        46
+      ]
+    },
+    {
+      "id": 1152,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        46
+      ]
+    },
+    {
+      "id": 1153,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        51
+      ]
+    },
+    {
+      "id": 1154,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        70
+      ]
+    },
+    {
+      "id": 1155,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        66
+      ]
+    },
+    {
+      "id": 1156,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        72
+      ]
+    },
+    {
+      "id": 1157,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        84
+      ]
+    },
+    {
+      "id": 1158,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        37
+      ]
+    },
+    {
+      "id": 1159,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        38
+      ]
+    },
+    {
+      "id": 1160,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        45
+      ]
+    },
+    {
+      "id": 1161,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        35
+      ]
+    },
+    {
+      "id": 1162,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        45
+      ]
+    },
+    {
+      "id": 1163,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        56
+      ]
+    },
+    {
+      "id": 1164,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        61
+      ]
+    },
+    {
+      "id": 1165,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        66
+      ]
+    },
+    {
+      "id": 1166,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        33
+      ]
+    },
+    {
+      "id": 1167,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        44
+      ]
+    },
+    {
+      "id": 1168,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        44
+      ]
+    },
+    {
+      "id": 1169,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        65
+      ]
+    },
+    {
+      "id": 1170,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        46
+      ]
+    },
+    {
+      "id": 1171,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        53
+      ]
+    },
+    {
+      "id": 1172,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        61
+      ]
+    },
+    {
+      "id": 1173,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        73
+      ]
+    },
+    {
+      "id": 1174,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        77
+      ]
+    },
+    {
+      "id": 1175,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        88
+      ]
+    },
+    {
+      "id": 1176,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        58
+      ]
+    },
+    {
+      "id": 1177,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        96
+      ]
+    },
+    {
+      "id": 1178,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        61
+      ]
+    },
+    {
+      "id": 1179,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        91
+      ]
+    },
+    {
+      "id": 1180,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        65
+      ]
+    },
+    {
+      "id": 1181,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        90
+      ]
+    },
+    {
+      "id": 1182,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        58
+      ]
+    },
+    {
+      "id": 1183,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        117
+      ]
+    },
+    {
+      "id": 1184,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        123
+      ]
+    },
+    {
+      "id": 1185,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        78
+      ]
+    },
+    {
+      "id": 1186,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        108
+      ]
+    },
+    {
+      "id": 1187,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        137
+      ]
+    },
+    {
+      "id": 1188,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        50
+      ]
+    },
+    {
+      "id": 1189,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        86
+      ]
+    },
+    {
+      "id": 1190,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        55
+      ]
+    },
+    {
+      "id": 1191,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        63
+      ]
+    },
+    {
+      "id": 1192,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        56
+      ]
+    },
+    {
+      "id": 1193,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        49
+      ]
+    },
+    {
+      "id": 1194,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        85
+      ]
+    },
+    {
+      "id": 1195,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        65
+      ]
+    },
+    {
+      "id": 1196,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        74
+      ]
+    },
+    {
+      "id": 1197,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        90
+      ]
+    },
+    {
+      "id": 1198,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        32
+      ]
+    },
+    {
+      "id": 1199,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        32
+      ]
+    },
+    {
+      "id": 1200,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        48
+      ]
+    },
+    {
+      "id": 1201,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        86
+      ]
+    },
+    {
+      "id": 1202,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        115
+      ]
+    },
+    {
+      "id": 1203,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        81
+      ]
+    },
+    {
+      "id": 1204,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        78
+      ]
+    },
+    {
+      "id": 1205,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        95
+      ]
+    },
+    {
+      "id": 1206,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        69
+      ]
+    },
+    {
+      "id": 1207,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        106
+      ]
+    },
+    {
+      "id": 1208,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        77
+      ]
+    },
+    {
+      "id": 1209,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        82
+      ]
+    },
+    {
+      "id": 1210,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        72
+      ]
+    },
+    {
+      "id": 1211,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        65
+      ]
+    },
+    {
+      "id": 1212,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        55
+      ]
+    },
+    {
+      "id": 1213,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        51
+      ]
+    },
+    {
+      "id": 1214,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        57
+      ]
+    },
+    {
+      "id": 1215,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        83
+      ]
+    },
+    {
+      "id": 1216,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        74
+      ]
+    },
+    {
+      "id": 1217,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        85
+      ]
+    },
+    {
+      "id": 1218,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        67
+      ]
+    },
+    {
+      "id": 1219,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        42
+      ]
+    },
+    {
+      "id": 1220,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        19
+      ]
+    },
+    {
+      "id": 1221,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1222,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1223,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        21
+      ]
+    },
+    {
+      "id": 1224,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        40
+      ]
+    },
+    {
+      "id": 1225,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        63
+      ]
+    },
+    {
+      "id": 1226,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        69
+      ]
+    },
+    {
+      "id": 1227,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        20
+      ]
+    },
+    {
+      "id": 1228,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        23
+      ]
+    },
+    {
+      "id": 1229,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        22
+      ]
+    },
+    {
+      "id": 1230,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        17
+      ]
+    },
+    {
+      "id": 1231,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        18
+      ]
+    },
+    {
+      "id": 1232,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        20
+      ]
+    },
+    {
+      "id": 1233,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        21
+      ]
+    },
+    {
+      "id": 1234,
+      "footprint_tiles": 1,
+      "png_size": [
+        32,
+        19
+      ]
+    },
+    {
+      "id": 1235,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        64
+      ]
+    },
+    {
+      "id": 1236,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        37
+      ]
+    },
+    {
+      "id": 1237,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        38
+      ]
+    },
+    {
+      "id": 1238,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        39
+      ]
+    },
+    {
+      "id": 1239,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        37
+      ]
+    },
+    {
+      "id": 1240,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        36
+      ]
+    },
+    {
+      "id": 1241,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        57
+      ]
+    },
+    {
+      "id": 1242,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        33
+      ]
+    },
+    {
+      "id": 1243,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        36
+      ]
+    },
+    {
+      "id": 1244,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        37
+      ]
+    },
+    {
+      "id": 1245,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        53
+      ]
+    },
+    {
+      "id": 1246,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        39
+      ]
+    },
+    {
+      "id": 1247,
+      "footprint_tiles": 2,
+      "png_size": [
+        64,
+        48
+      ]
+    },
+    {
+      "id": 1248,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        55
+      ]
+    },
+    {
+      "id": 1249,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        50
+      ]
+    },
+    {
+      "id": 1250,
+      "footprint_tiles": 3,
+      "png_size": [
+        96,
+        77
+      ]
+    },
+    {
+      "id": 1251,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        196
+      ]
+    },
+    {
+      "id": 1252,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        182
+      ]
+    },
+    {
+      "id": 1253,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        210
+      ]
+    },
+    {
+      "id": 1254,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        235
+      ]
+    },
+    {
+      "id": 1255,
+      "footprint_tiles": 4,
+      "png_size": [
+        128,
+        154
+      ]
+    }
+  ]
+}

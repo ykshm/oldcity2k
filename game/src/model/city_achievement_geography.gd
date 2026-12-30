@@ -1,0 +1,190 @@
+class_name CityAchievementGeography
+extends RefCounted
+## Cardinal components for islands, shores, parks and residential neighborhoods.
+
+const T = preload("res://src/tools/shared/building_tile_ids.gd")
+const LAND := 1
+const WATER := 2
+const GREEN := 3
+const HOMES := 4
+const SHORE := 5
+
+var map: CityAchievementMap
+var _components: Dictionary = {}
+
+
+func _init(value: CityAchievementMap) -> void:
+	map = value
+
+
+func labels(kind: int) -> PackedInt32Array:
+	if _components.has(kind):
+		return _components[kind]
+	var result := NativeCityArrays.achievement_labels(map.edge, kind, map.city.tile_flags, map.city.buildings, map.zoning)
+	_components[kind] = result
+	return result
+
+
+static func is_shore(flags: PackedByteArray, i: int, edge: int) -> bool:
+	if flags[i] & Sc2TileFlags.WATER:
+		return false
+	# Consecutive indices at a column boundary are not neighboring tiles.
+	return ((i >= edge and flags[i - edge] & Sc2TileFlags.WATER)
+		or (i + edge < flags.size() and flags[i + edge] & Sc2TileFlags.WATER)
+		or (i % edge > 0 and flags[i - 1] & Sc2TileFlags.WATER)
+		or (i % edge < edge - 1 and flags[i + 1] & Sc2TileFlags.WATER))
+
+
+func island_homes() -> int:
+	if map.homes.size() < 100 or not _has_bridge(false):
+		return 0
+	var land := labels(LAND)
+	var mainland := {}
+	for x in map.edge:
+		mainland[land[x]] = true
+		mainland[land[x * map.edge]] = true
+		mainland[land[(map.edge - 1) * map.edge + x]] = true
+		mainland[land[x * map.edge + map.edge - 1]] = true
+	var homes := {}
+	for i in map.homes:
+		homes[land[i]] = int(homes.get(land[i], 0)) + 1
+	var best := 0
+	for crossing: PackedInt32Array in _crossings(false):
+		for i in [1, 2]:
+			if not mainland.has(land[crossing[i]]) and mainland.has(land[crossing[3 - i]]):
+				best = maxi(best, int(homes.get(land[crossing[i]], 0)))
+	return best
+
+
+func bridges() -> bool:
+	if not _has_bridge(false) or not _has_bridge(true):
+		return false
+	var water := labels(WATER)
+	var road := {}
+	for crossing: PackedInt32Array in _crossings(false):
+		road[water[crossing[0]]] = true
+	for crossing: PackedInt32Array in _crossings(true):
+		if road.has(water[crossing[0]]):
+			return true
+	return false
+
+
+func _has_bridge(rail: bool) -> bool:
+	if rail:
+		return map.counts[T.RAIL_BRIDGE] + map.counts[T.RAIL_BRIDGE_PYLON] > 0
+	for id in range(T.SUSPENSION_BRIDGE_1, T.RAIL_BRIDGE):
+		if map.counts[id] > 0:
+			return true
+	return false
+
+
+func _crossings(rail: bool) -> Array[PackedInt32Array]:
+	var out: Array[PackedInt32Array] = []
+	var visited := {}
+	var ids := PackedInt32Array([T.RAIL_BRIDGE, T.RAIL_BRIDGE_PYLON])
+	if not rail:
+		ids.clear()
+		for id in range(T.SUSPENSION_BRIDGE_1, T.RAIL_BRIDGE):
+			ids.append(id)
+	for index in map.city.building_indices(ids):
+		if visited.has(index) or not map.city.tile_flags[index] & Sc2TileFlags.WATER:
+			continue
+		var p := map.point(index)
+		var ports := CitySurfaceOcclusion._rail_ports(map.city, p) if rail else CityLifePaths.ports(map.city, p)
+		var direction := 1 if (ports & 10) == 10 else 2
+		if (ports & ((1 << direction) | (1 << ((direction + 2) % 4)))) != ((1 << direction) | (1 << ((direction + 2) % 4))):
+			continue
+		var banks := PackedInt32Array()
+		for d in [direction, (direction + 2) % 4]:
+			var last := index
+			var n := map.neighbor(last, d)
+			while n >= 0 and map.city.tile_flags[n] & Sc2TileFlags.WATER and map.city.buildings[n] in ids:
+				var next_position := map.point(n)
+				var next_ports := CitySurfaceOcclusion._rail_ports(map.city, next_position) if rail else CityLifePaths.ports(map.city, next_position)
+				if (next_ports & (1 << d)) == 0 or (next_ports & (1 << ((d + 2) % 4))) == 0:
+					break
+				visited[n] = true
+				last = n
+				n = map.neighbor(last, d)
+			if n < 0 or map.city.tile_flags[n] & Sc2TileFlags.WATER:
+				break
+			var shore := n
+			while n >= 0 and map.city.buildings[n] in ids:
+				last = n
+				n = map.neighbor(last, d)
+			if n >= 0:
+				var end := map.point(n)
+				var previous := map.point(last)
+				var next_ports := CitySurfaceOcclusion._rail_ports(map.city, end) if rail else CityLifePaths.ports(map.city, end)
+				var opposite: int = (d + 2) % 4
+				var connected := (next_ports & (1 << opposite)) != 0
+				if rail:
+					connected = connected and is_equal_approx(CitySurfaceOcclusion._rail_edge_height(map.city, previous, d),
+						CitySurfaceOcclusion._rail_edge_height(map.city, end, opposite))
+				else:
+					connected = connected and CityLifePaths.connected(map.city, previous, d)
+				if connected:
+					banks.append(shore)
+		if banks.size() == 2:
+			out.append(PackedInt32Array([index, banks[0], banks[1]]))
+	return out
+
+
+func _shore_near(index: int) -> int:
+	var shore := labels(SHORE)
+	var p := map.point(index)
+	for distance in range(4):
+		for dx in range(-distance, distance + 1):
+			var dy := distance - absi(dx)
+			for offset in [dy, -dy]:
+				var i := map.city.index_of(p.x + dx, p.y + offset)
+				if i >= 0 and shore[i] > 0:
+					return shore[i]
+	return 0
+
+
+func promenade() -> bool:
+	if map.counts[T.MARINA] == 0 or map.parks.is_empty() or map.counts[T.SEAPORT_WAREHOUSE] == 0:
+		return false
+	var port := map.sites([T.SEAPORT_WAREHOUSE])
+	var marina := map.sites([T.MARINA])
+	for i in marina:
+		var shore := -1
+		for j in port:
+			if distance(i, j) > 12:
+				continue
+			if shore == -1:
+				shore = _shore_near(i)
+			if shore == 0:
+				break
+			if _shore_near(j) != shore:
+				continue
+			for park in map.parks:
+				if distance(park, i) <= 12 and _shore_near(park) == shore:
+					return true
+	return false
+
+
+func quay() -> int:
+	if map.counts[T.SEAPORT_WAREHOUSE] < 3:
+		return 0
+	var counts := {}
+	for i in map.sites([T.SEAPORT_WAREHOUSE]):
+		var shore := _shore_near(i)
+		if shore > 0 and CityAchievementTransport.touches_network(map, i, "road"):
+			counts[shore] = int(counts.get(shore, 0)) + 1
+	var best := 0
+	for total: int in counts.values():
+		best = maxi(best, total)
+	return best
+
+
+func distance(a: int, b: int) -> int:
+	var delta := map.point(a) - map.point(b)
+	return absi(delta.x) + absi(delta.y)
+
+
+func green_link() -> int:
+	if map.homes.is_empty() or map.parks.size() + map.trees.size() < 50:
+		return 0
+	return NativeCityArrays.green_link(map.edge, map.homes, labels(GREEN), labels(HOMES))
