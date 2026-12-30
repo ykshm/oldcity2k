@@ -10,6 +10,7 @@ interface Exports extends WebAssembly.Exports {
   rs_error_len(): number;
   rs_graphics_decode(pointer: number, length: number): number;
   rs_graphics_derive(): number;
+  rs_animations_decode(pointer: number, length: number, first: number, count: number): number;
   rs_city_open(pointer: number, length: number, seed: number): number;
   rs_city_resume(pointer: number, length: number, state: number, stateLength: number, seed: number): number;
   rs_city_summary(pointer: number, length: number): number;
@@ -59,6 +60,14 @@ interface Exports extends WebAssembly.Exports {
   rs_can_undo(): number;
   rs_undo(): number;
   rs_query(x: number, y: number): number;
+  rs_turn(counterClockwise: number): number;
+  rs_signs(): number;
+  rs_sign(x: number, y: number): number;
+  rs_sign_set(x: number, y: number, text: number, textLength: number): number;
+  rs_name(x: number, y: number): number;
+  rs_name_set(x: number, y: number, text: number, textLength: number): number;
+  rs_stadium(x: number, y: number): number;
+  rs_stadium_team(x: number, y: number, team: number, name: number, nameLength: number): number;
   rs_numbers_ptr(): number;
   rs_numbers_len(): number;
   rs_view_width(view: number): number;
@@ -69,7 +78,8 @@ interface Exports extends WebAssembly.Exports {
   rs_view_sync(view: number, region: number, phase: number, vehicles: number): number;
   rs_regions_ptr(): number;
   rs_regions_len(): number;
-  rs_view_paint(view: number, x: number, y: number, width: number, height: number): number;
+  rs_view_animated(view: number, region: number, x: number, y: number, width: number, height: number): number;
+  rs_view_paint(view: number, x: number, y: number, width: number, height: number, frame: number): number;
   rs_pixels_ptr(): number;
   rs_pixels_len(): number;
   rs_tile_at(x: number, y: number): number;
@@ -438,6 +448,49 @@ export interface Query extends Record<(typeof QUERY)[number], number> {
   sounds: number[];
 }
 
+/** The frames of all animations in one second. */
+export const FRAMES_PER_SECOND = 8;
+
+/** The most characters of a sign, a facility name and a team name. */
+export const MOST_LETTERS = 23;
+
+/** A sign on the map. `left` and `top` are the middle of the tile's surface in large pixels. */
+export interface Sign extends Place {
+  label: number;
+  left: number;
+  top: number;
+  text: string;
+}
+
+/** Where a sign can stand: `reason` is 0, or the number of a refusal as in `Plan`. */
+export interface SignSite {
+  reason: number;
+  /** The label of the sign that stands there, or 0. */
+  label: number;
+  text: string;
+}
+
+export interface FacilityName {
+  label: number;
+  /** False with the first name, which the original gives in English. */
+  named: boolean;
+  text: string;
+}
+
+/** A stadium: whether it waits for its team, and for each of the five games
+ * whether a team is free, and its saved name. */
+export interface Stadium {
+  waits: boolean;
+  teams: { free: boolean; name: string }[];
+}
+
+export interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export class Engine {
   private readonly wasm: Exports;
 
@@ -470,6 +523,13 @@ export class Engine {
 
   deriveGraphics(): void {
     this.call(() => this.wasm.rs_graphics_derive());
+  }
+
+  /** Decode some animations of the bundle `animation.bin`, from number `first` on.
+   * Gives how many it has. Views, also open ones, then have all frames in `paint`. */
+  decodeAnimations(bundle: Bytes, first: number, count: number): number {
+    this.withBytes(bundle, (pointer, length) => this.wasm.rs_animations_decode(pointer, length, first, count));
+    return this.numbers()[0]!;
   }
 
   /** Open a city file. This closes all views. The same seed gives the same city history.
@@ -764,6 +824,76 @@ export class Engine {
     return { ...named(QUERY, values), sounds: values.slice(QUERY.length) };
   }
 
+  /** Turn the map a quarter turn. Every tile gets other coordinates, and an undo
+   * is no longer possible. Paint everything again. `turnedPlace` gives the new tile. */
+  turn(counterClockwise: boolean): void {
+    this.call(() => this.wasm.rs_turn(Number(counterClockwise)));
+  }
+
+  /** The signs, from the back of the map to the front. A view must be open. */
+  signs(): Sign[] {
+    this.call(() => this.wasm.rs_signs());
+    const values = this.numbers();
+    const signs: Sign[] = [];
+
+    for (let at = 0; at < values.length; ) {
+      const [label, x, y, left, top] = values.slice(at, at + 5) as [number, number, number, number, number];
+      const text = letters(values, at + 5);
+      signs.push({ label, x, y, left, top, text: text.text });
+      at = text.end;
+    }
+
+    return signs;
+  }
+
+  signAt(x: number, y: number): SignSite {
+    this.call(() => this.wasm.rs_sign(x, y));
+    const values = this.numbers();
+    return { reason: values[0]!, label: values[1]!, text: letters(values, 2).text };
+  }
+
+  /** Place a sign, change its text, or take it away with an empty text. Gives 0, or the number of a refusal. */
+  setSign(x: number, y: number, text: string): number {
+    this.withBytes(new TextEncoder().encode(text), (pointer, length) => this.wasm.rs_sign_set(x, y, pointer, length));
+    return this.numbers()[0]!;
+  }
+
+  /** The name of the facility on a tile, or null. */
+  facilityName(x: number, y: number): FacilityName | null {
+    this.call(() => this.wasm.rs_name(x, y));
+    const values = this.numbers();
+    return values[0] === 0 ? null : { label: values[0]!, named: values[1] === 1, text: letters(values, 2).text };
+  }
+
+  /** Name the facility on a tile. An empty text gives it its first name again. False without a facility. */
+  nameFacility(x: number, y: number, text: string): boolean {
+    this.withBytes(new TextEncoder().encode(text), (pointer, length) => this.wasm.rs_name_set(x, y, pointer, length));
+    return this.numbers()[0] === 1;
+  }
+
+  /** The stadium on a tile, or null. */
+  stadium(x: number, y: number): Stadium | null {
+    this.call(() => this.wasm.rs_stadium(x, y));
+    const values = this.numbers();
+    if (values.length === 0) return null;
+    const teams: Stadium['teams'] = [];
+
+    for (let at = 1; at < values.length; ) {
+      const name = letters(values, at + 1);
+      teams.push({ free: values[at] === 1, name: name.text });
+      at = name.end;
+    }
+
+    return { waits: values[0] === 1, teams };
+  }
+
+  /** Give the stadium on a tile a team: 0 football, 1 baseball, 2 soccer, 3 cricket, 4 rugby.
+   * False when it does not wait for one, or the team is not free. */
+  setTeam(x: number, y: number, team: number, name: string): boolean {
+    this.withBytes(new TextEncoder().encode(name), (pointer, length) => this.wasm.rs_stadium_team(x, y, team, pointer, length));
+    return this.numbers()[0] === 1;
+  }
+
   /** The pixels of the whole city in a view, open or not. */
   viewSize(view: View): { width: number; height: number } {
     return { width: this.wasm.rs_view_width(view), height: this.wasm.rs_view_height(view) };
@@ -793,9 +923,17 @@ export class Engine {
     return Array.from({ length: count }, (_, at) => [values[at * 2]!, values[at * 2 + 1]!]);
   }
 
-  /** Paint a rectangle of an open view. The image is valid until the next call into the engine. */
-  paint(view: View, x: number, y: number, width: number, height: number): ImageData {
-    this.call(() => this.wasm.rs_view_paint(view, x, y, width, height));
+  /** Where the animations change the picture of an open view inside a rectangle: at most
+   * one area for each region of `region` pixels, and inside that region. */
+  animated(view: View, region: number, { x, y, width, height }: Area): Area[] {
+    this.call(() => this.wasm.rs_view_animated(view, region, x, y, width, height));
+    return records(['x', 'y', 'width', 'height'], this.numbers());
+  }
+
+  /** Paint a rectangle of an open view, with frame `frame` of the animations. Frame 0 is the
+   * still picture. The image is valid until the next call into the engine. */
+  paint(view: View, x: number, y: number, width: number, height: number, frame = 0): ImageData {
+    this.call(() => this.wasm.rs_view_paint(view, x, y, width, height, frame));
     return this.pixels(width, height);
   }
 
@@ -890,6 +1028,17 @@ export class Engine {
     const bytes = new Uint8Array(this.wasm.memory.buffer, this.wasm.rs_error_ptr(), this.wasm.rs_error_len());
     return new TextDecoder().decode(bytes);
   }
+}
+
+/** Where a tile is after a quarter turn of a map of `edge` tiles. */
+export function turnedPlace({ x, y }: Place, edge: number, counterClockwise: boolean): Place {
+  return counterClockwise ? { x: y, y: edge - 1 - x } : { x: edge - 1 - y, y: x };
+}
+
+/** A text in the numbers: the count of its characters, then their codes. */
+function letters(values: number[], at: number): { text: string; end: number } {
+  const end = at + 1 + values[at]!;
+  return { text: String.fromCodePoint(...values.slice(at + 1, end)), end };
 }
 
 function named<Name extends string>(names: readonly Name[], values: number[]): Record<Name, number> {

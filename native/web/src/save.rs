@@ -4,6 +4,7 @@
 //! question, the random states, and the time of the day.
 
 use crate::emergency::Units;
+use crate::names::{MOST_LETTERS, Names};
 use sc2k_game::clock::DaySchedule;
 use sc2k_game::session::{Session, city_from_document};
 use sc2k_game::speed::SpeedState;
@@ -32,6 +33,7 @@ const STATE_MAGIC: u64 = u64::from_le_bytes(*b"RSSTATE1");
 const STATE_WORDS: usize = 3;
 /// More than one station on each tile of the map.
 const MOST_UNITS: i64 = ORIGINAL_EDGE as i64 * ORIGINAL_EDGE as i64;
+const MOST_LABELS: i64 = 256;
 const QUESTIONS: [&str; 4] = ["", "annual_budget", "military_proposal", "military_notice"];
 
 /// The document of a city file of the original game, or of this one. An error
@@ -83,9 +85,9 @@ pub fn summary(bytes: &[u8]) -> Result<Vec<f64>, String> {
 }
 
 /// The state of `session` beside the bytes of its city file.
-pub fn capture(session: &mut Session, units: &mut Units, city: &[u8]) -> Vec<u8> {
+pub fn capture(session: &mut Session, units: &mut Units, names: &mut Names, city: &[u8]) -> Vec<u8> {
     let mut words = Words::default();
-    exchange(session, units, &mut words);
+    exchange(session, units, names, &mut words);
     let mut bytes: Vec<u8> = [STATE_MAGIC, hash(city)]
         .into_iter()
         .chain(words.values.into_iter().map(|value| value as u64))
@@ -98,7 +100,7 @@ pub fn capture(session: &mut Session, units: &mut Units, city: &[u8]) -> Vec<u8>
 
 /// Give `session`, which just opened `city`, the state that `capture` made
 /// beside it. False, and no change, for a state of another file or version.
-pub fn restore(session: &mut Session, units: &mut Units, city: &[u8], state: &[u8]) -> bool {
+pub fn restore(session: &mut Session, units: &mut Units, names: &mut Names, city: &[u8], state: &[u8]) -> bool {
     let words: Vec<u64> = state
         .chunks_exact(8)
         .map(|word| u64::from_le_bytes(word.try_into().expect("eight bytes")))
@@ -121,7 +123,7 @@ pub fn restore(session: &mut Session, units: &mut Units, city: &[u8], state: &[u
         reads: true,
         at: 0,
     };
-    exchange(session, units, &mut words);
+    exchange(session, units, names, &mut words);
 
     true
 }
@@ -173,7 +175,7 @@ impl Words {
 /// a new page starts anew: the undo, the revisions, and the time of the traffic
 /// report, which counts on the clock of the old page. The patterns name every
 /// field, so a field that upstream adds stops the build here.
-fn exchange(session: &mut Session, units: &mut Units, words: &mut Words) {
+fn exchange(session: &mut Session, units: &mut Units, names: &mut Names, words: &mut Words) {
     let randoms = &mut session.randoms;
     words.int(&mut randoms.random.state);
     words.int(&mut randoms.lfsr.state);
@@ -312,4 +314,34 @@ fn exchange(session: &mut Session, units: &mut Units, words: &mut Words) {
             words.point(point);
         }
     }
+    exchange_names(session, names, words);
+}
+
+/// The texts that the city file cannot hold. A state without any has no words
+/// for them, as before they existed.
+fn exchange_names(session: &Session, names: &mut Names, words: &mut Words) {
+    let mut kept = if words.reads { Vec::new() } else { names.used(&session.city) };
+    let mut count = kept.len() as i64;
+
+    if !words.reads && kept.is_empty() {
+        return;
+    }
+
+    words.int(&mut count);
+    kept.resize_with(count.clamp(0, MOST_LABELS) as usize, Default::default);
+
+    for (label, text) in &mut kept {
+        words.int(label);
+        let mut letters: Vec<i64> = text.chars().map(|letter| i64::from(u32::from(letter))).collect();
+        let mut count = letters.len() as i64;
+        words.int(&mut count);
+        letters.resize(count.clamp(0, MOST_LETTERS as i64) as usize, 0);
+        letters.iter_mut().for_each(|letter| words.int(letter));
+        *text = letters
+            .iter()
+            .filter_map(|letter| char::from_u32(u32::try_from(*letter).ok()?))
+            .collect();
+    }
+
+    *names = Names::restore(kept.into_iter());
 }

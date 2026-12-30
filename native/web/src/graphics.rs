@@ -6,14 +6,16 @@
 //! and medium sizes are samples of the master.
 //!
 //! Only the parts of the format that the standalone pack uses are here. A pack
-//! with another part fails. Lightmaps and animation frames are not read: the
-//! first frame of each animation is its master image.
+//! with another part fails. Lightmaps are not read. The first frame of each
+//! animation is its master image; `Animations` holds the others, which the page
+//! can load later.
 
 use sc2k_assets::packs::graphics::{GraphicsPack, SpriteImage};
 use sc2k_assets::packs::hd::{HdPack, HdSprite, Image};
 use sc2k_formats::json::{self, Object, Value};
 use sc2k_formats::png;
 use sc2k_view::art::CityArt;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 const PALETTE_EDGE: u32 = 16;
@@ -40,13 +42,124 @@ pub struct Masters {
     pub masters: Vec<Master>,
 }
 
-/// Decode the palette and every master. `file` gives the bytes of a pack path.
-pub fn decode<'a>(file: impl Fn(&str) -> Option<&'a [u8]>) -> Result<Masters, String> {
+/// The frames of all animations show for the same time.
+pub const FRAMES_PER_SECOND: i64 = 8;
+const MOST_FRAMES: usize = 32;
+
+/// The frames of an animated master.
+#[derive(Clone, Debug)]
+pub struct Animation {
+    pub frames: Vec<Image>,
+    /// The columns and rows in which the frames differ: x, y, width and height.
+    pub changes: [i32; 4],
+}
+
+/// The animations by the ID of the master, 1000 through 1499.
+pub type Animations = HashMap<i64, Arc<Animation>>;
+
+fn manifest<'a>(file: &impl Fn(&str) -> Option<&'a [u8]>) -> Result<Object, String> {
     let text = file("pack.json").ok_or("Missing pack.json")?;
     let text = std::str::from_utf8(text).map_err(|_| "pack.json is not UTF-8")?;
-    let Ok(Value::Object(manifest)) = json::parse(text) else {
-        return Err("pack.json must contain a JSON object".into());
-    };
+
+    match json::parse(text) {
+        Ok(Value::Object(manifest)) => Ok(manifest),
+        _ => Err("pack.json must contain a JSON object".into()),
+    }
+}
+
+fn read_image<'a>(file: &impl Fn(&str) -> Option<&'a [u8]>, path: &str) -> Result<Image, String> {
+    let bytes = file(path).ok_or_else(|| format!("Missing {path}"))?;
+    let decoded = png::decode_rgba(bytes).map_err(|error| format!("{path}: {error}"))?;
+
+    Ok(Image {
+        width: decoded.width,
+        height: decoded.height,
+        pixels: decoded.pixels,
+    })
+}
+
+fn master_id(record: &Object) -> i64 {
+    record.get("id").and_then(Value::as_whole).unwrap_or(-1.0) as i64
+}
+
+/// Decode `count` animations of the pack from number `first` on, into `into`.
+/// Gives how many the pack has. As MasterFrameAnimation, for the parts of the
+/// format that the standalone pack uses.
+pub fn decode_animations<'a>(
+    file: impl Fn(&str) -> Option<&'a [u8]>,
+    first: usize,
+    count: usize,
+    into: &mut Animations,
+) -> Result<usize, String> {
+    let manifest = manifest(&file)?;
+    let records: Vec<(i64, &Object)> = manifest
+        .get("master_sprites")
+        .and_then(Value::as_array)
+        .ok_or("The pack has no master sprites")?
+        .iter()
+        .filter_map(Value::as_object)
+        .filter_map(|record| Some((master_id(record), record.get("animation")?.as_object()?)))
+        .collect();
+
+    for (id, spec) in records.iter().skip(first).take(count) {
+        let fail = |text: &str| format!("Sprite {id}: {text}");
+
+        if spec.get("fps").and_then(Value::as_whole) != Some(FRAMES_PER_SECOND as f64)
+            || ["durations_ms", "playback"].iter().any(|field| spec.contains(field))
+        {
+            return Err(fail("the timing of the animation is not supported"));
+        }
+
+        let paths = spec.get("frames").and_then(Value::as_array).unwrap_or_default();
+        let frames = paths
+            .iter()
+            .map(|path| read_image(&file, path.as_str().unwrap_or_default()))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        if !(2..=MOST_FRAMES).contains(&frames.len())
+            || frames
+                .iter()
+                .any(|frame| (frame.width, frame.height) != (frames[0].width, frames[0].height))
+        {
+            return Err(fail("the frames differ in size, or their number is wrong"));
+        }
+
+        let changes = changes(&frames);
+        into.insert(*id, Arc::new(Animation { frames, changes }));
+    }
+
+    Ok(records.len())
+}
+
+/// The rectangle of the pixels that are not the same in all frames.
+fn changes(frames: &[Image]) -> [i32; 4] {
+    let width = frames[0].width.max(1) as usize;
+    let (mut left, mut right, mut top, mut bottom) = (usize::MAX, 0, usize::MAX, 0);
+
+    for frame in &frames[1..] {
+        for (at, _) in frames[0]
+            .pixels
+            .chunks_exact(4)
+            .zip(frame.pixels.chunks_exact(4))
+            .enumerate()
+            .filter(|(_, (a, b))| a != b)
+        {
+            let (x, y) = (at % width, at / width);
+            (left, right) = (left.min(x), right.max(x + 1));
+            (top, bottom) = (top.min(y), bottom.max(y + 1));
+        }
+    }
+
+    if right == 0 {
+        [0; 4]
+    } else {
+        [left, top, right - left, bottom - top].map(|side| side as i32)
+    }
+}
+
+/// Decode the palette and every master. `file` gives the bytes of a pack path.
+pub fn decode<'a>(file: impl Fn(&str) -> Option<&'a [u8]>) -> Result<Masters, String> {
+    let manifest = manifest(&file)?;
     let word = |key: &str| manifest.get(key).and_then(Value::as_str);
     let whole = |key: &str| manifest.get(key).and_then(Value::as_whole);
 
@@ -59,17 +172,7 @@ pub fn decode<'a>(file: impl Fn(&str) -> Option<&'a [u8]>) -> Result<Masters, St
         return Err("Unsupported graphics pack format or version".into());
     }
 
-    let image = |path: &str| -> Result<Image, String> {
-        let bytes = file(path).ok_or_else(|| format!("Missing {path}"))?;
-        let decoded = png::decode_rgba(bytes).map_err(|error| format!("{path}: {error}"))?;
-
-        Ok(Image {
-            width: decoded.width,
-            height: decoded.height,
-            pixels: decoded.pixels,
-        })
-    };
-
+    let image = |path: &str| read_image(&file, path);
     let colors = image(word("palette").ok_or("The pack has no palette")?)?;
 
     if (colors.width, colors.height) != (PALETTE_EDGE, PALETTE_EDGE) {
@@ -105,7 +208,7 @@ pub fn decode<'a>(file: impl Fn(&str) -> Option<&'a [u8]>) -> Result<Masters, St
 }
 
 fn decode_master(record: &Object, semantics: Option<&Object>, image: &impl Fn(&str) -> Result<Image, String>) -> Result<Master, String> {
-    let id = record.get("id").and_then(Value::as_whole).unwrap_or(-1.0) as i64;
+    let id = master_id(record);
 
     if !(FIRST_MASTER..FIRST_MASTER + VIEW_SPRITES).contains(&id) {
         return Err("Sprite id must be 1000 through 1499".into());

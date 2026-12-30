@@ -1,14 +1,16 @@
 //! The WebAssembly side of the web version. It reads only bytes in memory:
 //! `graphics` loads a standalone (RGBA) graphics pack, `screen` paints the city
-//! for the page and finds what changed, `game` runs the simulation, `painter`
+//! for the page and finds what changed, `compositor` makes its pixels and plays
+//! the animations, `game` runs the simulation, `painter`
 //! holds the painter settings and the image export, `tools` plans and makes the
 //! edits of the player, `query` describes a tile, `finance`, `statistics` and
 //! `data_map` hold what the windows of the city show, `emergency` starts
-//! disasters and sends units, `events` keeps what happened for the page, `save`
+//! disasters and sends units, `names` keeps the texts of the player, `events` keeps what happened for the page, `save`
 //! reads and resumes saved cities, `founding` makes new ones, `bundle` reads the packed files of the web build, and `exports` holds
 //! the C functions that TypeScript calls.
 
 pub mod bundle;
+pub mod compositor;
 pub mod data_map;
 pub mod emergency;
 pub mod events;
@@ -18,6 +20,7 @@ pub mod finance;
 pub mod founding;
 pub mod game;
 pub mod graphics;
+pub mod names;
 pub mod painter;
 pub mod query;
 pub mod save;

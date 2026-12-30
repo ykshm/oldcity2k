@@ -125,7 +125,7 @@ fn run(arguments: &[String], events: bool) -> Result<(), String> {
 
             for [column, row] in regions(&rects, edge, (screen.width, screen.height)) {
                 let started = Instant::now();
-                screen.paint(Rect::new(column * edge, row * edge, edge, edge))?;
+                screen.paint(Rect::new(column * edge, row * edge, edge, edge), 0)?;
                 repaints.push(milliseconds(started));
             }
         }
@@ -178,7 +178,7 @@ fn paint_all(screen: &mut Screen, edge: i32) -> Result<Vec<f64>, String> {
     for y in (0..screen.height).step_by(edge as usize) {
         for x in (0..screen.width).step_by(edge as usize) {
             let started = Instant::now();
-            screen.paint(Rect::new(x, y, edge, edge))?;
+            screen.paint(Rect::new(x, y, edge, edge), 0)?;
             times.push(milliseconds(started));
         }
     }

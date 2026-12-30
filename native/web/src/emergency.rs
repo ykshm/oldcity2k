@@ -14,6 +14,7 @@ use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::things;
 use sc2k_sim::sim::tools::commands::dispatch::{self, TYPE_BY_SUBTOOL};
 use sc2k_sim::sim::tools::ids::group;
+use sc2k_sim::sim::tools::rotation::rotate_point;
 use sc2k_sim::sim::tools::sounds;
 use sc2k_sim::sim::value::Value;
 
@@ -30,6 +31,15 @@ pub struct Units {
     pub last: [i64; 3],
     /// The number and the tile of the units of each type.
     pub sent: [Vec<(i64, Vec2i)>; 3],
+}
+
+impl Units {
+    /// Turn the tiles with the map.
+    pub fn turn(&mut self, edge: i64, counter_clockwise: bool) {
+        for (_, point) in self.sent.iter_mut().flatten() {
+            *point = rotate_point(*point, edge, counter_clockwise);
+        }
+    }
 }
 
 /// The running disaster, its counters, and the units: `STATUS_VALUES` numbers,

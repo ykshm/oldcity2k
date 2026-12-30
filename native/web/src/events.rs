@@ -11,6 +11,7 @@ use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, MONTHS_PER_YEAR};
 use sc2k_sim::sim::ids::sc2microsim_layout;
 use sc2k_sim::sim::overlay;
+use sc2k_sim::sim::tools::rotation::rotate_point;
 use sc2k_sim::sim::value::Value;
 use std::collections::VecDeque;
 
@@ -60,6 +61,17 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Where the values hold the x of a tile, which its y follows.
+    fn place(self) -> Option<usize> {
+        match self {
+            Self::Center => Some(0),
+            Self::DisasterStart => Some(1),
+            Self::News => Some(2),
+            Self::Sound => Some(3),
+            _ => None,
+        }
+    }
+
     /// True for an event that means nothing later.
     fn passes(self) -> bool {
         matches!(self, Self::Sound | Self::Effect | Self::Center)
@@ -92,6 +104,19 @@ impl Events {
         }
 
         self.waiting.push_back(Event { kind, day, values });
+    }
+
+    /// Turn the tiles of the waiting events with the map. The effects go: their
+    /// pictures stand on the screen as it was.
+    pub fn turn(&mut self, edge: i64, counter_clockwise: bool) {
+        self.waiting.retain(|event| event.kind != Kind::Effect);
+
+        for event in &mut self.waiting {
+            if let Some(at) = event.kind.place() {
+                let point = rotate_point(Vec2i::new(event.values[at], event.values[at + 1]), edge, counter_clockwise);
+                (event.values[at], event.values[at + 1]) = (point.x, point.y);
+            }
+        }
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Event> {

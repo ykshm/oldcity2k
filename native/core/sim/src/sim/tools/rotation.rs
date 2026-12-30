@@ -46,7 +46,7 @@ pub fn rotate(city: &mut City, counter_clockwise: bool) -> RotationResult {
     ];
 
     // The grids are independent, so they turn at the same time.
-    let rotated = std::thread::scope(|scope| {
+    let rotated = threads::scope(|scope| {
         let altitude = scope.spawn(|| rotate_grid(&city.altm.data, map_edge, 2, counter_clockwise));
         let terrain = scope.spawn(|| rotate_byte_grid(&city.xter.data, map_edge, counter_clockwise, &terrain_table));
         let buildings = scope.spawn(|| rotate_byte_grid(&city.xbld.data, map_edge, counter_clockwise, &surface_table));
@@ -647,6 +647,32 @@ fn rotate_pair(data: &mut [u8], index: i64, counter_clockwise: bool, edge: i64) 
     } else {
         things::write(data, index, edge - old_y);
         things::write(data, index + 1, old_x);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+use std::thread as threads;
+
+/// A browser module has one thread, so there each grid turns after the other.
+#[cfg(target_arch = "wasm32")]
+mod threads {
+    pub struct Scope;
+    pub struct Done<T>(T);
+
+    pub fn scope<T>(run: impl FnOnce(&Scope) -> T) -> T {
+        run(&Scope)
+    }
+
+    impl Scope {
+        pub fn spawn<T>(&self, run: impl FnOnce() -> T) -> Done<T> {
+            Done(run())
+        }
+    }
+
+    impl<T> Done<T> {
+        pub fn join(self) -> Result<T, std::convert::Infallible> {
+            Ok(self.0)
+        }
     }
 }
 

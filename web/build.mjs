@@ -43,12 +43,12 @@ function buildModule() {
 }
 
 // The format of native/web/src/bundle.rs.
-function pack(output, folders, files = []) {
+function pack(output, folders, files = [], wanted = () => true) {
   const names = [
     ...files,
     ...folders.flatMap((folder) =>
       readdirSync(join(GRAPHICS, folder), { recursive: true })
-        .filter((name) => name.endsWith('.png'))
+        .filter((name) => name.endsWith('.png') && wanted(folder, name))
         .map((name) => `${folder}/${name.replaceAll('\\', '/')}`)
         .sort(),
     ),
@@ -172,8 +172,11 @@ mkdirSync(join(DIST, 'fonts'));
 for (const style of ['Regular', 'Bold']) cpSync(join(WEB, `src/fonts/PixelMplus12-OldCity-${style}.woff2`), join(DIST, `fonts/PixelMplus12-OldCity-${style}.woff2`));
 cpSync(join(WEB, 'src/fonts/PixelMplus-LICENSE.txt'), join(DIST, 'licenses/PixelMplus-LICENSE.txt'));
 pack('graphics.bin', ['masters', 'semantics'], ['pack.json', 'palette.png']);
-// no code reads these yet: animation frames, lightmaps, and interface images
-pack('graphics-extra.bin', ['animation', 'lights', 'ui']);
+// the frames of the animations, which the page can load after the first picture
+const isFrame = (folder, name) => folder === 'animation' && !name.endsWith('-light.png');
+pack('animation.bin', ['animation'], ['pack.json'], isFrame);
+// no code reads these yet: lightmaps, and interface images
+pack('graphics-extra.bin', ['animation', 'lights', 'ui'], [], (folder, name) => !isFrame(folder, name));
 convertSounds();
 cpSync(join(ROOT, 'LICENSE'), join(DIST, 'licenses/LICENSE.txt'));
 // as .txt, so that every browser shows it

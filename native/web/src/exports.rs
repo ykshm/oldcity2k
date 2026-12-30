@@ -10,7 +10,8 @@ use crate::data_map;
 use crate::finance::{self, Rates};
 use crate::founding::{Draft, Terrain};
 use crate::game::Game;
-use crate::graphics::{self, Masters};
+use crate::graphics::{self, Animations, Masters};
+use crate::names;
 use crate::painter::{Painter, Use};
 use crate::save;
 use crate::screen::{self, Screen};
@@ -22,11 +23,13 @@ use sc2k_sim::sim::new_city::city_of;
 use sc2k_view::art::CityArt;
 use sc2k_view::{geometry, picking};
 use std::cell::RefCell;
+use std::sync::Arc;
 
 #[derive(Default)]
 struct State {
     masters: Option<Masters>,
     art: Option<CityArt>,
+    animations: Arc<Animations>,
     game: Option<Game>,
     /// The terrain of a new city that did not start.
     draft: Option<Draft>,
@@ -157,6 +160,31 @@ pub extern "C" fn rs_graphics_derive() -> i32 {
     run(|state| {
         let masters = state.masters.take().ok_or("The graphics are not decoded")?;
         state.art = Some(masters.into_art());
+
+        Ok(())
+    })
+}
+
+/// Decode `count` animations of an animation bundle from number `first` on.
+/// The number is how many it has. All graphics sizes play them from then on.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_animations_decode(ptr: *const u8, len: usize, first: usize, count: usize) -> i32 {
+    // SAFETY: the caller promises the range.
+    let bytes = unsafe { input(ptr, len) };
+
+    run(|state| {
+        let files = crate::bundle::read(bytes)?;
+        let mut animations = Animations::clone(&state.animations);
+        let all = graphics::decode_animations(|path| files.get(path).copied(), first, count, &mut animations)?;
+        state.animations = Arc::new(animations);
+        state.numbers = vec![all as f64];
+
+        for screen in state.screens.iter_mut().flatten() {
+            screen.animate(state.animations.clone());
+        }
 
         Ok(())
     })
@@ -754,6 +782,150 @@ pub extern "C" fn rs_query(x: i32, y: i32) -> i32 {
     })
 }
 
+/// Put the signs of the city in the numbers: for each its label, its tile, the
+/// middle of the surface of the tile in the large view, and its text.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_signs() -> i32 {
+    run(|state| {
+        let game = state.game.as_ref().ok_or("No city is open")?;
+        let screen = state.screens.iter().flatten().next().ok_or("No graphics size is open")?;
+        let mut numbers = Vec::new();
+
+        for sign in names::signs(&game.session.city, &game.names) {
+            let corners = picking::surface_polygon(screen.surface(), sign.point.x as i32, sign.point.y as i32);
+            let middle = corners
+                .iter()
+                .fold((0.0, 0.0), |sum, corner| (sum.0 + corner.0 / 4.0, sum.1 + corner.1 / 4.0));
+            numbers.extend([sign.label, sign.point.x, sign.point.y].map(|value| value as f64));
+            numbers.extend([middle.0, middle.1]);
+            numbers.extend(names::codes(&sign.text));
+        }
+
+        state.numbers = numbers;
+
+        Ok(())
+    })
+}
+
+/// The reason why no sign can stand on a tile, or 0; the label of the sign that
+/// stands there, or 0; and its text.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_sign(x: i32, y: i32) -> i32 {
+    run(|state| {
+        let game = state.game()?;
+        let (city, point) = (&game.session.city, Vec2i::new(x.into(), y.into()));
+        let (reason, label) = names::sign_site(city, point);
+        let text = if label == 0 { String::new() } else { game.names.text(city, label) };
+        state.numbers = vec![f64::from(reason as i32), label as f64];
+        state.numbers.extend(names::codes(&text));
+
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+unsafe fn input_text<'a>(ptr: *const u8, len: usize) -> std::borrow::Cow<'a, str> {
+    // SAFETY: the caller promises the range.
+    String::from_utf8_lossy(unsafe { input(ptr, len) })
+}
+
+/// Place a sign, change its UTF-8 text, or take it away with an empty text. The
+/// numbers are the reason of a refusal or 0, and the label.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_sign_set(x: i32, y: i32, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: the caller promises the range.
+    let text = unsafe { input_text(ptr, len) };
+
+    run(|state| {
+        let (city, names) = state.game()?.edit_names();
+        let (reason, label) = names::set_sign(city, names, Vec2i::new(x.into(), y.into()), &text)?;
+        state.numbers = vec![f64::from(reason as i32), label as f64];
+
+        Ok(())
+    })
+}
+
+/// The label of the facility on a tile, or 0 without one; 1 when the player
+/// named it; and its name.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_name(x: i32, y: i32) -> i32 {
+    run(|state| {
+        let game = state.game()?;
+        let found = names::facility_name(&game.session.city, &game.names, Vec2i::new(x.into(), y.into()));
+        let (label, named, text) = found.unwrap_or_default();
+        state.numbers = vec![label as f64, f64::from(u8::from(named))];
+        state.numbers.extend(names::codes(&text));
+
+        Ok(())
+    })
+}
+
+/// Name the facility on a tile. An empty text gives it its first name again.
+/// The number is 1, or 0 without a facility.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_name_set(x: i32, y: i32, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: the caller promises the range.
+    let text = unsafe { input_text(ptr, len) };
+
+    run(|state| {
+        let (city, names) = state.game()?.edit_names();
+        let named = names::name_facility(city, names, Vec2i::new(x.into(), y.into()), &text)?;
+        state.numbers = vec![f64::from(u8::from(named))];
+
+        Ok(())
+    })
+}
+
+/// The stadium on a tile: 1 when it waits for its team, then for each of the
+/// five games 1 when it is free, and the saved name of the team. No numbers
+/// without a stadium.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_stadium(x: i32, y: i32) -> i32 {
+    run(|state| {
+        let game = state.game()?;
+        let mut numbers = Vec::new();
+
+        if let Some((waits, teams)) = names::stadium(&game.session.city, &game.names, Vec2i::new(x.into(), y.into())) {
+            numbers.push(f64::from(u8::from(waits)));
+
+            for (free, name) in teams {
+                numbers.push(f64::from(u8::from(free)));
+                numbers.extend(names::codes(&name));
+            }
+        }
+
+        state.numbers = numbers;
+
+        Ok(())
+    })
+}
+
+/// Give the stadium on a tile a team of the game `team`, 0 through 4. The
+/// number is 1, or 0 when it cannot be.
+///
+/// # Safety
+/// `ptr` and `len` must name initialized bytes in linear memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rs_stadium_team(x: i32, y: i32, team: i32, ptr: *const u8, len: usize) -> i32 {
+    // SAFETY: the caller promises the range.
+    let name = unsafe { input_text(ptr, len) };
+
+    run(|state| {
+        let (city, names) = state.game()?.edit_names();
+        let given = names::set_team(city, names, Vec2i::new(x.into(), y.into()), team.into(), &name)?;
+        state.numbers = vec![f64::from(u8::from(given))];
+
+        Ok(())
+    })
+}
+
 /// The f64 values of the last `rs_status`, `rs_city_center` or `rs_tile_corners`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_numbers_ptr() -> *const f64 {
@@ -783,13 +955,31 @@ fn view_size(view: usize) -> (i32, i32) {
     })
 }
 
+/// Turn the map a quarter turn: counterclockwise with 1, or clockwise with 0.
+/// The open graphics sizes show it; the page paints everything again.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_turn(counter_clockwise: i32) -> i32 {
+    run(|state| {
+        state.game()?.turn(counter_clockwise != 0)?;
+
+        for screen in state.screens.iter_mut().flatten() {
+            let game = state.game.as_ref().ok_or("No city is open")?;
+            let art = state.art.as_ref().ok_or("No graphics are loaded")?;
+            screen.turn(&game.session.city, art)?;
+        }
+
+        Ok(())
+    })
+}
+
 /// Prepare to paint the city as it is now in graphics size `view`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_view_open(view: usize) -> i32 {
     run(|state| {
         let game = state.game.as_ref().ok_or("No city is open")?;
         let art = state.art.as_ref().ok_or("No graphics are loaded")?;
-        let screen = Screen::new(&game.session.city, art, view, state.underground)?;
+        let mut screen = Screen::new(&game.session.city, art, view, state.underground)?;
+        screen.animate(state.animations.clone());
         state.screens[view] = Some(screen);
 
         Ok(())
@@ -860,13 +1050,36 @@ pub extern "C" fn rs_regions_len() -> usize {
     STATE.with_borrow(|state| state.regions.len())
 }
 
-/// Paint a rectangle of an open graphics size. `rs_pixels_ptr` gives the RGBA pixels.
+/// Where the picture of an open graphics size changes from frame to frame
+/// inside a rectangle: x, y, width and height of at most one rectangle for each
+/// region of `region` by `region` pixels, in the numbers.
 #[unsafe(no_mangle)]
-pub extern "C" fn rs_view_paint(view: usize, x: i32, y: i32, width: i32, height: i32) -> i32 {
+pub extern "C" fn rs_view_animated(view: usize, region: i32, x: i32, y: i32, width: i32, height: i32) -> i32 {
+    run(|state| {
+        if region < 1 {
+            return Err("The region size must be positive".into());
+        }
+
+        state.numbers = state
+            .screen(view)?
+            .animated(Rect::new(x, y, width, height), region)
+            .iter()
+            .flat_map(|rect| [rect.x, rect.y, rect.w, rect.h])
+            .map(f64::from)
+            .collect();
+
+        Ok(())
+    })
+}
+
+/// Paint a rectangle of an open graphics size, with frame `frame` of the
+/// animations. `rs_pixels_ptr` gives the RGBA pixels.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_view_paint(view: usize, x: i32, y: i32, width: i32, height: i32, frame: i32) -> i32 {
     run(|state| {
         // free the previous pixels first, so two pictures are never in memory
         state.pixels = Vec::new();
-        state.pixels = state.screen(view)?.paint(Rect::new(x, y, width, height))?;
+        state.pixels = state.screen(view)?.paint(Rect::new(x, y, width, height), frame.into())?;
 
         Ok(())
     })

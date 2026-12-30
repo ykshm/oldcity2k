@@ -29,6 +29,10 @@ path = "src/bin/play_city.rs"
 name = "manage_city"
 path = "src/bin/manage_city.rs"
 
+[[bin]]
+name = "turn_city"
+path = "src/bin/turn_city.rs"
+
 [dependencies]
 sc2k_formats = { path = "../core/formats" }
 sc2k_assets = { path = "../core/assets" }

@@ -1,7 +1,10 @@
 //! The city on the screen, in one graphics size: any rectangle in full color,
 //! and the rectangles that changed since the last look at the simulation. The
-//! page keeps the painted pixels.
+//! page keeps the painted pixels. It names the frame of the animations with each
+//! paint, and asks where animations show.
 
+use crate::compositor::Compositor;
+use crate::graphics::Animations;
 use crate::painter::{self, ALL_ALTITUDES, BACKGROUND, UNDERGROUND_BACKGROUND, Use};
 use sc2k_render::{Builder, City as PainterCity, Draw, Rect};
 use sc2k_sim::sim::city::City;
@@ -14,6 +17,7 @@ use sc2k_view::moving::{marker_cells, moving_draws, things_of};
 use sc2k_view::snapshot::painter_city;
 use sc2k_view::sync::sync;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// The widest building, in tiles.
 const WIDEST_BUILDING: i32 = 4;
@@ -41,6 +45,9 @@ pub struct Screen {
     drawn: Vec<Vec<Drawn>>,
     /// The maps with dry water beds, which the underground view shows.
     beds: Option<PainterCity>,
+    compositor: Compositor,
+    /// What changes from frame to frame, or `None` when the draws changed since.
+    animated: Option<Vec<Rect>>,
 }
 
 impl Screen {
@@ -69,6 +76,8 @@ impl Screen {
             altitude_bytes,
             drawn: Vec::new(),
             beds: None,
+            compositor: Compositor::default(),
+            animated: None,
         };
         screen.show(city, art, underground)?;
 
@@ -90,8 +99,69 @@ impl Screen {
         self.drawn = (0..self.builder.city.altitude.len())
             .map(|cell| self.tile(cell))
             .collect::<Result<_, _>>()?;
+        self.animated = None;
 
         Ok(())
+    }
+
+    /// Show another turn of the city, whose maps all changed.
+    pub fn turn(&mut self, city: &City, art: &CityArt) -> Result<(), String> {
+        self.builder.city = painter_city(city, ALL_ALTITUDES);
+        self.show(city, art, self.beds.is_some())
+    }
+
+    /// Show the frames of these animations from now on, instead of their first.
+    pub fn animate(&mut self, animations: Arc<Animations>) {
+        self.compositor.animate(animations);
+        self.animated = None;
+    }
+
+    /// Where the picture changes from frame to frame inside `area`: at most one
+    /// rectangle for each region of `edge` pixels, and inside that region.
+    pub fn animated(&mut self, area: Rect, edge: i32) -> Vec<Rect> {
+        let Self {
+            builder,
+            drawn,
+            compositor,
+            animated,
+            ..
+        } = self;
+        let rects = animated.get_or_insert_with(|| {
+            drawn
+                .iter()
+                .flatten()
+                .filter(|draw| !draw.shadow)
+                .filter_map(|draw| compositor.changes(&builder.sprites, draw.image, draw.rect))
+                .collect()
+        });
+        let area = area.clip(Rect::new(0, 0, self.width, self.height));
+
+        if !area.area() {
+            return Vec::new();
+        }
+
+        let (left, top) = (area.x / edge, area.y / edge);
+        let columns = (area.x + area.w - 1) / edge - left + 1;
+        let rows = (area.y + area.h - 1) / edge - top + 1;
+        // the least and the greatest x and y
+        let mut found: Vec<Option<[i32; 4]>> = vec![None; (columns * rows) as usize];
+
+        for rect in rects.iter().map(|rect| rect.clip(area)).filter(|rect| rect.area()) {
+            for row in rect.y / edge..=(rect.y + rect.h - 1) / edge {
+                for column in rect.x / edge..=(rect.x + rect.w - 1) / edge {
+                    let part = rect.clip(Rect::new(column * edge, row * edge, edge, edge));
+                    let slot = &mut found[((row - top) * columns + column - left) as usize];
+                    let [x0, y0, x1, y1] = slot.unwrap_or([i32::MAX, i32::MAX, 0, 0]);
+                    *slot = Some([x0.min(part.x), y0.min(part.y), x1.max(part.x + part.w), y1.max(part.y + part.h)]);
+                }
+            }
+        }
+
+        found
+            .into_iter()
+            .flatten()
+            .map(|[x0, y0, x1, y1]| Rect::new(x0, y0, x1 - x0, y1 - y0))
+            .collect()
     }
 
     /// The maps of the surface that shows, for the tile under a point.
@@ -100,15 +170,15 @@ impl Screen {
     }
 
     /// The RGBA pixels of a rectangle of the picture. Pixels outside the
-    /// picture have the background color.
-    pub fn paint(&mut self, bounds: Rect) -> Result<Vec<u8>, String> {
+    /// picture have the background color. `frame` is the frame of the animations.
+    pub fn paint(&mut self, bounds: Rect, frame: i64) -> Result<Vec<u8>, String> {
         if !bounds.area() {
             return Err("The rectangle is empty".into());
         }
 
         let background = if self.beds.is_some() { UNDERGROUND_BACKGROUND } else { BACKGROUND };
 
-        Ok(self.builder.raster_artwork(bounds, background, 1, 0)?.0)
+        self.compositor.paint(&mut self.builder, bounds, background, frame)
     }
 
     /// Take the maps and moving objects of `city`. Gives the rectangles whose
@@ -175,6 +245,10 @@ impl Screen {
                 .iter()
                 .chain(&now[same_start..now.len() - same_end]);
             rects.extend(differing.map(|draw| draw.rect));
+        }
+
+        if !rects.is_empty() {
+            self.animated = None;
         }
 
         Ok(rects)

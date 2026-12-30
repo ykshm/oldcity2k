@@ -4,6 +4,7 @@
 use crate::emergency::{self, Units};
 use crate::events::{self, Events, Kind};
 use crate::finance::{self, Rates};
+use crate::names::Names;
 use crate::painter::ALL_ALTITUDES;
 use crate::query;
 use crate::save;
@@ -11,12 +12,14 @@ use crate::tools::{self, Connection, Plan, Request, State};
 use sc2k_game::session::Session;
 use sc2k_game::speed::{AFRICAN_SWALLOW, PAUSED};
 use sc2k_game::values::{ints, items};
+use sc2k_sim::sim::city::City;
 use sc2k_sim::sim::economy::{BANKRUPTCY_LIMIT, budget};
-use sc2k_sim::sim::geom::Vec2i;
+use sc2k_sim::sim::geom::{Rect2i, Vec2i};
 use sc2k_sim::sim::ids::building_tile_ids::DEVELOPED_FIRST;
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, DAYS_PER_YEAR};
 use sc2k_sim::sim::ids::sc2misc_layout;
 use sc2k_sim::sim::overlay;
+use sc2k_sim::sim::tools::rotation::rotate_point;
 use sc2k_sim::sim::value::ToValue;
 use sc2k_view::snapshot::painter_city;
 use std::path::PathBuf;
@@ -37,6 +40,7 @@ pub struct Game {
     steps: [usize; 3],
     last_build: Option<LastBuild>,
     units: Units,
+    pub names: Names,
     /// The tools and whether the city has them, as the page last heard.
     tools: Vec<(i64, bool)>,
 }
@@ -66,6 +70,7 @@ impl Game {
             steps: [0; 3],
             last_build: None,
             units: Units::default(),
+            names: Names::default(),
         }
     }
 
@@ -73,7 +78,7 @@ impl Game {
     /// of another file leaves the city as `open` makes it, and gives false.
     pub fn resume(bytes: &[u8], state: &[u8], seed: i64) -> Result<(Self, bool), String> {
         let mut game = Self::open(bytes, seed)?;
-        let restored = save::restore(&mut game.session, &mut game.units, bytes, state);
+        let restored = save::restore(&mut game.session, &mut game.units, &mut game.names, bytes, state);
         game.tools = tools::available(&game.session);
 
         Ok((game, restored))
@@ -189,6 +194,36 @@ impl Game {
         self.session.revision += 1;
         self.session.map_revision += 1;
         self.last_build = None;
+    }
+
+    /// Turn the map a quarter turn, as the buttons of the original do. Every
+    /// tile gets other coordinates, and the city file keeps the turned map.
+    pub fn turn(&mut self, counter_clockwise: bool) -> Result<(), String> {
+        self.session.rotate(counter_clockwise)?;
+        self.last_build = None;
+        let edge = self.session.city.map_size;
+        self.events.turn(edge, counter_clockwise);
+        self.units.turn(edge, counter_clockwise);
+        // the engine turns its other tiles itself
+        let site = &mut self.session.engine.pending_military_site;
+
+        if site.has_area() {
+            let last = site.end() - Vec2i::new(1, 1);
+            let [a, b] = [site.position, last].map(|corner| rotate_point(corner, edge, counter_clockwise));
+            *site = Rect2i {
+                position: Vec2i::new(a.x.min(b.x), a.y.min(b.y)),
+                size: Vec2i::new(site.size.y, site.size.x),
+            };
+        }
+
+        Ok(())
+    }
+
+    /// The city and the texts of the player, to change them.
+    pub fn edit_names(&mut self) -> (&mut City, &mut Names) {
+        self.changed();
+
+        (&mut self.session.city, &mut self.names)
     }
 
     /// Set the taxes and the fundings, which count from the next month on.
@@ -403,7 +438,7 @@ impl Game {
 
     /// What `resume` needs beside `city`, the bytes of the last `save`.
     pub fn save_state(&mut self, city: &[u8]) -> Vec<u8> {
-        save::capture(&mut self.session, &mut self.units, city)
+        save::capture(&mut self.session, &mut self.units, &mut self.names, city)
     }
 }
 

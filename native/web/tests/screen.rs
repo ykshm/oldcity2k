@@ -36,7 +36,7 @@ impl Page {
         let regions = (0..rows * columns)
             .map(|at| {
                 screen
-                    .paint(Rect::new(at % columns * edge, at / columns * edge, edge, edge))
+                    .paint(Rect::new(at % columns * edge, at / columns * edge, edge, edge), 0)
                     .unwrap()
             })
             .collect();
@@ -49,7 +49,7 @@ impl Page {
 
         for [column, row] in &dirty {
             self.regions[(row * self.columns + column) as usize] = screen
-                .paint(Rect::new(column * self.edge, row * self.edge, self.edge, self.edge))
+                .paint(Rect::new(column * self.edge, row * self.edge, self.edge, self.edge), 0)
                 .unwrap();
         }
 
@@ -60,7 +60,7 @@ impl Page {
     fn assert_whole(&self, screen: &mut Screen, note: &str) {
         let (width, height, edge) = (screen.width as usize, screen.height as usize, self.edge as usize);
         // more than 64 MiB of pixels do not fit in one paint; these pictures do
-        let whole = screen.paint(Rect::new(0, 0, screen.width, screen.height)).unwrap();
+        let whole = screen.paint(Rect::new(0, 0, screen.width, screen.height), 0).unwrap();
 
         for y in 0..height {
             for x in (0..width).step_by(edge) {

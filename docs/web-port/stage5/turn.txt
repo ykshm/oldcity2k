@@ -1,0 +1,83 @@
+# The calls of check_turn.cjs. Refer to ../stage5b.md and to Player::command in
+# native/web/src/bin/turn_city.rs.
+open 1
+open 2
+paint 1 0
+paint 1 5
+paint 2 0
+paint 2 3
+animated 2 0 0 4096 4096
+turn 1
+paint 1 0
+paint 1 5
+paint 2 0
+paint 2 3
+animated 1 512 256 1000 700
+tile 20 30
+tile 64 64
+tile 100 5
+show
+build 72 108 84 113 84
+sync 1
+sync 2
+paint 2 0
+query 110 84
+undo
+sync 2
+build 0 20 20 24 24
+build 108 12 66 15 69
+query 13 67
+build 38 6 54 6 54
+name 6 54 = 北の発電所
+name 6 54
+name 6 54 = North 2
+sign 30 30 = みなと
+sign 31 40 = Station
+sign 31 40 = 駅まえ Station
+sign 6 54 = x
+sign 200 0 = x
+build 171 120 60 120 60
+team 120 60 2 = かもめ
+team 120 60 1 = x
+sync 1
+sync 2
+paint 2 0
+show
+turn 0
+turn 0
+show
+sync 2
+paint 2 7
+sign 97 97
+under 1
+paint 2 0
+turn 1
+paint 2 0
+paint 1 4
+tile 20 30
+under 0
+events
+days 40
+sync 2
+events
+fire 64 64
+unit 1 60 60
+turn 1
+events
+ticks 30
+turn 1
+events
+sync 2
+paint 2 2
+animated 2 1000 1000 1200 1500
+show
+reopen
+open 0
+open 2
+paint 0 6
+paint 2 6
+tile 70 70
+ticks 20
+sync 2
+paint 2 0
+show

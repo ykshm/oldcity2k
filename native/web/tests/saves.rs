@@ -472,7 +472,7 @@ fn damaged_contents_do_not_panic() {
                 let mut screen = Screen::new(&game.session.city, &art, SMALL, round % 2 == 1).ok();
 
                 if let Some(screen) = &mut screen {
-                    screen.paint(edge).ok();
+                    screen.paint(edge, 0).ok();
                 }
 
                 game.set_speed(CHEETAH).unwrap();
@@ -487,7 +487,7 @@ fn damaged_contents_do_not_panic() {
 
                 if let Some(screen) = &mut screen {
                     screen.sync(&game.session.city, &art, 1, true).ok();
-                    screen.paint(edge).ok();
+                    screen.paint(edge, 0).ok();
                 }
             }
         }));
