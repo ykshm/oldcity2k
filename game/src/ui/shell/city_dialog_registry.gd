@@ -140,7 +140,7 @@ func _create_tool_dialogs() -> void:
 	)
 	tunnel_dialog = _route_dialog(
 		"Construct Tunnel",
-		"Do you wish to construct the tunnel?",
+		"",  # the sentence was removed from this repository
 		"Yes",
 		"No",
 		Vector2i(500, 200),

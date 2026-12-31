@@ -36,8 +36,8 @@ func apply_tunnel_selection(
 		app.tool_state.pending_tunnel_request = ToolState.TunnelRequest.new(
 			start, app.tool_state.selected_group, app.tool_state.selected_subtool
 		)
-		var message := tr("Engineers report that tunnel construction costs will be $%s.") % app.interface.format_number(tunnel.cost)
-		message += "\n" + tr("Do you wish to construct the tunnel?")
+		# the two sentences of this message were removed from this repository
+		var message := ""
 		app.city_dialogs.tunnel_dialog.show_message(message)
 
 		return
