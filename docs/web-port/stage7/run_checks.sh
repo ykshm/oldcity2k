@@ -1,5 +1,5 @@
 #!/bin/bash
-# Repeats the checks of the pages that explain the tools. Refer to ../stage7.md.
+# Repeats the checks of the boards that explain the tools. Refer to ../stage7.md.
 # Usage: run_checks.sh <output folder>. It needs web/dist.
 set -eo pipefail
 D=$(cd "$(dirname "$0")" && pwd)

@@ -367,17 +367,6 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     ui.closeSheet();
     builder.pick(tool);
   };
-  /** The page about a tool, in the sheet of its cards. The arrow goes back to the same place. */
-  const explain = (category: number, tool: Tool): void => {
-    const { name } = CATEGORIES[category]!;
-    const { title, body, foot } = toolHelp(tool, pictures, () => useTool(tool));
-    const top = ui.scrolled;
-    const back = (): void => {
-      ui.showCards(category);
-      ui.scrolled = top;
-    };
-    ui.openSheet(name, title, body, { back, foot, roomy: true });
-  };
   let screen = '';
   const ui = new Interface({
     setSpeed: (speed) => {
@@ -403,7 +392,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     },
     covered: (free, blocks) => builder.handles.place(free, blocks),
     cards: (category) =>
-      toolCards(CATEGORIES[category]!, [...engine.tools(), signTool], builder.tool, pictures, useTool, (text) => ui.toast(text), (tool) => explain(category, tool)),
+      toolCards(CATEGORIES[category]!, [...engine.tools(), signTool], builder.tool, pictures, useTool, (text) => ui.toast(text), (tool) => ui.openBoard(toolHelp(tool, () => useTool(tool)))),
     showUnderground: (underground) => builder.showUnderground(underground),
     info: () => info.open(),
     budget: () => info.page('budget'),

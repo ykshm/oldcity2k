@@ -28,6 +28,15 @@ export function renew(): void {
   if (last) last.at = performance.now();
 }
 
+/** Half the width of a finger, in pixels. */
+const FINGER = 22;
+
+/** Where a second press would follow the first. The dark part beside the board of a tool covers
+ * nearly all: only the place of the finger counts there. */
+function areaOf(button: Element, { clientX, clientY }: PointerEvent): DOMRect {
+  return button.id === 'shade' ? new DOMRect(clientX - FINGER, clientY - FINGER, 2 * FINGER, 2 * FINGER) : button.getBoundingClientRect();
+}
+
 function inLast({ clientX, clientY }: PointerEvent): boolean {
   if (!last) return false;
   const { left, right, top, bottom } = last.area;
@@ -73,7 +82,7 @@ export function guardPresses(): void {
       const button = buttonOf(event);
       if (button && held.has(button)) {
         // a refused press does not count as one of the new button: the next one waits again
-        const press = refused && last ? { ...last, at: event.timeStamp } : { button, area: button.getBoundingClientRect(), at: event.timeStamp };
+        const press = refused && last ? { ...last, at: event.timeStamp } : { button, area: areaOf(button, event), at: event.timeStamp };
         last = press;
         // the strips follow in the next frame, which can come late
         requestAnimationFrame(() => (press.at = performance.now()));

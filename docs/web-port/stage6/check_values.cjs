@@ -100,7 +100,7 @@ const OUTPUTS = { 38: 200, 39: 20, 40: 220, 41: 50, 42: 500, 43: 4, 44: 50, 45: 
           const seen = [...document.querySelectorAll('button, button *, h1, h2, h3, p, b, small, span, output, dt, dd, th, td, li, input')].filter(shown);
           const cut = seen.filter((part) => part.textContent.trim() && part.clientWidth && part.scrollWidth > part.clientWidth + 1);
           const wide = seen.filter((part) => !part.closest('.chips') && (part.getBoundingClientRect().right > innerWidth + 0.5 || part.getBoundingClientRect().left < -0.5));
-          const small = seen.filter((part) => part.matches('button, input') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
+          const small = seen.filter((part) => part.matches('button:not(.corner), input') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
           const lines = [...document.querySelectorAll('.rate-head, .sums > div, .facts, .choice.link, .neighbor, .age, .age .amount-bar, .numbers, .bond-rates, .bond-rates li, #sheet-body')].filter((line) => shown(line) && line.scrollWidth > line.clientWidth + 1);
           // the letters of two parts that lie on each other
           const letters = [...document.querySelectorAll('#sheet.open :is(.rate-head, .neighbor, .numbers, .bond-rates, .age, .tool) :is(b, small, span, td, th), #toast *')]

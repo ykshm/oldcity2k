@@ -1,4 +1,4 @@
-// The pages that explain the tools, on the page of web/dist in headless Chrome as an
+// The boards that explain the tools, on the page of web/dist in headless Chrome as an
 // iPhone with touch. Refer to ../stage7.md.
 //
 // node check_help.cjs <web/dist> <output folder for the screenshots> <stage7.md>
@@ -42,10 +42,14 @@ const PAGES = [
   ['375x667-dots', { width: 375, height: 667 }, 2, 'pixel'],
 ];
 const SHOTS = {
-  '393x852': ['cards-交通', 'tool-72', 'tool-42', 'land-15'],
-  '375x667-dots': ['cards-区画', 'tool-156', 'land-dock'],
-  '375x667': ['missing'],
+  '393x852': ['cards-交通', 'cards-区画', 'tool-72', 'tool-42', 'land-15'],
+  '393x852-dots': ['tool-72'],
+  '375x667-dots': ['cards-区画', 'cards-交通', 'tool-156', 'land-dock', 'land-13', 'missing'],
+  '375x667': ['cards-施設', 'missing'],
 };
+/** The least size of the part of a sign that takes a press, and the most of the page that a board takes. */
+const SIGN = 32;
+const MOST = 0.45;
 const CATEGORIES = ['土地', '区画', '交通', '電気水道', '施設'];
 
 (async () => {
@@ -83,23 +87,67 @@ const CATEGORIES = ['土地', '区画', '交通', '電気水道', '施設'];
     };
     const chosen = () => page.evaluate(() => window.oldcity2k.builder.tool?.tool ?? null);
     const title = () => page.locator('#sheet h2').innerText();
+    const boardOpen = () => page.locator('#board').isVisible();
+    const sheetOpen = async () => (await page.locator('#sheet.open').count()) === 1;
+    const scrolled = () => page.evaluate(() => document.querySelector('#sheet-body').scrollTop);
+    /** The middle of a part, and a press on a place. */
+    const middle = async (selector) => {
+      const { x, y, width, height } = await page.locator(selector).boundingBox();
+      return [x + width / 2, y + height / 2];
+    };
+    const tap = ([x, y]) => page.touchscreen.tap(x, y);
+    /** Scroll the sheet until such a part, right of `least`, lies at a height. */
+    const bring = (selector, y, least = 0) =>
+      page.evaluate(([selector, y, least]) => {
+        const middle = (part) => { const { left, right, top, bottom } = part.getBoundingClientRect(); return [(left + right) / 2, (top + bottom) / 2]; };
+        for (const part of document.querySelectorAll(`#sheet ${selector}`)) {
+          document.querySelector('#sheet-body').scrollTop += middle(part)[1] - y;
+          const [x, at] = middle(part);
+          if (Math.abs(at - y) < 8 && x > least) return [x, at];
+        }
+        return null;
+      }, [selector, y, least]);
     /** What is cut, beside the screen, too small for a finger, or over another part. */
     const faults = () =>
-      page.evaluate(() => {
+      page.evaluate((sign) => {
         const shown = (part) => part.getClientRects().length > 0 && getComputedStyle(part).visibility === 'visible' && !part.closest('[inert]');
         const parts = [...document.querySelectorAll('#game *')].filter(shown);
         const wide = parts.filter((part) => part.textContent.trim() && part.clientWidth > 0 && part.scrollWidth > part.clientWidth + 1).map((part) => `cut: ${part.textContent.slice(0, 20)}`);
         const beside = parts.filter((part) => { const { left, right, width } = part.getBoundingClientRect(); return width > 0 && (left < -1 || right > innerWidth + 1); }).map((part) => `beside: ${part.className}`);
-        const small = parts.filter((part) => part.matches('button') && Math.min(part.offsetWidth, part.offsetHeight) < 44).map((part) => `small: ${part.textContent || part.ariaLabel}`);
-        const boxes = [...document.querySelectorAll('#sheet.open :is(.tool, .help, dt, dd, li, .query-art, .help-missing, h3, #sheet-foot, .land-dock > .dock-row > *)')].filter(shown).filter((part) => part.id !== 'sheet-foot').map((part) => [part.className || part.textContent.slice(0, 12), part.getBoundingClientRect()]);
-        const over = boxes.flatMap(([a, one], at) => boxes.slice(at + 1).filter(([, other]) => one.left < other.right - 0.5 && other.left < one.right - 0.5 && one.top < other.bottom - 0.5 && other.top < one.bottom - 0.5).map(([b]) => `${a} over ${b}`));
-        return [...wide, ...beside, ...small, ...over];
-      });
+        const small = parts.filter((part) => part.matches('button') && !part.matches('#shade') && Math.min(part.offsetWidth, part.offsetHeight) < (part.matches('.corner') ? sign : 44)).map((part) => `small: ${part.textContent || part.ariaLabel}`);
+        // the part of a line that its scrolling board shows
+        const box = (part) => {
+          const { left, right, top, bottom } = part.getBoundingClientRect();
+          const view = part.closest('#board-text')?.getBoundingClientRect();
+          return view ? { left, right, top: Math.max(top, view.top), bottom: Math.min(bottom, view.bottom) } : { left, right, top, bottom };
+        };
+        const covers = (one, other) => one.left < other.right - 0.5 && other.left < one.right - 0.5 && one.top < other.bottom - 0.5 && other.top < one.bottom - 0.5;
+        // an open board covers the strip and the cards
+        const open = !document.querySelector('#board').hidden;
+        const boxes = [...document.querySelectorAll(open ? '#board :is(h2, #board-close, dt, dd, li, .help-missing, #board-foot)' : '#sheet.open :is(.tool, h3), .land-dock > .dock-row > *')].filter(shown).map((part) => [part.className || part.textContent.slice(0, 12), box(part)]).filter(([, one]) => one.bottom > one.top);
+        const over = boxes.flatMap(([a, one], at) => boxes.slice(at + 1).filter(([, other]) => covers(one, other)).map(([b]) => `${a} over ${b}`));
+        // the picture of a sign lies on no letter of its card
+        const signs = [...document.querySelectorAll('.tool-box')].filter(shown).flatMap((card) => {
+          const picture = card.querySelector('.corner svg').getBoundingClientRect();
+          return [...card.querySelectorAll('.tool b, .tool small')].filter((text) => {
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            return [...range.getClientRects()].some((line) => covers(line, picture));
+          }).map((text) => `sign over ${text.textContent}`);
+        });
+        return [...wide, ...beside, ...small, ...over, ...signs];
+      }, SIGN);
     const read = () =>
       page.evaluate(() => {
         const texts = (selector) => [...document.querySelectorAll(selector)].map((part) => part.textContent);
-        const labels = texts('#sheet dt');
-        return { rows: Object.fromEntries(texts('#sheet dd').map((value, at) => [labels[at], value])), lines: texts('#sheet .help-lines li'), missing: texts('.help-missing')[0] ?? '', use: !document.querySelector('#sheet-foot .primary').disabled, art: document.querySelector('.query-art canvas, .query-art svg, .query-art img') !== null };
+        const [labels, use, board, text] = [texts('#board dt'), document.querySelector('#board-foot .primary'), document.querySelector('#board'), document.querySelector('#board-text')];
+        // the end of the lines can be reached, and the last line that shows is faint until then
+        const follows = text.scrollHeight - text.clientHeight > 4;
+        const faint = text.classList.contains('more');
+        text.scrollTop = text.scrollHeight;
+        const last = text.querySelector('li:last-child').getBoundingClientRect().bottom <= text.getBoundingClientRect().bottom + 0.5;
+        text.scrollTop = 0;
+        return { title: board.querySelector('h2').textContent, rows: Object.fromEntries(texts('#board dd').map((value, at) => [labels[at], value])), lines: texts('#board li'), missing: texts('#board .help-missing')[0] ?? '', use: use ? !use.disabled : null, part: board.offsetHeight / document.querySelector('#game').offsetHeight, seen: Math.round(text.clientHeight), follows, whole: last && faint === follows };
       });
     const same = (one, other) => JSON.stringify(one) === JSON.stringify(other);
     /** The numbers that the page must show, straight from the engine. */
@@ -116,11 +164,13 @@ const CATEGORIES = ['土地', '区画', '交通', '電気水道', '施設'];
     const tools = await page.evaluate(() => window.oldcity2k.engine.tools());
     tools.push({ tool: -10, shape: 0, size: 1, cost: 0, available: 1, output: 0 });
     const seen = [];
-    const bad = { lines: [], values: [], fit: [], picked: [], back: [], art: [] };
+    const bad = { lines: [], values: [], fit: [], picked: [], back: [], high: [], ends: [], press: [] };
+    const [parts, views] = [[], []];
+    let whole = 0;
     for (const category of CATEGORIES) {
       await press(category);
       const cards = await page.evaluate(() => [...document.querySelectorAll('#sheet [data-tool]')].map((card) => [Number(card.dataset.tool), document.querySelector(`[data-help="${card.dataset.tool}"]`)?.ariaLabel]));
-      check(cards.length > 0 && cards.every(([, label]) => label === '説明'), `${category}: each of the ${cards.length} cards has a button`);
+      check(cards.length > 0 && cards.every(([tool, label]) => label === `${known[tool]?.name}の説明`), `${category}: each of the ${cards.length} cards has a sign with its name`);
       const wrong = await faults();
       check(wrong.length === 0, `${category}: the cards fit ${wrong.join(' | ')}`);
       await shot(`cards-${category}`);
@@ -128,45 +178,138 @@ const CATEGORIES = ['土地', '区画', '交通', '電気水道', '施設'];
         seen.push(tool);
         const facts = tools.find((one) => one.tool === tool);
         const help = page.locator(`[data-help="${tool}"]`);
-        await help.scrollIntoViewIfNeeded();
-        const top = await page.evaluate(() => document.querySelector('#sheet-body').scrollTop);
+        await page.locator('.tool-box', { has: help }).scrollIntoViewIfNeeded();
+        const top = await scrolled();
+        // the whole of the part takes the press, and the rest of the card does not
+        const press = await page.evaluate((tool) => {
+          const [sign, card] = [document.querySelector(`[data-help="${tool}"]`), document.querySelector(`[data-tool="${tool}"]`)];
+          const [own, whole] = [sign.getBoundingClientRect(), card.getBoundingClientRect()];
+          const at = (x, y) => document.elementFromPoint(x, y)?.closest('button');
+          const signs = [[own.right - own.width / 2, own.top + own.height / 2], [own.left + 1, own.bottom - 1], [own.left + 1, own.top + 1]].every(([x, y]) => at(x, y) === sign);
+          const cards = [[whole.left + whole.width / 2, whole.top + whole.height / 2], [whole.right - 8, whole.bottom - 6], [own.left - 2, own.top + 8]].every(([x, y]) => at(x, y) === card);
+          return [signs && cards && !sign.parentElement.closest('button') && !card.querySelector('button'), own.width, own.height, sign.firstElementChild.getBoundingClientRect().width];
+        }, tool);
+        if (press[0] !== true || press[1] !== 32 || press[2] !== 32 || press[3] !== 18) bad.press.push(`${tool}: ${press}`);
         await help.tap();
-        await wait(60);
+        // the board rises for 160 ms, and the guard waits 250: its buttons can lie where the sign was
+        await wait(300);
         if ((await chosen()) !== null) bad.picked.push(tool);
         const now = await read();
         const own = known[tool];
-        if (!own || !same(now.lines, own.lines) || now.lines.length < 3 || now.lines.length > 8 || (await title()) !== own.name) bad.lines.push(tool);
+        if (!own || !same(now.lines, own.lines) || now.lines.length < 3 || now.lines.length > 8 || now.title !== own.name) bad.lines.push(tool);
         if (!same(now.rows, expected(facts)) || now.use !== facts.available > 0 || (now.missing === '') !== facts.available > 0) bad.values.push(`${tool} ${JSON.stringify(now.rows)}`);
-        if (!now.art) bad.art.push(tool);
+        if (now.part > MOST) bad.high.push(`${tool} ${now.part}`);
+        if (!now.whole) bad.ends.push(tool);
+        parts.push(now.part);
+        views.push(now.seen);
+        if (!now.follows) whole++;
         const faulty = await faults();
         if (faulty.length) bad.fit.push(`${tool}: ${faulty.join(' | ')}`);
         await shot(`tool-${tool}`);
-        await page.locator('#sheet-back').tap();
-        await wait(60);
-        if ((await title()) !== category || Math.abs((await page.evaluate(() => document.querySelector('#sheet-body').scrollTop)) - top) > 1) bad.back.push(tool);
+        // by turns with its button, and beside it: on the map and on the sheet
+        const way = seen.length % 3;
+        if (way === 0) await page.locator('#board-close').tap();
+        else await tap(way === 1 ? [60, 200] : [size.width / 2, (await page.locator('#board').boundingBox()).y - 8]);
+        // longer than the guard waits: the next sign can lie at the same place
+        await wait(300);
+        if ((await boardOpen()) || !(await sheetOpen()) || (await chosen()) !== null || (await title()) !== category || Math.abs((await scrolled()) - top) > 1) bad.back.push(tool);
       }
       await press('閉じる');
     }
-    check(same([...seen].sort(), tools.map(({ tool }) => tool).filter((tool) => seen.includes(tool)).sort()) && seen.length === Object.keys(known).filter((key) => !key.startsWith('地形')).length, `${seen.length} tools have a page and a record`);
+    check(same([...seen].sort(), tools.map(({ tool }) => tool).filter((tool) => seen.includes(tool)).sort()) && seen.length === Object.keys(known).filter((key) => !key.startsWith('地形')).length, `${seen.length} tools have a board and a record`);
     check(bad.lines.length === 0, `the lines are those of the record, 3 to 8 ${bad.lines}`);
     check(bad.values.length === 0, `the numbers are those of the engine ${bad.values}`);
-    check(bad.art.length === 0, `each page has a picture ${bad.art}`);
-    check(bad.fit.length === 0, `every page fits ${bad.fit.join(' // ')}`);
-    check(bad.picked.length === 0, `the button picks no tool ${bad.picked}`);
-    check(bad.back.length === 0, `the arrow goes back to the same place ${bad.back}`);
+    check(bad.press.length === 0, `each sign takes a press on 32 x 32 pixels in the corner, and the rest of the card picks ${bad.press.join(' // ')}`);
+    check(bad.high.length === 0, `no board takes more than ${MOST} of the page: ${Math.min(...parts).toFixed(3)} to ${Math.max(...parts).toFixed(3)} ${bad.high}`);
+    check(bad.ends.length === 0 && Math.min(...views) >= 50, `the lines scroll to their end, and fade before it. ${whole} need no scrolling, the least height for them is ${Math.min(...views)} ${bad.ends}`);
+    check(bad.fit.length === 0, `every board fits ${bad.fit.join(' // ')}`);
+    check(bad.picked.length === 0, `the sign picks no tool ${bad.picked}`);
+    check(bad.back.length === 0, `the button and a press beside the board close only the board ${bad.back}`);
 
-    // ---- to use a tool: from its card, and from its page ----
+    // ---- to use a tool: from its card, and from its board ----
     await press('交通');
     await page.locator('[data-tool="72"]').tap();
     await wait(300);
-    check((await chosen()) === 72 && !(await page.locator('#sheet.open').count()), 'a tap on the card picks the tool');
+    check((await chosen()) === 72 && !(await sheetOpen()), 'a press on the card picks the tool');
     await press('交通');
     await page.locator('[data-help="84"]').tap();
-    await wait(200);
-    check((await chosen()) === 72, 'the page of another tool leaves the picked one');
+    await wait(300);
+    check((await chosen()) === 72 && (await boardOpen()), 'the board of another tool leaves the picked one');
     await press('この道具を使う');
-    check((await chosen()) === 84 && !(await page.locator('#sheet.open').count()), 'the button of the page picks its tool');
+    check((await chosen()) === 84 && !(await sheetOpen()) && !(await boardOpen()), 'the button of the board picks its tool and closes both');
     await page.evaluate(() => window.oldcity2k.builder.pick(null));
+
+    // ---- quick presses: the second one is not for what came under the finger ----
+    await press('施設');
+    await page.locator('[data-help]').first().tap();
+    await wait(300);
+    const under = { '×': await middle('#board-close'), この道具を使う: await middle('#board-foot .primary') };
+    await page.locator('#board-close').tap();
+    await wait(400);
+    for (const [name, [, y]] of Object.entries(under)) {
+      // a sign where the button of the board will be
+      const place = await bring('.corner', y, name === '×' ? size.width - 40 : 0);
+      if (!place) { check(false, `no sign comes to the place of ${name}`); continue; }
+      for (const gap of [0, 60, 150]) {
+        await tap(place);
+        await wait(gap);
+        await tap(place);
+        await wait(400);
+        check((await boardOpen()) && (await sheetOpen()) && (await chosen()) === null, `two presses on a sign, ${gap} ms between them, do not press 「${name}」`);
+        if (gap < 150) { await tap([60, 200]); await wait(400); }
+      }
+      await tap(place);
+      await wait(300);
+      check(!(await boardOpen()) && ((await chosen()) !== null) === (name !== '×'), `and the next press does: 「${name}」`);
+      if (name !== '×') await page.evaluate(() => window.oldcity2k.builder.pick(null));
+      if (!(await sheetOpen())) await press('施設');
+    }
+    // at once, but at another place: it is meant
+    await page.evaluate(() => (document.querySelector('#sheet-body').scrollTop = 0));
+    await page.locator('[data-help]').first().tap();
+    await page.locator('#board-close').tap();
+    await wait(200);
+    check(!(await boardOpen()) && (await sheetOpen()), 'a quick press on 「×」 closes the board when the sign lay elsewhere');
+    // through the dark part to a card just above the board
+    await wait(300);
+    const sign = page.locator('[data-help="156"]');
+    await sign.tap();
+    await wait(400);
+    const { y: edge } = await page.locator('#board').boundingBox();
+    await press('説明を閉じる');
+    const card = await bring('.tool', edge - 9);
+    const open156 = () => page.evaluate(() => document.querySelector('[data-help="156"]').click());
+    await open156();
+    await wait(400);
+    check((await page.evaluate(([x, y]) => document.elementFromPoint(x, y).id, card)) === 'shade', 'a card lies under the dark part');
+    await tap(card);
+    await tap(card);
+    await wait(300);
+    check(!(await boardOpen()) && (await sheetOpen()) && (await chosen()) === null, 'two presses beside the board close it and pick no card');
+    await open156();
+    await wait(400);
+    await tap([60, 200]);
+    await page.locator('[data-help="157"]').tap();
+    await wait(300);
+    check(await boardOpen(), 'a press beside the board and a quick one on another sign open its board');
+    await press('説明を閉じる');
+    await bring('.tool', card[1]);
+    // a card, twice: the sheet goes, and no sign answers
+    await tap(card);
+    await tap(card);
+    await wait(400);
+    check((await chosen()) !== null && !(await boardOpen()) && !(await sheetOpen()), 'two presses on a card pick it and open no board');
+    await page.evaluate(() => window.oldcity2k.builder.pick(null));
+    // the tabs below stay in use
+    await press('施設');
+    await page.locator('[data-help]').first().tap();
+    await wait(300);
+    await press('交通');
+    check(!(await boardOpen()) && (await title()) === '交通', 'another tab closes the board and opens its cards');
+    await page.locator('[data-help="72"]').tap();
+    await wait(300);
+    await press('交通');
+    check(!(await boardOpen()) && !(await sheetOpen()), 'the same tab closes both');
 
     // ---- what the lines say about the heights of a range ----
     if (name === '393x852') {
@@ -202,14 +345,25 @@ const CATEGORIES = ['土地', '区画', '交通', '電気水道', '施設'];
       await wait(300);
       const now = await read();
       const faulty = await faults();
-      check(now.missing.includes(text) && !now.use && now.lines.length > 2 && faulty.length === 0, `without ${tool}: ${now.missing} ${faulty.join(' | ')}`);
+      check(now.missing.includes(text) && !now.use && now.lines.length > 2 && now.whole && now.part <= MOST && faulty.length === 0, `without ${tool}: ${now.missing} (${now.part.toFixed(3)} of the page, ${now.seen} for the lines) ${faulty.join(' | ')}`);
       if (tool === 42) await shot('missing');
+      await tap(await middle('#board-foot .primary'));
+      await wait(200);
+      check((await boardOpen()) && (await chosen()) === null, `without ${tool}: its button does nothing`);
+      await press('説明を閉じる');
+      // its card only tells why
+      await page.locator(`[data-tool="${tool}"]`).scrollIntoViewIfNeeded();
+      await wait(300);
+      await tap(await middle(`[data-tool="${tool}"]`));
+      await wait(100);
+      check((await chosen()) === null && (await sheetOpen()) && !(await boardOpen()), `without ${tool}: its card picks nothing`);
       await press('閉じる');
     }
     await press('電気水道');
     await page.locator('[data-help="41"]').tap();
     await wait(200);
-    check(same((await read()).rows, { 費用: '$12,345', 大きさ: '4×4マス', 最大出力: '678MW' }), 'the page reads the cost and the output of the city');
+    check(same((await read()).rows, { 費用: '$12,345', 大きさ: '4×4マス', 最大出力: '678MW' }), 'the board reads the cost and the output of the city');
+    await press('説明を閉じる');
     await press('閉じる');
 
     // ---- the terrain editor ----
@@ -227,28 +381,37 @@ const CATEGORIES = ['土地', '区画', '交通', '電気水道', '施設'];
       if (faultyDock.length) wrong.dock.push(`${tool}: ${faultyDock.join(' | ')}`);
       if (tool === 13) await shot('land-dock');
       await page.locator('#dock .help').tap();
-      await wait(120);
+      // until the board stands still: Playwright scrolls the page to a part that moves
+      await wait(300);
       const now = await read();
       const own = known[`地形 ${tool}`];
-      if (!own || !same(now.lines, own.lines) || now.lines.length < 3 || (await title()) !== own.name || !now.art) wrong.lines.push(tool);
+      if (!own || !same(now.lines, own.lines) || now.lines.length < 3 || now.title !== own.name || now.use !== null || !now.whole || now.part > MOST) wrong.lines.push(tool);
       const rows = { 費用: '無料', ...(widestBrush && { 筆の幅: `1〜${widestBrush}マス` }), ...(mostLevels && { 段数: `1〜${mostLevels}段` }), ...(hasDensity && { 密度: '50〜150%' }) };
       if (!same(now.rows, rows)) wrong.rows.push(`${tool} ${JSON.stringify(now.rows)}`);
       const faulty = await faults();
       if (faulty.length) wrong.fit.push(`${tool}: ${faulty.join(' | ')}`);
       await shot(`land-${tool}`);
-      await press('この道具を使う');
-      if ((await chosen()) !== tool || (await page.locator('#sheet.open').count())) wrong.lines.push(`use ${tool}`);
+      if (tool % 2) await press('説明を閉じる');
+      else await tap([60, 200]);
+      await wait(100);
+      if ((await chosen()) !== tool || (await boardOpen()) || (await sheetOpen())) wrong.lines.push(`close ${tool}`);
     }
+    await page.locator('#dock .help').tap();
+    await wait(200);
+    await page.locator('[data-land="2"]').tap();
+    await wait(200);
+    check(!(await boardOpen()) && (await chosen()) === 2, 'another tool of the terrain editor closes the board');
     // The help button comes back where 確定 was, and the browser can send it the click of
-    // that press: a click opens the page only if the finger came down on the button.
+    // that press: a click opens the board only if the finger came down on the button.
     await page.locator('[data-land="2"]').tap();
     await wait(300);
     await page.evaluate(() => document.querySelector('#dock .help').dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true })));
     await wait(200);
-    check(!(await page.locator('#sheet.open').count()), 'a click that began on another button opens no page');
+    check(!(await boardOpen()), 'a click that began on another button opens no board');
     check(land.length === 10 && wrong.lines.length === 0, `the ${land.length} tools of the terrain editor have the lines of the record ${wrong.lines}`);
     check(wrong.rows.length === 0, `their numbers are those of the engine ${wrong.rows}`);
-    check(wrong.fit.length === 0 && wrong.dock.length === 0, `their pages and strips fit ${wrong.fit.join(' // ')} ${wrong.dock.join(' // ')}`);
+    check(wrong.fit.length === 0 && wrong.dock.length === 0, `their boards and strips fit ${wrong.fit.join(' // ')} ${wrong.dock.join(' // ')}`);
+    check((await page.evaluate(() => document.querySelector('#game').scrollTop)) === 0, 'the page itself did not scroll');
     await context.close();
   }
   await browser.close();

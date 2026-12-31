@@ -97,7 +97,7 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 .tool-art { height: 48px; display: grid; place-items: center; } .tool b { font-size: var(--small, 12px); line-height: 1.25; font-weight: 600; text-align: center; word-break: keep-all; overflow-wrap: anywhere; } .tool small { font-size: var(--small, 12px); color: var(--ink-2); line-height: 1.3; margin-top: auto; }
 .tool.on { background: var(--sign-soft); border: 2px solid var(--sign); } .tool:active { background: var(--sign-soft); }
 .tool.off { background: transparent; border-style: dashed; } .off .tool-art { opacity: .35; filter: grayscale(1); } .off b { color: var(--ink-2); }
-.zone-row { display: grid; grid-template-columns: 58px 1fr 1fr; gap: 8px; align-items: center; } .zone-row > div { display: grid; justify-items: center; gap: 2px; font-size: var(--small, 12px); font-weight: 600; }
+.zone-row { display: grid; grid-template-columns: 58px 1fr 1fr; gap: 8px; align-items: center; } .zone-row > div:first-child { display: grid; justify-items: center; gap: 2px; font-size: var(--small, 12px); font-weight: 600; }
 .zone-row .tool { flex-direction: row; min-height: 60px; gap: 8px; padding: 4px 8px; } .zone-row .tool div { text-align: left; } .zone-row .tool b { display: block; font-size: var(--small, 14px); text-align: left; }
 
 /* a choice, and a query */
@@ -265,12 +265,22 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 /* on a low screen the options and a plan need the place of the lower buttons */
 @media (max-height: 640px) { .choosing :is(#land-undo, #views) { visibility: hidden; } .choosing .land-options .segments small { display: none; } }
 
-/* the page that explains a tool; its button lies below the card, with a finger's height of its own */
-.tool-box { display: grid; grid-template-rows: 1fr 44px; min-width: 0; } .tool-box .tool { width: 100%; }
-.help { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--sign); border-radius: 10px; flex: none; touch-action: pan-y; } .help:active { background: var(--sign-soft); }
-.zone-row { align-items: start; } .zone-row > div:first-child { min-height: 60px; align-content: center; }
-.help-lines { list-style: none; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; } .help-lines li { padding: 9px 12px; font-size: var(--medium, 15px); line-height: 1.45; overflow-wrap: anywhere; } .help-lines li + li { border-top: 1px solid var(--line); }
-.help-missing { padding: 9px 12px; background: #FFF3C4; border-radius: 12px; line-height: 1.45; } .help-missing b { display: block; } #sheet-foot .primary:disabled { background: #8493A0; }
+/* the sign in the corner of a card, which opens the board about the tool. Its size is only here: the picture, and the part that takes a press */
+.tool-box { --corner-sign: 18px; --corner-press: 32px; }
+.tool-box { position: relative; display: grid; min-width: 0; }
+.corner { position: absolute; right: 0; top: 0; width: var(--corner-press); height: var(--corner-press); min-width: 0; min-height: 0; display: grid; place-items: start end; padding: 4px 4px 0 0; color: var(--sign); border-radius: 0 12px 0 0; touch-action: pan-y; } .corner .ic { width: var(--corner-sign); height: var(--corner-sign); } .corner:active { background: var(--sign-soft); }
+.help { display: grid; place-items: center; color: var(--sign); border-radius: 10px; flex: none; } .help:active { background: var(--sign-soft); }
+
+/* the board about a tool, over a sheet or the strip of the terrain editor */
+#shade { position: absolute; inset: 0 0 calc(var(--tools) + var(--sb)); background: rgba(20, 33, 46, .3); touch-action: none; z-index: 21; }
+#board { position: absolute; left: 0; right: 0; bottom: calc(var(--tools) + var(--sb)); max-height: 45%; display: flex; flex-direction: column; padding: 0 var(--sr) 0 var(--sl); background: var(--card); border-radius: 16px 16px 0 0; box-shadow: 0 -4px 22px rgba(16, 32, 47, .34); overflow: hidden; z-index: 22; animation: rise .16s ease-out; }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } } @media (prefers-reduced-motion: reduce) { #board { animation: none; } }
+#board header { flex: none; display: flex; align-items: center; padding: 0 4px 0 14px; } #board h2 { flex: 1; min-width: 0; font-size: var(--medium, 16px); } #board-close { display: grid; place-items: center; border-radius: 10px; } #board-close:active { background: var(--sign-soft); }
+#board-top { flex: none; padding: 0 14px; } #board dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; font-size: var(--small, 13px); line-height: 1.4; } #board dl div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0 5px; border-bottom: 1px solid var(--line); white-space: nowrap; } #board dt { color: var(--ink-2); } #board dd { font-weight: 700; }
+.help-missing { margin-bottom: 4px; padding: 5px 10px; background: #FFF3C4; border-radius: 10px; font-size: var(--small, 13px); line-height: 1.4; } .help-missing b { display: block; }
+#board-text { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 6px 14px 8px; } #board-text.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+#board ul { list-style: none; padding: 0; font-size: var(--small, 13.5px); line-height: 1.4; } #board li { position: relative; padding-left: 1em; overflow-wrap: anywhere; } #board li::before { content: "・"; position: absolute; left: 0; } #board li + li { margin-top: 2px; }
+#board-foot { flex: none; padding: 6px 14px 8px; } #board-foot .primary { width: 100%; min-height: 44px; } :is(#sheet-foot, #board-foot) .primary:disabled { background: #8493A0; }
 /* the weather at the top of the info sheet, and the version of the page below the settings */
 .weather { padding: 8px 14px; font-size: var(--small, 14px); background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .version { font-size: var(--small, 12px); -webkit-user-select: text; user-select: text; }

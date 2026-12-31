@@ -2,8 +2,8 @@
 import type { Card, Category } from './catalog';
 import { button, element, money } from './dom';
 import type { FacilityName, LandUse, Plan, Query, Stadium, Tool } from './engine';
-import { helpButton } from './help';
-import { mark } from './icons';
+import { HELP } from './help';
+import { icon, mark } from './icons';
 import { table } from './parts';
 import { NAMES } from './texts';
 import type { Pictures } from './pictures';
@@ -28,22 +28,24 @@ function toolCard(card: Card, tool: Tool, chosen: boolean, pictures: Pictures, n
   return made;
 }
 
-/** `explain` opens the page about a tool. Its button lies below the card and not on it. */
+/** `explain` opens the board about a tool. Its sign lies over the corner of the card, beside it
+ * in the tree: a button holds no other button. */
 export function toolCards(category: Category, tools: Tool[], chosen: Tool | null, pictures: Pictures, pick: (tool: Tool) => void, say: (text: string) => void, explain: (tool: Tool) => void): HTMLElement {
   const make = (card: Card, name: string | null): HTMLElement[] => {
     const tool = tools.find((known) => known.tool === card.tool);
     if (!tool) return [];
-    const [box, help] = [element('div', 'tool-box'), helpButton(() => explain(tool))];
+    const box = element('div', 'tool-box');
+    const help = button('corner', icon('about'), HELP.of(card.name), () => explain(tool));
     help.dataset.help = String(tool.tool);
     box.append(toolCard(card, tool, chosen?.tool === tool.tool, pictures, name, pick, say), help);
     return [box];
   };
   const body = element('div', 'stack');
 
-  for (const { name, icon, note, tools: cards } of category.groups) {
-    if (icon) {
-      const row = element('div', 'zone-row', `<div>${mark(icon, 26)}<span>${name}</span></div>`);
-      const port = icon === 'anchor';
+  for (const { name, icon: picture, note, tools: cards } of category.groups) {
+    if (picture) {
+      const row = element('div', 'zone-row', `<div>${mark(picture, 26)}<span>${name}</span></div>`);
+      const port = picture === 'anchor';
       row.append(...cards.flatMap((card, at) => make(card, port ? ['海の港', '空港'][at]! : ['低密度', '高密度'][at]!)));
       body.append(row);
     } else {

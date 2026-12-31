@@ -6,7 +6,7 @@ import type { Cities } from './cities';
 import type { Clock } from './clock';
 import { button, element, find, firmButton, write } from './dom';
 import { PlanState, WHOLE_MAP, type Engine, type LandOptions, type LandPlan, type LandToolFacts, type Place, type Tool } from './engine';
-import { helpButton, landHelp } from './help';
+import { HELP, landHelp } from './help';
 import { icon } from './icons';
 import { choiceText, DENSITIES, LAND, LAND_TOOLS, landHint, landText, type LandChoice } from './land-texts';
 import type { Menu } from './menu';
@@ -15,7 +15,6 @@ import type { Interface } from './ui';
 import type { Views } from './views';
 
 const LEAVE = 'land-leave';
-const ABOUT = 'land-about';
 const LONG_TOAST_MS = 6000;
 
 export interface EditorParts {
@@ -54,7 +53,7 @@ export class TerrainEditor implements Planner {
   /** The finger came down on `about`. It appears where the buttons of a plan were, and the
    * click of a press on them can reach it. */
   private pressed = false;
-  private readonly about = helpButton((event) => {
+  private readonly about = button('help', icon('about', 22), HELP.open, (event) => {
     // a click without a pointer comes from the keyboard
     if (this.pressed || event.detail === 0) this.explain();
     this.pressed = false;
@@ -243,9 +242,10 @@ export class TerrainEditor implements Planner {
   }
 
   private pick(facts: LandToolFacts): void {
-    const { builder, views } = this.parts;
+    const { builder, ui, views } = this.parts;
     const { tool, shape } = facts;
     this.tool = facts;
+    ui.closeBoard();
     views.close();
     for (const made of this.list.children) made.setAttribute('aria-pressed', String((made as HTMLElement).dataset.land === String(tool)));
     this.art.innerHTML = icon(LAND_TOOLS[tool]![1], 26);
@@ -257,12 +257,12 @@ export class TerrainEditor implements Planner {
     if (shape === WHOLE_MAP) builder.selectAll();
   }
 
-  /** What the chosen tool does. It is chosen already: the button only closes the page. */
+  /** What the chosen tool does. */
   private explain(): void {
-    const { ui } = this.parts;
+    const { ui, views } = this.parts;
     if (!this.tool) return;
-    const { title, body, foot } = landHelp(this.tool, () => ui.closeSheet());
-    ui.openSheet(ABOUT, title, body, { foot, roomy: true });
+    views.close();
+    ui.openBoard(landHelp(this.tool));
   }
 
   private get hasOptions(): boolean {

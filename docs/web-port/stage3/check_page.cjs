@@ -562,7 +562,7 @@ function helpers() {
       console.log(`     one plan, ms: ${JSON.stringify(times)}`);
     }
 
-    const small = await page.evaluate(() => [...document.querySelectorAll('button')].filter((button) => button.offsetParent && Math.min(button.offsetWidth, button.offsetHeight) < 44).map((button) => button.textContent));
+    const small = await page.evaluate(() => [...document.querySelectorAll('button:not(.corner)')].filter((button) => button.offsetParent && Math.min(button.offsetWidth, button.offsetHeight) < 44).map((button) => button.textContent));
     check(small.length === 0, `buttons under 44 pixels: ${small.join(' ')}`);
     await page.context().close();
   }

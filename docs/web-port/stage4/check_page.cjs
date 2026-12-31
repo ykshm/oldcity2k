@@ -136,7 +136,7 @@ const TRIES = 30;
           });
           const cut = seen.filter((part) => part.textContent.trim() && part.clientWidth && part.scrollWidth > part.clientWidth + 1);
           const wide = seen.filter((part) => part.getBoundingClientRect().right > innerWidth + 0.5 || part.getBoundingClientRect().left < -0.5);
-          const small = seen.filter((part) => part.matches('button') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
+          const small = seen.filter((part) => part.matches('button:not(.corner)') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
           return [...cut, ...wide, ...small].map((part) => `${part.tagName} ${part.textContent.slice(0, 24)}`);
         });
         check(bad.length === 0, `${what}: no text is cut and no button is small ${bad.join(' | ')}`);

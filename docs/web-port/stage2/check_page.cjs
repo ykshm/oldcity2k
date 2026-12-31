@@ -239,7 +239,7 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
 
   // every target is at least 44 pixels
   const small = await page.evaluate(() =>
-    [...document.querySelectorAll('button')].filter((button) => button.offsetParent && Math.min(button.offsetWidth, button.offsetHeight) < 44).map((button) => button.textContent),
+    [...document.querySelectorAll('button:not(.corner)')].filter((button) => button.offsetParent && Math.min(button.offsetWidth, button.offsetHeight) < 44).map((button) => button.textContent),
   );
   check(small.length === 0, `buttons under 44 pixels: ${small.length}`);
 

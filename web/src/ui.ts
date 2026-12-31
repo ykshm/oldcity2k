@@ -5,6 +5,7 @@ import { button, element, find, money, write } from './dom';
 import { Speed, type Status, type Tool } from './engine';
 import { hold, renew } from './guard';
 import type { Area } from './handles';
+import type { HelpBoard } from './help';
 import { icon } from './icons';
 import { change, setting } from './settings';
 import { ANSWER_FIRST, BUDGET } from './info-texts';
@@ -116,7 +117,7 @@ export class Interface {
     );
 
     for (const [name, picture, show] of [
-      ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => this.showCards(at)] as const),
+      ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => this.openSheet(name, name, actions.cards(at))] as const),
       [INFO, 'info', () => actions.info()] as const,
     ]) {
       const tab = button('tab', `${icon(picture, 26)}<span>${name}</span>`, '', () => {
@@ -145,6 +146,13 @@ export class Interface {
     find('#meter-reset').addEventListener('click', () => actions.resetMeter());
     find('#meter-copy').addEventListener('click', () => void this.copyMeter());
     this.dragSheet();
+    find('#board-close').innerHTML = icon('close', 22);
+    for (const name of ['#board-close', '#shade']) find(name).addEventListener('click', () => this.closeBoard());
+    const text = find('#board-text');
+    // the last line fades while more lines follow
+    const fade = (): void => void text.classList.toggle('more', text.scrollTop + text.clientHeight < text.scrollHeight - 4);
+    text.addEventListener('scroll', fade);
+    new ResizeObserver(fade).observe(text);
 
     let sizes = '';
     this.measure = (): void => {
@@ -170,21 +178,6 @@ export class Interface {
     for (const name of ['#game', '#bar', '#tools', '#dock', '#alert', '#meter']) observer.observe(find(name));
     this.measure();
     this.followKeyboard();
-  }
-
-  /** The sheet with the tools of a category. */
-  showCards(category: number): void {
-    const { name } = CATEGORIES[category]!;
-    this.openSheet(name, name, this.actions.cards(category));
-  }
-
-  /** How far the content of the sheet is scrolled. */
-  get scrolled(): number {
-    return find('#sheet-body').scrollTop;
-  }
-
-  set scrolled(top: number) {
-    find('#sheet-body').scrollTop = top;
   }
 
   /** The key of the open sheet, or nothing. */
@@ -318,6 +311,7 @@ export class Interface {
 
   openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false, aside, foot, fixed = false, beside = false, typing = false }: SheetOptions = {}): void {
     renew();
+    this.closeBoard();
     this.toast('');
     this.fixed = fixed;
     find('#sheet-close').hidden = fixed;
@@ -345,7 +339,29 @@ export class Interface {
     this.measure();
   }
 
+  /** The small board over the sheet, or over the strip of the terrain editor. All but the tabs
+   * below it is dark, and a press there closes only the board. */
+  openBoard({ title, top, text, foot }: HelpBoard): void {
+    renew();
+    this.toast('');
+    write(find('#board h2'), title);
+    find('#board').setAttribute('aria-label', title);
+    find('#board-top').replaceChildren(...top);
+    find('#board-text').replaceChildren(text);
+    find('#board-foot').hidden = !foot;
+    find('#board-foot').replaceChildren(...(foot ? [foot] : []));
+    find('#shade').hidden = find('#board').hidden = false;
+    find('#board-text').scrollTop = 0;
+    this.sheet.inert = true;
+  }
+
+  closeBoard(): void {
+    find('#shade').hidden = find('#board').hidden = true;
+    this.sheet.inert = this.open === '';
+  }
+
   closeSheet(): void {
+    this.closeBoard();
     const before = this.open;
     if (!before) return;
     this.open = '';
