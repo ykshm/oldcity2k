@@ -3,6 +3,7 @@ import { button, element, write } from './dom';
 import { icon } from './icons';
 import { INDUSTRY_PAGE, INFO_TITLES, NEIGHBOR_PAGE, POPULATION_PAGE, UNITS_OF_VALUES } from './info-texts';
 import type { InfoPage } from './info';
+import { chips } from './parts';
 
 const YEARS_IN_COHORT = 5;
 const HIGHEST_INDUSTRY_TAX = 20;
@@ -13,6 +14,13 @@ const EDGES = ['M41 13L22 23', 'M22 23L3 13', 'M3 13L22 3', 'M22 3L41 13'];
 
 const number = (value: number): string => value.toLocaleString('en-US');
 const people = (value: number): string => UNITS_OF_VALUES.people(number(value));
+type OfAge = 'residents' | 'lifeExpectancy' | 'education';
+/** The values of each age, as the bars show them. */
+const OF_AGES: Record<OfAge, (value: number) => string> = {
+  residents: number,
+  lifeExpectancy: (value) => UNITS_OF_VALUES.years(String(value)),
+  education: String,
+};
 
 /** A list of names with values. It gives the places of the values. */
 function facts(names: string[]): { list: HTMLElement; values: HTMLElement[] } {
@@ -49,15 +57,21 @@ export const populationPage: InfoPage = {
       ages.append(row);
       return { fill, count };
     });
-    body.append(list, element('h3', '', POPULATION_PAGE.ages), ages);
+    let shown: OfAge = 'residents';
+    const kinds = chips<OfAge>(POPULATION_PAGE.kind, [POPULATION_PAGE.kinds], shown, (kind) => {
+      shown = kind;
+      update();
+    });
+    body.append(list, element('h3', '', POPULATION_PAGE.ages), kinds, ages);
 
     const update = (): void => {
       const { zones, arcologies, workforcePercent, workforceLifeExpectancy, workforceEducation, cohorts } = engine.population();
       [people(place.status().population), people(zones), people(arcologies), UNITS_OF_VALUES.percent(String(workforcePercent)), UNITS_OF_VALUES.years(String(workforceLifeExpectancy)), String(workforceEducation)].forEach((text, at) => write(values[at]!, text));
-      const most = Math.max(1, ...cohorts.map(({ residents }) => residents));
-      cohorts.forEach(({ residents }, at) => {
-        rows[at]!.fill.style.setProperty('--v', String(residents / most));
-        write(rows[at]!.count, number(residents));
+      const most = Math.max(1, ...cohorts.map((cohort) => cohort[shown]));
+      cohorts.forEach((cohort, at) => {
+        rows[at]!.fill.style.setProperty('--v', String(cohort[shown] / most));
+        // an age without residents has no other values
+        write(rows[at]!.count, shown === 'residents' || cohort.residents > 0 ? OF_AGES[shown](cohort[shown]) : POPULATION_PAGE.none);
       });
     };
     place.show(INFO_TITLES.population, body, { refresh: update });
@@ -136,10 +150,11 @@ export const neighborsPage: InfoPage = {
         `<svg width="44" height="26" viewBox="0 0 44 26" aria-hidden="true"><path class="land" d="M22 3L41 13L22 23L3 13z"/><path class="side" d="${EDGES[side]}"/></svg><b>${NEIGHBOR_PAGE.sides[side]}</b>`,
       );
       row.dataset.side = String(side);
-      const count = element('span', 'amount');
-      row.append(count);
+      const [both, count, value] = [element('span', 'neighbor-values'), element('span', 'amount'), element('small')];
+      both.append(count, value);
+      row.append(both);
       card.append(row);
-      return count;
+      return { count, value };
     });
     body.append(list, element('h3', '', NEIGHBOR_PAGE.title), card);
 
@@ -148,7 +163,8 @@ export const neighborsPage: InfoPage = {
       write(values[0]!, people(nationalPopulation * 1000));
       SIDES.forEach((side, at) => {
         const city = cities.find((known) => known.side === side)!;
-        write(counts[at]!, city.name ? people(city.population) : NEIGHBOR_PAGE.ocean);
+        write(counts[at]!.count, city.name ? people(city.population) : NEIGHBOR_PAGE.ocean);
+        write(counts[at]!.value, city.name ? NEIGHBOR_PAGE.value(number(city.value)) : '');
       });
     };
     place.show(INFO_TITLES.neighbors, body, { refresh: update });

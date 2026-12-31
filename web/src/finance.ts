@@ -1,13 +1,21 @@
 // The pages of the ordinances and the bonds.
-import { estimateYear } from './budget';
+import { estimateYear, openMonths } from './budget';
 import { button, element, money, write } from './dom';
 import { BondRefusal } from './engine';
-import { BONDS_PAGE, BUDGET, INFO_TITLES, ORDINANCE_GROUPS, ORDINANCES_PAGE } from './info-texts';
-import type { InfoPage } from './info';
+import { icon } from './icons';
+import { BONDS_PAGE, BUDGET, INFO_TITLES, MONTHS_PAGE, ORDINANCE_GROUPS, ORDINANCES_PAGE } from './info-texts';
+import type { InfoPage, InfoPlace } from './info';
 import { switchRow } from './newcity';
 import { signed, sums, sureCard, writeMoney } from './parts';
 
-export const ordinancesPage: InfoPage = {
+/** The line that opens the months of the ordinances or the bonds. */
+function monthsLink(place: InfoPlace, page: InfoPage & { id: 'ordinances' | 'bonds' }): HTMLElement {
+  const link = button('choice link', `<b>${MONTHS_PAGE.link}</b>`, '', () => openMonths(place, page.id, () => page.open(place)));
+  link.append(element('span', 'go-on', icon('next', 18)));
+  return link;
+}
+
+export const ordinancesPage: InfoPage & { id: 'ordinances' } = {
   id: 'ordinances',
   title: INFO_TITLES.ordinances,
   icon: 'scroll',
@@ -35,6 +43,8 @@ export const ordinancesPage: InfoPage = {
       body.append(element('h3', '', title), card);
     });
 
+    body.append(monthsLink(place, ordinancesPage));
+
     const update = (): void => {
       const { yearly, estimate, items } = engine.ordinances();
       const year = estimateYear(place, engine.budget());
@@ -52,7 +62,7 @@ export const ordinancesPage: InfoPage = {
   },
 };
 
-export const bondsPage: InfoPage = {
+export const bondsPage: InfoPage & { id: 'bonds' } = {
   id: 'bonds',
   title: INFO_TITLES.bonds,
   icon: 'bond',
@@ -99,12 +109,23 @@ export const bondsPage: InfoPage = {
         },
       };
     };
+    const credit = sums([BONDS_PAGE.credit, BONDS_PAGE.cityValue]);
+    body.append(credit.body, element('p', 'note', BONDS_PAGE.creditNote));
     const actions = [act(true), act(false)];
+    const each = element('div', 'stack');
+    const ratesOfAll = element('ol', 'bond-rates');
+    each.append(element('h3', '', BONDS_PAGE.each), ratesOfAll);
+    body.append(each, monthsLink(place, bondsPage));
 
     const update = (): void => {
-      const { count, averageRate, yearlyInterest, offeredRate, amount } = engine.bonds();
+      const { count, averageRate, yearlyInterest, offeredRate, amount, credit: rating, cityValue, rates } = engine.bonds();
       const { funds } = place.status();
       [money(funds), BONDS_PAGE.counted(count), money(count * amount), `${averageRate}%`, money(yearlyInterest), `${offeredRate}%`].forEach((text, at) => write(values[at]!, text));
+      write(credit.values[0]!, BONDS_PAGE.rated(rating + 1));
+      // the city keeps its value in thousands
+      write(credit.values[1]!, money(cityValue * 1000));
+      each.hidden = rates.length === 0;
+      ratesOfAll.replaceChildren(...rates.map((rate, at) => element('li', '', `<small>${at + 1}</small><b>${rate}%</b>`)));
       actions.forEach((action) => action.update());
     };
     place.show(INFO_TITLES.bonds, body, { refresh: update });

@@ -96,6 +96,7 @@ fn take(game: &mut Game) -> (i64, Vec<Event>) {
         Kind::DisasterStart,
         Kind::DisasterEnd,
         Kind::Tool,
+        Kind::PowerShortage,
     ];
     let mut events = Vec::new();
     let mut rest = &numbers[1..];

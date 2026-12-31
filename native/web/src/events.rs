@@ -9,7 +9,7 @@ use sc2k_sim::sim::economy::budget::NOTICE_FISCAL_CRISIS;
 use sc2k_sim::sim::effect_packing;
 use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, MONTHS_PER_YEAR};
-use sc2k_sim::sim::ids::sc2microsim_layout;
+use sc2k_sim::sim::ids::{building_tile_ids as tiles, sc2microsim_layout};
 use sc2k_sim::sim::overlay;
 use sc2k_sim::sim::tools::rotation::rotate_point;
 use sc2k_sim::sim::value::Value;
@@ -58,6 +58,9 @@ pub enum Kind {
     DisasterEnd = 12,
     /// The tool that the city now has: a reward or an invention.
     Tool = 13,
+    /// After each monthly power scan that leaves buildings without power: the
+    /// tiles that the plants cannot supply, those that have no power, and one of these.
+    PowerShortage = 14,
 }
 
 impl Kind {
@@ -66,7 +69,7 @@ impl Kind {
         match self {
             Self::Center => Some(0),
             Self::DisasterStart => Some(1),
-            Self::News => Some(2),
+            Self::News | Self::PowerShortage => Some(2),
             Self::Sound => Some(3),
             _ => None,
         }
@@ -140,6 +143,10 @@ impl Events {
             }
         }
 
+        if let Some(scan) = result.day_results.iter().rev().find_map(power_scan) {
+            self.power_shortage(int(scan, "supplied_consumers", 0), city);
+        }
+
         if result.disaster_slowed {
             self.push(Kind::DisasterSlowed, day, Vec::new());
         }
@@ -196,6 +203,28 @@ impl Events {
 
         for request in &result.interaction_requests {
             self.push(Kind::Question, day, vec![question(&text(request, "type"))]);
+        }
+    }
+
+    /// The engine never makes the message of the original, number 280. The trace
+    /// of a wide network also misses other tiles in each month, by a limit of the
+    /// original, so the tiles without power are more than the plants lack.
+    fn power_shortage(&mut self, supplied: i64, city: &City) {
+        let consumers: Vec<Vec2i> = (0..city.tile_count())
+            .map(|tile| Vec2i::new(tile / city.map_size, tile % city.map_size))
+            .filter(|tile| {
+                let building = city.building_id(tile.x, tile.y);
+                let plant = (tiles::HYDRO_POWER_1..=tiles::COAL_POWER).contains(&building);
+
+                building >= tiles::DEVELOPED_FIRST && !plant && city.is_powerable(tile.x, tile.y)
+            })
+            .collect();
+        let lacking = consumers.len() as i64 - supplied;
+        let dark: Vec<&Vec2i> = consumers.iter().filter(|tile| !city.is_powered(tile.x, tile.y)).collect();
+
+        if let Some(place) = dark.get(dark.len() / 2).filter(|_| lacking > 0) {
+            let values = vec![lacking, dark.len() as i64, place.x, place.y];
+            self.push(Kind::PowerShortage, city.age_in_days(), values);
         }
     }
 
@@ -278,6 +307,11 @@ fn old_plant(city: &City, news: &[[i64; 2]], at: usize) -> Vec2i {
         ..0 => Vec2i::NONE,
         place => Vec2i::new(place / city.map_size, place % city.map_size),
     }
+}
+
+/// The result of the power scan of a day.
+fn power_scan(day: &Value) -> Option<&Value> {
+    field(day, "phase_results").and_then(|phases| field(phases, "power"))
 }
 
 /// The result of the disaster that started after a day.

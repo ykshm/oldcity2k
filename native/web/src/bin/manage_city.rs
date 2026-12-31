@@ -6,18 +6,25 @@
 //! manage_city run <city file> <script> <output city file>
 //! manage_city show <city file> [<sixteen rates>]
 //! manage_city forecast <city file> <years>
+//! manage_city land <city file>
+//! manage_city values <city file>
 //!
 //! `prepare` makes a city that gets the offer of a military base on its next
 //! day, and the question of the budget each year. A line of a script is
 //! a command and its numbers; refer to `Player::command`. `show` prints what the
 //! script `godot_budget.gd` prints. `forecast` compares the estimate of each
-//! month with the year that followed.
+//! month with the year that followed. `land` prints the land use as
+//! `docs/web-port/stage6/godot_land.gd` does. `values` is the reference of
+//! `docs/web-port/stage6/check_values.cjs`: the output of the tools, the land
+//! use, and the shortage of power, also after all plants are gone.
 
 use sc2k_sim::sim::geom::Vec2i;
+use sc2k_sim::sim::ids::building_tile_ids as tiles;
 use sc2k_sim::sim::ids::sc2misc_layout as misc;
 use sc2k_web::events::Event;
 use sc2k_web::finance::{self, ITEMS, Rates};
 use sc2k_web::game::Game;
+use sc2k_web::tools::{self, Request};
 use sc2k_web::{data_map, files, statistics};
 use std::path::Path;
 
@@ -35,6 +42,9 @@ const ENOUGH_RESIDENTS: i64 = 70_000;
 const OFFER: i64 = 2;
 /// The invention of the gas plant, which this city did not see yet.
 const GAS: i64 = 0;
+const BULLDOZER: i64 = 0;
+/// More than a month: the power scan comes once in it.
+const DAYS_OF_POWER: i64 = 30;
 /// More than a month at any speed.
 const MOST_CALLS: usize = 1000;
 
@@ -46,7 +56,9 @@ fn main() {
         ["run", city, script, output] => run(city, script, output),
         ["show", city, ref rates @ ..] => show_city(city, &rates.iter().map(|rate| number(rate)).collect::<Vec<_>>()),
         ["forecast", city, years] => forecast(city, number(years)),
-        _ => Err("usage: manage_city prepare|run|show|forecast, refer to the source".into()),
+        ["land", city] => open(city).and_then(|game| show_land(&game)),
+        ["values", city] => values(city),
+        _ => Err("usage: manage_city prepare|run|show|forecast|land|values, refer to the source".into()),
     };
 
     if let Err(error) = result {
@@ -274,6 +286,45 @@ fn show_city(city: &str, rates: &[i64]) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+fn show_land(game: &Game) -> Result<(), String> {
+    println!("land {}", join(&statistics::land_use(&game.session.city)?));
+
+    Ok(())
+}
+
+fn values(city: &str) -> Result<(), String> {
+    let mut player = player(city)?;
+    let outputs: Vec<f64> = tools::list(&player.game.session)
+        .iter()
+        .flat_map(|row| [row[0], row[tools::TOOL_VALUES - 1]])
+        .collect();
+    println!("outputs {}", join(&outputs));
+    show_land(&player.game)?;
+    player.command("days", &[DAYS_OF_POWER])?;
+    let edge = player.game.session.city.map_size;
+
+    for tile in 0..edge * edge {
+        let place = Vec2i::new(tile / edge, tile % edge);
+
+        if (tiles::HYDRO_POWER_1..=tiles::COAL_POWER).contains(&player.game.session.city.building_id(place.x, place.y)) {
+            player.game.build(&Request {
+                tool: BULLDOZER,
+                start: place,
+                finish: place,
+                bridge: -1,
+                connection: -1,
+                underground: false,
+                stairs: false,
+            })?;
+        }
+    }
+
+    show_land(&player.game)?;
+    player.command("days", &[DAYS_OF_POWER])?;
+
+    show_land(&player.game)
 }
 
 /// For each year the estimate after each month, and then the year itself. The

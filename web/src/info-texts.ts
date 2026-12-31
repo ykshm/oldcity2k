@@ -87,6 +87,23 @@ export const BUDGET_NAMES: Record<BudgetItemName, string> = {
   tunnels: 'トンネル',
 };
 
+/** The twelve months of one item. */
+export const MONTHS_PAGE = {
+  hint: '項目の名前を押すと、12か月の表が出ます。',
+  title: (name: string): string => `${name}の12か月`,
+  link: '12か月の表',
+  monthHead: '月',
+  month: (month: number): string => `${month}月`,
+  taxed: '対象の数',
+  facilities: '施設の数',
+  tiles: 'マスの数',
+  rate: '率',
+  amount: '額',
+  sum: '1月からの計',
+  ahead: 'ここから見込み',
+  note: '見込みの月は、今の状態が続くとして計算した額です。',
+};
+
 // ---- ordinances ----
 
 export const ORDINANCES_PAGE = {
@@ -112,6 +129,12 @@ export const BONDS_PAGE = {
   averageRate: '平均の利率(年)',
   yearlyInterest: '1年の利子',
   offeredRate: '次に出す公債の利率(年)',
+  credit: '都市の信用',
+  /** 1 is the best, and 7 the worst. */
+  rated: (place: number): string => `7段階の${place}`,
+  cityValue: '都市の価値',
+  creditNote: '信用は1が最もよく、7になると公債を出せません。都市の価値に比べて、借りている額が多いほど7に近づきます。',
+  each: '公債ごとの利率(古い順)',
   issue: (amount: string): string => `公債を1つ出す(+${amount})`,
   issueQuestion: (amount: string, rate: number, interest: string): string => `${amount} を借ります。利率は年 ${rate}%、利子は1年に ${interest} です。`,
   issueAnswer: '出す',
@@ -241,6 +264,9 @@ export const TOLD = {
   guard: '警察、消防、軍の部隊が無いので、州兵が来ました',
   bases: { 241: '陸軍の基地ができました', 242: '空軍の基地ができました', 243: '海軍の基地ができました', 244: 'ミサイルの基地ができました', 411: '合う土地が無く、軍の基地は建ちませんでした' } as Record<number, string>,
   approval: '市長の支持率が80%以上になりました',
+  /** By `status().advice`. */
+  weather: { 17: '吹雪の警報が出ています', 18: 'ハリケーンの警報が出ています', 19: '竜巻の警報が出ています' } as Record<number, string>,
+  dark: (tiles: string): string => `停電しています。電気の来ていない建物が${tiles}マスあります`,
   automatic: (funds: string): string => `資金が足りず、予算の自動が切れました(資金 ${funds})`,
   launch: (amount: string): string => `打ち上げ型の居住塔が飛び立ち始めました。${amount} が資金に入りました`,
   launched: '打ち上げ型の居住塔が、すべて飛び立ちました',
@@ -351,6 +377,9 @@ export const POPULATION_PAGE = {
   life: '働く人の平均寿命',
   education: '働く人の教育の指数',
   ages: '区画に住む人の年齢',
+  kind: '年齢ごとの値',
+  kinds: [['residents', '人数'], ['lifeExpectancy', '平均寿命'], ['education', '教育の指数']] as const,
+  none: '—',
   age: (from: number): string => (from >= 95 ? `${from}歳以上` : `${from}〜${from + 4}歳`),
 };
 export const INDUSTRY_PAGE = {
@@ -367,5 +396,6 @@ export const NEIGHBOR_PAGE = {
   /** By the side of the map: high x, high y, low x, low y. */
   sides: ['右下', '左下', '左上', '右上'],
   ocean: '海',
+  value: (value: string): string => `価値 ${value}`,
   title: '地図の端の先',
 };

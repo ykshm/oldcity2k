@@ -79,7 +79,7 @@ const NUISANCE_ODDS: i64 = 200;
 
 /// Enough for any edit, to see the tiles of one that the city cannot pay.
 const AMPLE_FUNDS: i64 = 0x7000_0000;
-pub const TOOL_VALUES: usize = 7;
+pub const TOOL_VALUES: usize = 8;
 pub const PLAN_VALUES: usize = 12;
 
 /// Why a tile or an edit is refused, or what an edit leaves out.
@@ -284,7 +284,8 @@ fn is_underground(tool: i64) -> bool {
 }
 
 /// Each tool: number, group, shape, width in tiles, cost of one tile or
-/// building, 1 when the city has it, and 1 when it lies underground.
+/// building, 1 when the city has it, 1 when it lies underground, and the output
+/// of a power plant in megawatts, or 0.
 pub fn list(session: &Session) -> Vec<[f64; TOOL_VALUES]> {
     TOOLS
         .iter()
@@ -306,11 +307,23 @@ pub fn list(session: &Session) -> Vec<[f64; TOOL_VALUES]> {
                     cost,
                     i64::from(edits::is_available(session, group, subtool)),
                     i64::from(is_underground(tool)),
+                    output(group, subtool),
                 ]
                 .map(|value| value as f64),
             )
         })
         .collect()
+}
+
+/// The nominal output that a query of the plant shows.
+fn output(group: i64, subtool: i64) -> i64 {
+    let plant = if group == group::POWER {
+        catalog::power_plant_details(subtool)
+    } else {
+        None
+    };
+
+    plant.map_or(0, |details| details.output_mw)
 }
 
 /// Which tools of `TOOLS` the city has.

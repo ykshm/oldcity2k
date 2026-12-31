@@ -1,11 +1,12 @@
 // What the sheet shows: the cards of the tools, a choice, and a query.
 import type { Card, Category } from './catalog';
 import { button, element, money } from './dom';
-import type { FacilityName, Plan, Query, Stadium, Tool } from './engine';
+import type { FacilityName, LandUse, Plan, Query, Stadium, Tool } from './engine';
 import { mark } from './icons';
+import { table } from './parts';
 import { NAMES } from './texts';
 import type { Pictures } from './pictures';
-import { CHOICES, missingText, priceText, queryRows } from './words';
+import { CHOICES, LAND_PAGE, missingText, outputText, priceText, queryRows } from './words';
 
 /** A long name breaks only between its words: Safari does not know `word-break: auto-phrase`. */
 const breakable = (name: string): string => name.replace(/発電所|淡水化施設|地下の|接続|打ち上げ型|上げる|下げる|出入口/g, '<wbr>$&');
@@ -16,6 +17,7 @@ function toolCard(card: Card, tool: Tool, chosen: boolean, pictures: Pictures, n
   made.dataset.tool = String(tool.tool);
   if (missing) made.setAttribute('aria-disabled', 'true');
   const [title, price] = [element('b', '', name ?? breakable(card.name)), element('small', '', missing?.short ?? priceText(tool))];
+  if (tool.output) price.prepend(outputText(tool), element('br'));
   made.append(pictures.art(card, name ? 40 : 46));
   if (name) {
     const text = element('div');
@@ -32,7 +34,7 @@ export function toolCards(category: Category, tools: Tool[], chosen: Tool | null
   };
   const body = element('div', 'stack');
 
-  for (const { name, icon, tools: cards } of category.groups) {
+  for (const { name, icon, note, tools: cards } of category.groups) {
     if (icon) {
       const row = element('div', 'zone-row', `<div>${mark(icon, 26)}<span>${name}</span></div>`);
       const port = icon === 'anchor';
@@ -41,7 +43,7 @@ export function toolCards(category: Category, tools: Tool[], chosen: Tool | null
     } else {
       const grid = element('div', 'cards');
       grid.append(...cards.flatMap((card) => make(card, null)));
-      body.append(element('h3', '', name), grid);
+      body.append(element('h3', '', note ? `${name}(${note})` : name), grid);
     }
   }
   return body;
@@ -92,5 +94,13 @@ export function queryBody(query: Query, pictures: Pictures, name: FacilityName |
     list.append(element('dt', '', label), shown);
   }
   body.append(list);
+  return body;
+}
+
+/** What the city hall knows: how the city uses its land. */
+export function landUseBody(uses: LandUse[]): HTMLElement {
+  const body = element('div', 'stack');
+  const rows = uses.map(({ tiles, percent }, at) => [LAND_PAGE.uses[at]!, tiles.toLocaleString('en-US'), `${percent}%`]);
+  body.append(table([...LAND_PAGE.heads], rows), element('p', 'note', LAND_PAGE.note));
   return body;
 }

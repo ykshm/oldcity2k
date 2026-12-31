@@ -34,6 +34,7 @@ interface Exports extends WebAssembly.Exports {
   rs_population(): number;
   rs_industries(): number;
   rs_industry_tax(industry: number, rate: number): number;
+  rs_land_use(): number;
   rs_neighbors(): number;
   rs_map(kind: number): number;
   rs_map_ptr(): number;
@@ -151,6 +152,7 @@ const EVENTS = {
   11: ['disasterStart', 'disaster', 'x', 'y'],
   12: ['disasterEnd', 'disaster'],
   13: ['tool', 'tool'],
+  14: ['powerShortage', 'lacking', 'tiles', 'x', 'y'],
 } as const;
 type Events = typeof EVENTS;
 type EventOf<Row> = Row extends readonly [infer Kind, ...infer Names extends string[]]
@@ -264,6 +266,9 @@ export interface Industries {
   items: Record<(typeof INDUSTRY)[number], number>[];
 }
 
+const LAND_USE = ['tiles', 'percent'] as const;
+export type LandUse = Record<(typeof LAND_USE)[number], number>;
+
 const NEIGHBOR = ['side', 'name', 'population', 'value'] as const;
 export interface Neighbors {
   /** In thousands. */
@@ -372,8 +377,9 @@ export interface Founding {
 export const Shape = { point: 0, line: 1, area: 2 } as const;
 
 // the order of tools::list in native/web/src/tools.rs
-const TOOL = ['tool', 'group', 'shape', 'size', 'cost', 'available', 'underground'] as const;
-/** `size` is the width in tiles, and `cost` the cost of one tile or building. */
+const TOOL = ['tool', 'group', 'shape', 'size', 'cost', 'available', 'underground', 'output'] as const;
+/** `size` is the width in tiles, `cost` the cost of one tile or building, and
+ * `output` the megawatts of a power plant, or 0. */
 export type Tool = Record<(typeof TOOL)[number], number>;
 
 export interface Place {
@@ -774,6 +780,13 @@ export class Engine {
   /** Set the extra tax of one of the eleven industries, or of all, 0 to 20. */
   setIndustryTax(industry: number | 'all', rate: number): void {
     this.call(() => this.wasm.rs_industry_tax(industry === 'all' ? -1 : industry, rate));
+  }
+
+  /** The tiles of each of the eleven uses of the land, in the order of `LAND_USES` in words.ts.
+   * The percent is whole, of all counted tiles, and never rounded up. */
+  landUse(): LandUse[] {
+    this.call(() => this.wasm.rs_land_use());
+    return records(LAND_USE, this.numbers());
   }
 
   neighbors(): Neighbors {

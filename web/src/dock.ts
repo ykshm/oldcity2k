@@ -8,7 +8,7 @@ import { PlanQuestion } from './engine';
 import { UNIT } from './info-texts';
 import type { Pictures } from './pictures';
 import { NAMES } from './texts';
-import { CHOICES, firstHint, planText, priceText, reasonText } from './words';
+import { CHOICES, firstHint, outputText, planText, priceText, reasonText } from './words';
 
 /** Lower than two lines of the small text. */
 const ONE_LINE = 24;
@@ -80,7 +80,7 @@ export class Dock {
       this.root.classList.remove('tall');
       this.fitted = '';
       const unit = unitOf(tool) !== null;
-      write(this.tool.querySelector('.dock-text span')!, unit ? `${UNIT.where}(${units})` : firstHint(tool));
+      write(this.tool.querySelector('.dock-text span')!, unit ? `${UNIT.where}(${units})` : tool.output ? `${firstHint(tool)}(出力 ${outputText(tool)})` : firstHint(tool));
       write(this.tool.querySelector('b')!, unit ? name : `${name} ${priceText(tool)}`);
       return;
     }

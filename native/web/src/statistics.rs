@@ -6,6 +6,7 @@ use sc2k_sim::sim::bytes::read_u32_be;
 use sc2k_sim::sim::city::City;
 use sc2k_sim::sim::civic::neighbors;
 use sc2k_sim::sim::ids::{sc2budget_layout as budget, sc2graph_layout as graph, sc2industry_layout as industry, sc2misc_layout as misc};
+use sc2k_sim::sim::tools::query::actions;
 
 const COHORTS: i64 = 20;
 const COHORT_SIZE: i64 = 12;
@@ -19,6 +20,19 @@ pub fn graphs(city: &City) -> Result<Vec<f64>, String> {
 
     Ok((0..graph::SERIES_COUNT * graph::VALUES_PER_SERIES)
         .map(|at| read_u32_be(&city.xgrp.data, at * graph::VALUE_SIZE) as f64)
+        .collect())
+}
+
+/// The land use that the city hall counts: for each of the eleven categories
+/// its tiles and its whole percent of all counted tiles. The order is that of
+/// `query::actions`: transportation, power, water, residential, commercial,
+/// industrial, ports, education, health and safety, recreation, arcologies.
+pub fn land_use(city: &City) -> Result<Vec<f64>, String> {
+    let analysis = actions::city_analysis(city)?;
+
+    Ok((1..actions::CATEGORY_COUNT)
+        .flat_map(|category| [analysis.counts[category], analysis.percent(category)])
+        .map(|value| value as f64)
         .collect())
 }
 

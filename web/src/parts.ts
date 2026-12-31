@@ -27,6 +27,30 @@ export function sums(labels: string[]): { body: HTMLElement; labels: HTMLElement
   return { body, labels: cells.map(([name]) => name), values: cells.map(([, value]) => value) };
 }
 
+/** A table whose first column names the rows. The rows after `ahead` are not reached yet, and `aheadText` stands before them. */
+export function table(heads: string[], rows: string[][], ahead = rows.length, aheadText = ''): HTMLTableElement {
+  const made = element('table', 'numbers');
+  const line = (cells: string[], tag: 'th' | 'td'): HTMLElement => {
+    const row = element('tr');
+    row.append(...cells.map((text, at) => element(at ? tag : 'th', '', text)));
+    return row;
+  };
+  const [head, body] = [element('thead'), element('tbody')];
+  head.append(line(heads, 'th'));
+  rows.forEach((cells, at) => {
+    if (at === ahead) {
+      const row = element('tr', 'ahead-head');
+      row.append(Object.assign(element('th', '', aheadText), { colSpan: heads.length }));
+      body.append(row);
+    }
+    const row = line(cells, 'td');
+    row.classList.toggle('ahead', at >= ahead);
+    body.append(row);
+  });
+  made.append(head, body);
+  return made;
+}
+
 /** One choice of many: groups of buttons side by side, which a finger can move. The names must differ. */
 export function chips<Value extends string | number>(label: string, groups: (readonly (readonly [Value, string])[])[], chosen: Value, pick: (value: Value) => void): HTMLElement {
   const row = element('div', 'chips');

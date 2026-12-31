@@ -494,6 +494,16 @@ pub extern "C" fn rs_industry_tax(industry: i32, rate: i32) -> i32 {
     run(|state| state.game()?.set_industry_tax(industry.into(), rate.into()))
 }
 
+/// Put the land use of the city in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_land_use() -> i32 {
+    run(|state| {
+        state.numbers = statistics::land_use(&state.game()?.session.city)?;
+
+        Ok(())
+    })
+}
+
 /// Put the neighbor cities in the numbers.
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_neighbors() -> i32 {

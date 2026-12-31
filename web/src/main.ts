@@ -26,9 +26,9 @@ import { applyFont, change, onFontChange, setting } from './settings';
 import { Signs } from './signs';
 import { Heard, Sound } from './sound';
 import { FOUND, NAMES, SAID, SAMPLE_NAME, SAVING, START } from './texts';
-import { choiceList, queryBody, toolCards } from './toolbox';
+import { choiceList, landUseBody, queryBody, toolCards } from './toolbox';
 import { Interface } from './ui';
-import { placeName, reasonText } from './words';
+import { CITY_HALL, LAND_PAGE, placeName, reasonText } from './words';
 
 /** A tile is 64 x 32 CSS pixels: large enough for a finger. */
 const FIRST_ZOOM = 2;
@@ -209,10 +209,19 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     const [name, stadium] = [engine.facilityName(place.x, place.y), engine.stadium(place.x, place.y)];
     // the frame knows where the tile is after a turn
     const aside = name ? button('ghost', NAMES.rename, '', () => framed && nameFacility(framed)) : undefined;
-    const foot = stadium?.waits ? element('div', 'pair one') : undefined;
-    foot?.append(button('primary', NAMES.chooseTeam, '', () => framed && nameTeam(framed)));
+    const action = stadium?.waits
+      ? button('primary', NAMES.chooseTeam, '', () => framed && nameTeam(framed))
+      : query.facility && query.building === CITY_HALL
+        ? button('ghost', LAND_PAGE.title, '', () => showLandUse())
+        : undefined;
+    const foot = action && element('div', 'pair one');
+    foot?.append(action!);
     ui.openSheet(QUERY, placeName(query), queryBody(query, pictures, name, stadium), { aside, foot });
     frameTile(place);
+  };
+  /** The table of the city hall. It keeps the key of the query, so that the frame stays around the hall. */
+  const showLandUse = (): void => {
+    ui.openSheet(QUERY, LAND_PAGE.title, landUseBody(engine.landUse()), { back: () => framed && showQuery(framed, true), roomy: true });
   };
   const ask = (x: number, y: number): void => {
     if (clock.status.question) return;

@@ -3,10 +3,10 @@
 import { button, element, write } from './dom';
 import { BUDGET_ITEMS, HIGHEST_TAX, type Budget, type BudgetItemName } from './engine';
 import { icon } from './icons';
-import { BUDGET, BUDGET_NAMES, INFO_TITLES } from './info-texts';
+import { BUDGET, BUDGET_NAMES, INFO_TITLES, MONTHS_PAGE } from './info-texts';
 import type { InfoPage, InfoPlace } from './info';
 import { switchRow } from './newcity';
-import { signed, sums, writeMoney } from './parts';
+import { signed, sums, table, writeMoney } from './parts';
 import { Heard } from './sound';
 
 const TAXES: BudgetItemName[] = ['homesTax', 'commerceTax', 'industryTax'];
@@ -32,6 +32,35 @@ export function estimateYear(place: InfoPlace, budget: Budget): number {
   return budget.yearEnd ? (month === 1 ? year : year + 1) : 0;
 }
 
+/** The twelve months of one item, with the rates that the player tries. The arrow goes to `back`. */
+export function openMonths(place: InfoPlace, name: BudgetItemName, back: () => void, rates?: readonly number[]): void {
+  const { engine } = place;
+  const body = element('div', 'stack');
+  const head = sums(['', '']);
+  const list = element('div');
+  body.append(head.body, list, element('p', 'note', MONTHS_PAGE.note));
+  // the other two items have no number and no rate that the player knows
+  const count = TAXES.includes(name) ? MONTHS_PAGE.taxed : SERVICES.includes(name) ? MONTHS_PAGE.facilities : NETWORK.includes(name) ? MONTHS_PAGE.tiles : '';
+
+  const update = (): void => {
+    const budget = engine.budget(rates);
+    const { yearToDate, estimate } = budget.items[name];
+    const year = estimateYear(place, budget);
+    write(head.labels[0]!, year ? BUDGET.yearToDateOf(year - 1) : BUDGET.yearToDate);
+    write(head.labels[1]!, year ? BUDGET.estimateOf(year) : BUDGET.estimate);
+    writeMoney(head.values[0]!, yearToDate, signed(yearToDate));
+    writeMoney(head.values[1]!, estimate, signed(estimate));
+    let sum = 0;
+    const rows = engine.budgetMonths(rates)[name].map(({ base, rate, amount }, at) => {
+      sum += amount;
+      return [MONTHS_PAGE.month(at + 1), ...(count ? [base.toLocaleString('en-US'), `${rate}%`] : []), signed(amount), signed(sum)];
+    });
+    list.replaceChildren(table([MONTHS_PAGE.monthHead, ...(count ? [count, MONTHS_PAGE.rate] : []), MONTHS_PAGE.amount, MONTHS_PAGE.sum], rows, budget.months, MONTHS_PAGE.ahead));
+  };
+  place.show(MONTHS_PAGE.title(BUDGET_NAMES[name]), body, { back, refresh: update });
+  update();
+}
+
 const ratesOf = (budget: Budget): number[] => BUDGET_ITEMS.map((name) => budget.items[name].rate);
 
 export function openBudget(place: InfoPlace, decide?: Decide, kept?: Draft): void {
@@ -44,7 +73,15 @@ export function openBudget(place: InfoPlace, decide?: Decide, kept?: Draft): voi
   const body = element('div', 'stack budget');
   const head = sums([BUDGET.funds, '', '', '']);
   if (decide) body.append(element('p', 'note', BUDGET.asked));
-  body.append(head.body);
+  body.append(head.body, element('p', 'note', MONTHS_PAGE.hint));
+  /** Back to this page, where the player left it. */
+  const back = (): (() => void) => {
+    const { scrollTop } = body.parentElement!;
+    return () => {
+      again();
+      document.querySelector('#sheet-body')!.scrollTop = scrollTop;
+    };
+  };
 
   const row = (name: BudgetItemName): HTMLElement => {
     const at = BUDGET_ITEMS.indexOf(name);
@@ -52,9 +89,9 @@ export function openBudget(place: InfoPlace, decide?: Decide, kept?: Draft): voi
     const highest = TAXES.includes(name) ? HIGHEST_TAX : 100;
     const made = element('div', 'rate');
     made.dataset.item = name;
-    const top = element('div', 'rate-head', `<b>${label}</b>`);
+    const top = button('rate-head', `<b>${label}</b>`, '', () => openMonths(place, name, back(), draft.rates));
     const [count, amount] = [element('small'), element('span', 'amount')];
-    top.append(count, amount);
+    top.append(count, amount, element('span', 'go-on', icon('next', 18)));
     const line = element('div', 'slider');
     const input = element('input');
     const shown = element('output');
@@ -102,9 +139,7 @@ export function openBudget(place: InfoPlace, decide?: Decide, kept?: Draft): voi
     const names = `<span><b>${BUDGET.empty(unused.length)}</b><small>${unused.map((name) => BUDGET_NAMES[name]).join('、')}</small></span>`;
     const more = button('fold', `${names}${icon(draft.whole ? 'minus' : 'plus', 18)}`, '', () => {
       draft.whole = !draft.whole;
-      const { scrollTop } = body.parentElement!;
-      again();
-      document.querySelector('#sheet-body')!.scrollTop = scrollTop;
+      back()();
     });
     more.setAttribute('aria-expanded', String(draft.whole));
     body.append(more);

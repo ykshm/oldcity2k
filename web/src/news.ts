@@ -37,6 +37,12 @@ interface Place {
   x: number;
   y: number;
 }
+/** A shortage of power is news again when the months before had none, or when it is far larger than theirs. */
+const QUIET_DAYS = 3 * DAYS_PER_MONTH;
+const larger = (tiles: number): number => 2 * tiles + 10;
+/** The topic of its entries: this, and the tiles that the plants could not supply. */
+const POWER = 'power';
+const STORM = 'storm';
 const NOWHERE: Place = { x: -1, y: -1 };
 
 export interface NewsActions {
@@ -54,6 +60,10 @@ export class News {
   private waiting: { entry: NewsEntry; since: number }[] = [];
   /** The ordinances that were on: the council also starts one that already is. */
   private ordinances: boolean[] = [];
+  /** The advice of the city that the player knows. */
+  private advice = 0;
+  /** The shortages of power of the last months. */
+  private shortages: { day: number; lacking: number }[] = [];
 
   constructor(
     private readonly engine: Engine,
@@ -66,6 +76,12 @@ export class News {
     this.entries = entries.slice(-MOST);
     this.waiting = [];
     this.remember();
+    const { advice, ageInDays, year, month } = this.engine.status();
+    const last = (name: string): NewsEntry | undefined => this.entries.filter(({ topic }) => topic?.startsWith(name)).pop();
+    this.advice = last(STORM)?.topic === STORM + advice ? advice : 0;
+    const known = last(POWER);
+    const recent = known !== undefined && (year - known.year) * 12 + month - known.month <= 12;
+    this.shortages = recent ? [{ day: ageInDays, lacking: Number(known.topic!.slice(POWER.length)) }] : [];
   }
 
   /** The map turned. The buttons that already show read the place when a finger presses them. */
@@ -80,6 +96,7 @@ export class News {
 
   /** Each frame: what `events()` gave, and the next message. */
   take(events: CityEvent[], now: number): void {
+    this.warn();
     if (events.length > 0) this.read(events);
     const { ui, waiting } = this;
     if (waiting.length === 0 || ui.toastShown || ui.sheetOpen || this.actions.busy()) return;
@@ -90,12 +107,29 @@ export class News {
     else ui.toast(text, LONG_MS, { label: SHOW_PLACE, run: () => this.actions.look(entry.x, entry.y) });
   }
 
+  /** A storm is told when its warning begins, not in each month of it. */
+  private warn(): void {
+    const { advice, ageInDays } = this.actions.status();
+    if (advice === this.advice) return;
+    this.advice = advice;
+    const text = TOLD.weather[advice];
+    if (text) this.tell(ageInDays, text, NOWHERE, { topic: STORM + advice });
+  }
+
+  private shortage(day: number, lacking: number, tiles: number, place: Place): void {
+    this.shortages = this.shortages.filter((before) => day - before.day <= QUIET_DAYS);
+    const most = Math.max(0, ...this.shortages.map((before) => before.lacking));
+    if (this.shortages.length === 0 || lacking >= larger(most)) this.tell(day, TOLD.dark(tiles.toLocaleString('en-US')), place, { topic: POWER + lacking });
+    this.shortages.push({ day, lacking });
+  }
+
   private read(events: CityEvent[]): void {
     const centers = events.filter((event) => event.kind === 'center');
     let tools: Tool[] | null = null;
     for (const event of events) {
       if (event.kind === 'disasterStart') this.tell(event.day, disasterStarted(event.disaster), event, { first: true });
       else if (event.kind === 'disasterEnd') this.tell(event.day, disasterEnded(event.disaster));
+      else if (event.kind === 'powerShortage') this.shortage(event.day, event.lacking, event.tiles, event);
       else if (event.kind === 'notice') this.notice(event.day, event.id, event.amount);
       else if (event.kind === 'tool') {
         tools ??= this.engine.tools();

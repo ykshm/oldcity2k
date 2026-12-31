@@ -86,6 +86,9 @@ export function priceText(tool: Tool): string {
   return tool.shape === Shape.point ? money(tool.cost) : `${money(tool.cost)}/マス`;
 }
 
+/** The most that a power plant gives. */
+export const outputText = (tool: Tool): string => `${tool.output.toLocaleString('en-US')}MW`;
+
 /** Why the city does not have a tool: on its card, and after a tap. */
 export function missingText(tool: Tool, name: string): { short: string; long: string } {
   const rewards = tool.tool >= 60 && tool.tool <= 63;
@@ -176,6 +179,16 @@ export function planText(plan: Plan, tool: Tool, name: string, facts: { funds: n
 }
 
 // ---- queries ----
+
+/** The building that opens the table of the land. */
+export const CITY_HALL = 208;
+export const LAND_PAGE = {
+  title: '土地利用の割合',
+  heads: ['用途', 'マスの数', '割合'],
+  /** In the order of `Engine.landUse`. */
+  uses: ['交通', '電気', '水道', '住宅', '商業', '工業', '港・空港', '教育', '警察・消防・病院', '公園・娯楽', '居住塔'],
+  note: '割合は、この表のマスの合計に対する値です。小数点以下は切り捨てます。建設中と空きの建物は数えません。',
+};
 
 const ZONES = ['', '住宅 低密度', '住宅 高密度', '商業 低密度', '商業 高密度', '工業 低密度', '工業 高密度', '軍の基地', '空港', '港'];
 const GROUND = ['', '空き地', '真水', '海水', 'ヨット'];
