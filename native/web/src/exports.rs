@@ -1132,7 +1132,11 @@ pub extern "C" fn rs_view_effects(view: usize, region: i32, now_msec: f64) -> i3
             }
         }
 
-        let screen = state.screen(view)?;
+        // the page asks in every frame, also in the moment between two cities
+        let Some(screen) = state.screens.get_mut(view).and_then(Option::as_mut) else {
+            state.regions.clear();
+            return Ok(());
+        };
         let rects = screen.play_effects(now_msec)?;
         let size = (screen.width, screen.height);
         state.regions = screen::regions(&rects, region, size);
