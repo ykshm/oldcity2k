@@ -309,6 +309,29 @@ const LATER = 550;
     await wait(150);
     check((await own.tool()) === null, 'a press after a while leaves the tool');
 
+    // the choices of one row: the row moves, and the next choice lies where the last one was
+    await own.press('情報');
+    await page.locator('.menu-entry[data-page="graphs"]').tap();
+    await wait(LATER);
+    const graph = () => page.locator('.chips [aria-checked=true]').innerText();
+    const names = await page.locator('.chips button').allInnerTexts();
+    let [followed, onLast] = [0, 0];
+    let area = null;
+    for (const label of names) {
+      const chip = page.getByRole('radio', { name: label, exact: true });
+      await chip.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await chip.boundingBox();
+      const spot = [x + width / 2, y + height / 2];
+      onLast += Number(area !== null && spot[0] > area.x && spot[0] < area.x + area.width);
+      await own.tap(spot);
+      area = { x, width };
+      await own.frames();
+      followed += Number((await graph()) === label);
+    }
+    check(followed === names.length && onLast > 0, `${followed} of ${names.length} quick presses on the kinds of the graph count, ${onLast} of them at the place of the one before`);
+    await wait(LATER);
+    await own.press('閉じる');
+
     // the same button again is no other button, and the keyboard has no place
     await wait(LATER);
     const zoom = () => page.evaluate(() => window.oldcity2k.camera.zoom);

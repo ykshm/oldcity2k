@@ -34,9 +34,16 @@ function inLast({ clientX, clientY }: PointerEvent): boolean {
   return clientX >= left && clientX <= right && clientY >= top && clientY <= bottom;
 }
 
+/** Two choices of one row. The row can move so that the next choice lies where the last one was,
+ * and a wrong choice is easy to see and to change: they never wait for each other. */
+function sameRow(one: Element | null, other: Element): boolean {
+  const row = other.closest('[role=radiogroup]');
+  return row !== null && one !== null && row.contains(one);
+}
+
 function tooSoon(button: Element, { timeStamp }: PointerEvent): boolean {
   for (const [part, at] of moved) if (timeStamp - at < MOVED_MS && part.contains(button)) return true;
-  return last !== null && last.button !== button && timeStamp - last.at < PAIR_MS;
+  return last !== null && last.button !== button && !sameRow(last.button, button) && timeStamp - last.at < PAIR_MS;
 }
 
 function stop(event: Event): void {

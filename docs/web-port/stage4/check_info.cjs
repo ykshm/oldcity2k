@@ -416,11 +416,16 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
     await page.locator('.unit[data-unit="0"]').tap();
     await wait(200);
     check((await page.locator('#dock').innerText()).includes('出す所を押す'), `the dock: ${(await page.locator('#dock').innerText()).replace(/\s+/g, ' ')}`);
+    // the time stands, and nothing may be on the tile: a rioter or a plane there refuses every unit
+    await own.pause();
     const free = await page.evaluate(({ x, y }) => {
       const { engine } = window.oldcity2k;
       for (let away = 3; away < 20; away++) for (const [dx, dy] of [[away, 0], [0, away], [-away, 0], [0, -away]]) {
         const seen = engine.query(x + dx, y + dy);
-        if (seen.ground === 1 || (seen.building > 5 && seen.building < 44)) return { x: x + dx, y: y + dy };
+        if (seen.ground !== 1 && !(seen.building > 5 && seen.building < 44)) continue;
+        const { reason } = engine.sendUnit(0, x + dx, y + dy);
+        engine.recallUnits();
+        if (reason === 0) return { x: x + dx, y: y + dy };
       }
       return null;
     }, emergency);
