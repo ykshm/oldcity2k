@@ -9,7 +9,7 @@ export function element<K extends keyof HTMLElementTagNameMap>(tag: K, name = ''
   return made;
 }
 
-export function button(name: string, html: string, label: string, run: () => void): HTMLButtonElement {
+export function button(name: string, html: string, label: string, run: (event: MouseEvent) => void): HTMLButtonElement {
   const made = element('button', name, html);
   made.type = 'button';
   if (label) made.setAttribute('aria-label', label);

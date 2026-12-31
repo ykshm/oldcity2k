@@ -264,3 +264,10 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 .edited-note { flex: none; padding: 6px calc(16px + var(--sr)) 6px calc(16px + var(--sl)); font-size: var(--small, 13px); line-height: 1.4; background: #FFF3C4; }
 /* on a low screen the options and a plan need the place of the lower buttons */
 @media (max-height: 640px) { .choosing :is(#land-undo, #views) { visibility: hidden; } .choosing .land-options .segments small { display: none; } }
+
+/* the page that explains a tool; its button lies below the card, with a finger's height of its own */
+.tool-box { display: grid; grid-template-rows: 1fr 44px; min-width: 0; } .tool-box .tool { width: 100%; }
+.help { display: grid; place-items: center; min-width: 44px; min-height: 44px; color: var(--sign); border-radius: 10px; flex: none; touch-action: pan-y; } .help:active { background: var(--sign-soft); }
+.zone-row { align-items: start; } .zone-row > div:first-child { min-height: 60px; align-content: center; }
+.help-lines { list-style: none; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; } .help-lines li { padding: 9px 12px; font-size: var(--medium, 15px); line-height: 1.45; overflow-wrap: anywhere; } .help-lines li + li { border-top: 1px solid var(--line); }
+.help-missing { padding: 9px 12px; background: #FFF3C4; border-radius: 12px; line-height: 1.45; } .help-missing b { display: block; } #sheet-foot .primary:disabled { background: #8493A0; }

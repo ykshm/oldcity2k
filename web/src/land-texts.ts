@@ -3,6 +3,9 @@ import { LandTool, Mark, PlanState, WHOLE_MAP, type LandPlan, type LandToolFacts
 import type { IconName } from './icons';
 import { reasonText } from './words';
 
+/** The densities of a forest that the player can choose, in percent. */
+export const DENSITIES = [50, 75, 100, 125, 150];
+
 export const LAND = {
   title: '地形を編集中',
   sea: (level: number): string => `海面の高さ ${level}`,

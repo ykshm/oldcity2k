@@ -115,7 +115,7 @@ export class Interface {
     );
 
     for (const [name, picture, show] of [
-      ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => this.openSheet(name, name, actions.cards(at))] as const),
+      ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => this.showCards(at)] as const),
       [INFO, 'info', () => actions.info()] as const,
     ]) {
       const tab = button('tab', `${icon(picture, 26)}<span>${name}</span>`, '', () => {
@@ -166,6 +166,21 @@ export class Interface {
     for (const name of ['#game', '#bar', '#tools', '#dock', '#alert', '#meter']) observer.observe(find(name));
     this.measure();
     this.followKeyboard();
+  }
+
+  /** The sheet with the tools of a category. */
+  showCards(category: number): void {
+    const { name } = CATEGORIES[category]!;
+    this.openSheet(name, name, this.actions.cards(category));
+  }
+
+  /** How far the content of the sheet is scrolled. */
+  get scrolled(): number {
+    return find('#sheet-body').scrollTop;
+  }
+
+  set scrolled(top: number) {
+    find('#sheet-body').scrollTop = top;
   }
 
   /** The key of the open sheet, or nothing. */

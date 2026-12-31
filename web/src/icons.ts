@@ -6,6 +6,7 @@ const PATHS = {
   bolt: '<path d="M13 2L5 14h6l-1 8 9-13h-6z"/>',
   civic: '<path d="M3 9l9-6 9 6zM5 9v9M10 9v9M14 9v9M19 9v9M3 21h18M4 18h16"/>',
   info: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+  about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1" stroke-width="2.2"/>',
   pause: '<path d="M8 5v14M16 5v14" stroke-width="3.5"/>',
   play: '<path d="M7 4.500l12 7.5-12 7.500z" fill="currentColor"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',

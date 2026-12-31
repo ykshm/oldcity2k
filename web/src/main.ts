@@ -7,11 +7,12 @@ import { Cities } from './cities';
 import { Clock } from './clock';
 import { Alert } from './disasters';
 import { Dock } from './dock';
-import { EffectType, Engine, Speed, turnedPlace, type CityEvent, type Place, type Status, type View } from './engine';
+import { EffectType, Engine, Speed, turnedPlace, type CityEvent, type Place, type Status, type Tool, type View } from './engine';
 import { button, element } from './dom';
 import { chooseFile, cityName, exportFile, fileError, readFile } from './files';
 import { Info } from './info';
 import { QUESTIONS, UNIT } from './info-texts';
+import { toolHelp } from './help';
 import { holdPage, listen } from './input';
 import { TerrainEditor } from './landscape';
 import { CityMap, SHEET_PIXELS } from './map';
@@ -361,6 +362,21 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     changedCity();
     info.month();
   };
+  const useTool = (tool: Tool): void => {
+    ui.closeSheet();
+    builder.pick(tool);
+  };
+  /** The page about a tool, in the sheet of its cards. The arrow goes back to the same place. */
+  const explain = (category: number, tool: Tool): void => {
+    const { name } = CATEGORIES[category]!;
+    const { title, body, foot } = toolHelp(tool, pictures, () => useTool(tool));
+    const top = ui.scrolled;
+    const back = (): void => {
+      ui.showCards(category);
+      ui.scrolled = top;
+    };
+    ui.openSheet(name, title, body, { back, foot, roomy: true });
+  };
   let screen = '';
   const ui = new Interface({
     setSpeed: (speed) => {
@@ -386,17 +402,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     },
     covered: (free, blocks) => builder.handles.place(free, blocks),
     cards: (category) =>
-      toolCards(
-        CATEGORIES[category]!,
-        [...engine.tools(), signTool],
-        builder.tool,
-        pictures,
-        (tool) => {
-          ui.closeSheet();
-          builder.pick(tool);
-        },
-        (text) => ui.toast(text),
-      ),
+      toolCards(CATEGORIES[category]!, [...engine.tools(), signTool], builder.tool, pictures, useTool, (text) => ui.toast(text), (tool) => explain(category, tool)),
     showUnderground: (underground) => builder.showUnderground(underground),
     info: () => info.open(),
     budget: () => info.page('budget'),

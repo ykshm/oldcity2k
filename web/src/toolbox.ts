@@ -2,6 +2,7 @@
 import type { Card, Category } from './catalog';
 import { button, element, money } from './dom';
 import type { FacilityName, LandUse, Plan, Query, Stadium, Tool } from './engine';
+import { helpButton } from './help';
 import { mark } from './icons';
 import { table } from './parts';
 import { NAMES } from './texts';
@@ -27,10 +28,15 @@ function toolCard(card: Card, tool: Tool, chosen: boolean, pictures: Pictures, n
   return made;
 }
 
-export function toolCards(category: Category, tools: Tool[], chosen: Tool | null, pictures: Pictures, pick: (tool: Tool) => void, say: (text: string) => void): HTMLElement {
+/** `explain` opens the page about a tool. Its button lies below the card and not on it. */
+export function toolCards(category: Category, tools: Tool[], chosen: Tool | null, pictures: Pictures, pick: (tool: Tool) => void, say: (text: string) => void, explain: (tool: Tool) => void): HTMLElement {
   const make = (card: Card, name: string | null): HTMLElement[] => {
     const tool = tools.find((known) => known.tool === card.tool);
-    return tool ? [toolCard(card, tool, chosen?.tool === tool.tool, pictures, name, pick, say)] : [];
+    if (!tool) return [];
+    const [box, help] = [element('div', 'tool-box'), helpButton(() => explain(tool))];
+    help.dataset.help = String(tool.tool);
+    box.append(toolCard(card, tool, chosen?.tool === tool.tool, pictures, name, pick, say), help);
+    return [box];
   };
   const body = element('div', 'stack');
 

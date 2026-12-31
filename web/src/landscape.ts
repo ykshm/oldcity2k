@@ -6,15 +6,16 @@ import type { Cities } from './cities';
 import type { Clock } from './clock';
 import { button, element, find, firmButton, write } from './dom';
 import { PlanState, WHOLE_MAP, type Engine, type LandOptions, type LandPlan, type LandToolFacts, type Place, type Tool } from './engine';
+import { helpButton, landHelp } from './help';
 import { icon } from './icons';
-import { choiceText, LAND, LAND_TOOLS, landHint, landText, type LandChoice } from './land-texts';
+import { choiceText, DENSITIES, LAND, LAND_TOOLS, landHint, landText, type LandChoice } from './land-texts';
 import type { Menu } from './menu';
 import { segments, sliderRow, type NewCity } from './newcity';
 import type { Interface } from './ui';
 import type { Views } from './views';
 
 const LEAVE = 'land-leave';
-const DENSITIES = [50, 75, 100, 125, 150];
+const ABOUT = 'land-about';
 const LONG_TOAST_MS = 6000;
 
 export interface EditorParts {
@@ -50,6 +51,14 @@ export class TerrainEditor implements Planner {
   private readonly title = element('b');
   private readonly note = element('span');
   private readonly rest = element('span');
+  /** The finger came down on `about`. It appears where the buttons of a plan were, and the
+   * click of a press on them can reach it. */
+  private pressed = false;
+  private readonly about = helpButton((event) => {
+    // a click without a pointer comes from the keyboard
+    if (this.pressed || event.detail === 0) this.explain();
+    this.pressed = false;
+  });
   private readonly choice: HTMLButtonElement;
   private readonly cancel: HTMLButtonElement;
   private readonly confirm: HTMLButtonElement;
@@ -83,7 +92,8 @@ export class TerrainEditor implements Planner {
     this.cancel = firmButton('ghost', LAND.cancel, () => builder.cancel());
     this.confirm = firmButton('primary', LAND.confirm, () => (builder.plan ? builder.confirm() : builder.selectAll()));
     this.confirm.id = 'land-confirm';
-    this.row.append(this.art, words, this.choice, this.cancel, this.confirm);
+    this.about.addEventListener('pointerdown', () => (this.pressed = true));
+    this.row.append(this.art, words, this.about, this.choice, this.cancel, this.confirm);
     this.strip.append(this.options, this.row);
     this.strip.hidden = this.options.hidden = true;
     find('#dock').append(this.strip);
@@ -247,6 +257,14 @@ export class TerrainEditor implements Planner {
     if (shape === WHOLE_MAP) builder.selectAll();
   }
 
+  /** What the chosen tool does. It is chosen already: the button only closes the page. */
+  private explain(): void {
+    const { ui } = this.parts;
+    if (!this.tool) return;
+    const { title, body, foot } = landHelp(this.tool, () => ui.closeSheet());
+    ui.openSheet(ABOUT, title, body, { foot, roomy: true });
+  }
+
   private get hasOptions(): boolean {
     return this.tool !== null && (this.tool.widestBrush > 0 || this.tool.mostLevels > 0);
   }
@@ -314,6 +332,9 @@ export class TerrainEditor implements Planner {
     this.note.hidden = !text.note;
     this.note.classList.toggle('bad', text.bad);
     write(this.rest, text.rest);
+    // a plan needs the place, but the tools of the whole map always show one
+    this.about.hidden = plan !== null && !whole;
+    if (this.about.hidden) this.pressed = false;
     this.choice.hidden = !this.hasOptions;
     if (this.hasOptions) {
       const [label, value] = choiceText(tool, own);
