@@ -28,6 +28,14 @@ function writeSoundOrigins() {
   writeFileSync(join(DIST, 'licenses/provenance.json'), `${JSON.stringify(kept, null, 2)}\n`);
 }
 
+/** The first letters of the commit of this build, or nothing when it is not known.
+ * Cloudflare Pages gives it in a variable. */
+function commit() {
+  const git = () => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout;
+  const found = (process.env.CF_PAGES_COMMIT_SHA || git() || '').trim();
+  return /^[0-9a-f]{7,64}$/i.test(found) ? found.slice(0, 7) : '';
+}
+
 function buildModule() {
   const cargo = spawnSync('cargo', ['build', '--release', '--locked', '--lib', '--package', 'sc2k_web', '--target', TARGET], {
     cwd: join(ROOT, 'native'),
@@ -164,6 +172,8 @@ await build({
   target: ['safari16', 'chrome110'],
   // copied below, and fetched only when the player chooses the font made of dots
   external: ['*.woff2'],
+  // src/version.ts shows them
+  define: { BUILD_COMMIT: JSON.stringify(commit()), BUILD_TIME: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
 });
 for (const name of ['index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png']) cpSync(join(WEB, 'src', name), join(DIST, name));
 cpSync(join(WEB, 'src/check/export.html'), join(DIST, 'check-export.html'));

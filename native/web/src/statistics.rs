@@ -79,6 +79,12 @@ pub fn industries(city: &City) -> Vec<f64> {
     values.into_iter().map(|value| value as f64).collect()
 }
 
+/// The weather now: its number, 0 through 11, in the order of
+/// `aftermath::WEATHER_NAMES`. The simulation reads the same byte.
+pub fn weather(city: &City) -> f64 {
+    (city.weather_type() & 0xff) as f64
+}
+
 /// The residents of the nation in thousands, then for each neighbor the map
 /// side that it borders, its name number, or 0 for the ocean, its residents and
 /// its value. The sides are 0 high x, 1 high y, 2 low x and 3 low y.

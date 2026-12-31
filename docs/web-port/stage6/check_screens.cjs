@@ -652,6 +652,8 @@ const main = async () => {
       check(brushes.square === 225 && brushes.round < 200 && brushes.round > 150 && brushes.area === 1, `the brushes of the width 15: ${JSON.stringify(brushes)}`);
       check(!(await page.locator('.land-options .slider').isVisible()), 'the area has no width');
       await page.getByRole('radio', { name: '丸い筆' }).tap();
+      // the button comes to the same place, and takes no quick second press (../stage7-small.md)
+      await wait(300);
       await page.getByRole('button', { name: '幅を減らす' }).tap();
       await wait(150);
       check((await own.text('.land-choice')).includes('丸 幅14'), `the button tells it: ${await own.text('.land-choice')}`);

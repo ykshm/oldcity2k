@@ -36,6 +36,7 @@ interface Exports extends WebAssembly.Exports {
   rs_industry_tax(industry: number, rate: number): number;
   rs_land_use(): number;
   rs_neighbors(): number;
+  rs_weather(): number;
   rs_map(kind: number): number;
   rs_map_ptr(): number;
   rs_map_len(): number;
@@ -797,6 +798,12 @@ export class Engine {
     this.call(() => this.wasm.rs_neighbors());
     const [nationalPopulation, ...values] = this.numbers();
     return { nationalPopulation: nationalPopulation!, cities: records(NEIGHBOR, values) };
+  }
+
+  /** The number of the weather now, the place of its name in `WEATHER` in small-texts.ts. */
+  weather(): number {
+    this.call(() => this.wasm.rs_weather());
+    return this.numbers()[0]!;
   }
 
   /** One byte for each tile, at `x * edge + y`, in its own memory. */

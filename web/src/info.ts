@@ -15,6 +15,7 @@ import { ADVICE, INFO_TITLES, WANTED } from './info-texts';
 import { newsPage, type News } from './news';
 import { industriesPage, neighborsPage, populationPage } from './statistics';
 import { INFO, type Interface, type SheetOptions } from './ui';
+import { weatherLine } from './weather';
 
 /** The sheet of a question of the city. */
 export const QUESTION_KEY = 'question';
@@ -87,6 +88,8 @@ export class Info {
   /** The list of the pages. */
   open(): void {
     const body = element('div', 'stack');
+    const weather = weatherLine(this.tools.engine);
+    body.append(weather.line);
     const wanted = ADVICE[this.tools.status().advice];
     if (wanted) body.append(element('p', 'wanted', `${WANTED}<b>${wanted}</b>`));
     const grid = element('div', 'menu-grid');
@@ -98,7 +101,9 @@ export class Info {
       }),
     );
     body.append(grid);
-    this.refresh = this.follow = undefined;
+    this.refresh = undefined;
+    // it changes on a day in the middle of the month
+    this.follow = weather.update;
     this.ui.openSheet(INFO, INFO, body, { roomy: true });
   }
 

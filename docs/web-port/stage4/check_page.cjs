@@ -243,6 +243,8 @@ const TRIES = 30;
     await changed('another terrain');
     await page.locator('#founding .name-input').fill('みなと市');
     await page.getByRole('radio', { name: 'ふつう' }).tap();
+    // the next one scrolls to the same place: too quick for a finger (../stage7-small.md)
+    await wait(300);
     await page.getByRole('radio', { name: '1950年' }).tap();
     await own.shot('new-more');
     await own.press('この地形で始める');

@@ -3,6 +3,7 @@
 import { CATEGORIES } from './catalog';
 import { button, element, find, money, write } from './dom';
 import { Speed, type Status, type Tool } from './engine';
+import { hold, renew } from './guard';
 import type { Area } from './handles';
 import { icon } from './icons';
 import { change, setting } from './settings';
@@ -158,7 +159,10 @@ export class Interface {
       if (sizes !== now) actions.measured(covered);
       sizes = now;
       const low = dock.height ? dock.top : alert.height ? alert.top : tools.top;
-      find('#game').style.setProperty('--low', `${whole.bottom - low}px`);
+      const height = `${whole.bottom - low}px`;
+      // the message moves with the strips
+      if (find('#game').style.getPropertyValue('--low') !== height) hold(find('#toast'));
+      find('#game').style.setProperty('--low', height);
       const blocks = ['#zoom', '#layers', '#land-undo', '#views', '#menu', '#turn', '#meter'].map(box).filter((area) => area.height > 0);
       actions.covered({ left: 0, top: covered.top, right: whole.width, bottom: low - whole.top }, blocks.map(({ left, top, right, bottom }) => ({ left: left - whole.left, top: top - whole.top, right: right - whole.left, bottom: bottom - whole.top })));
     };
@@ -264,6 +268,7 @@ export class Interface {
   toast(text: string, time = TOAST_MS, action?: { label: string; run: () => void }): void {
     const toast = find('#toast');
     if (text) toast.textContent = text;
+    if (action) hold(toast);
     if (action) toast.append(button('', action.label, '', () => (this.toast(''), action.run())));
     toast.classList.toggle('on', text !== '');
     clearTimeout(this.toastTimer);
@@ -312,6 +317,7 @@ export class Interface {
   }
 
   openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false, aside, foot, fixed = false, beside = false, typing = false }: SheetOptions = {}): void {
+    renew();
     this.toast('');
     this.fixed = fixed;
     find('#sheet-close').hidden = fixed;

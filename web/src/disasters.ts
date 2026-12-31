@@ -2,6 +2,7 @@
 import { UNITS, unitOf, unitTool } from './catalog';
 import { button, element, find, write } from './dom';
 import { type Emergency, type Engine, type Place, type Status, type Tool, Unit } from './engine';
+import { hold } from './guard';
 import { icon, type IconName } from './icons';
 import { ALERT, DISASTER_PAGE, disasterName, INFO_TITLES, MENU_DISASTERS, RIOTS, SHOW_PLACE, UNIT } from './info-texts';
 import type { InfoPage } from './info';
@@ -162,6 +163,9 @@ export class Alert {
       this.root.hidden = !running;
       this.readAt = -Infinity;
       this.place = { x: -1, y: -1 };
+      // it comes and goes by itself, and the dock moves with it
+      hold(this.root);
+      hold(find('#dock'));
     }
     if (!running) {
       this.now = null;

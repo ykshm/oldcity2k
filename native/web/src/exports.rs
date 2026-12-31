@@ -514,6 +514,16 @@ pub extern "C" fn rs_neighbors() -> i32 {
     })
 }
 
+/// Put the number of the weather in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_weather() -> i32 {
+    run(|state| {
+        state.numbers = vec![statistics::weather(&state.game()?.session.city)];
+
+        Ok(())
+    })
+}
+
 /// Make a data map, 0 through 17. `rs_map_ptr` and `rs_map_len` give one byte
 /// for each tile, at `x * edge + y`.
 #[unsafe(no_mangle)]

@@ -271,3 +271,6 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 .zone-row { align-items: start; } .zone-row > div:first-child { min-height: 60px; align-content: center; }
 .help-lines { list-style: none; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; } .help-lines li { padding: 9px 12px; font-size: var(--medium, 15px); line-height: 1.45; overflow-wrap: anywhere; } .help-lines li + li { border-top: 1px solid var(--line); }
 .help-missing { padding: 9px 12px; background: #FFF3C4; border-radius: 12px; line-height: 1.45; } .help-missing b { display: block; } #sheet-foot .primary:disabled { background: #8493A0; }
+/* the weather at the top of the info sheet, and the version of the page below the settings */
+.weather { padding: 8px 14px; font-size: var(--small, 14px); background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.version { font-size: var(--small, 12px); -webkit-user-select: text; user-select: text; }

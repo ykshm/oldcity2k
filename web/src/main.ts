@@ -10,6 +10,7 @@ import { Dock } from './dock';
 import { EffectType, Engine, Speed, turnedPlace, type CityEvent, type Place, type Status, type Tool, type View } from './engine';
 import { button, element } from './dom';
 import { chooseFile, cityName, exportFile, fileError, readFile } from './files';
+import { guardPresses, hold } from './guard';
 import { Info } from './info';
 import { QUESTIONS, UNIT } from './info-texts';
 import { toolHelp } from './help';
@@ -467,6 +468,8 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       },
       menu: () => menu.open(),
     });
+    // it comes by itself, perhaps under a finger on its way to the map or the dock
+    hold(document.querySelector('#sheet')!);
   };
   listen(stage, camera, {
     // the next query replaces the one that shows
@@ -864,5 +867,6 @@ function dryLand(engine: Engine): { x: number; y: number } {
 }
 
 holdPage();
+guardPresses();
 document.querySelector('#failure-reload')!.addEventListener('click', () => location.reload());
 start().catch(fail);

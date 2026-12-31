@@ -109,6 +109,8 @@ function helpers() {
         await wait(300);
       },
       leave: async () => {
+        // after 確定 it lies at the same place, and takes no quick second press (../stage7-small.md)
+        await wait(300);
         if (await page.getByRole('button', { name: '取消', exact: true }).isVisible()) await own.press('取消');
         if (await page.getByRole('button', { name: 'やめる', exact: true }).isVisible()) await own.press('やめる');
         await wait(60);

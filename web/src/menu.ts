@@ -8,6 +8,7 @@ import { change, setting } from './settings';
 import type { CityFacts, CityRecord } from './store';
 import { FILE_ERRORS, LICENSES, LIST, MENU, NAME, removal, SAVING, SETTINGS, SITE, START } from './texts';
 import type { Interface, SheetOptions } from './ui';
+import { versionLine } from './version';
 
 export const MENU_KEY = 'menu';
 
@@ -227,6 +228,7 @@ export class Menu {
       switchRow(SETTINGS.sound, SETTINGS.soundNote, setting('sound'), (on) => this.actions.turnSound(on)),
       switchRow(SETTINGS.animation, SETTINGS.animationNote, setting('animation'), (on) => this.actions.turnAnimation(on)),
       switchRow(SETTINGS.meter, SETTINGS.meterNote, this.ui.meterShown, (on) => this.ui.showMeter(on)),
+      versionLine(),
     );
     this.show(SETTINGS.title, body, this.home);
   }
