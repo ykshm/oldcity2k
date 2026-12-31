@@ -22,6 +22,7 @@ export interface MenuActions {
   exportFile(): void;
   importFile(): void;
   turnSound(on: boolean): void;
+  turnAnimation(on: boolean): void;
 }
 
 const when = ({ year, month }: Pick<CityFacts, 'year' | 'month'>): string => `${year}年${month}月`;
@@ -113,7 +114,7 @@ export class Menu {
       ['licenses', MENU.licenses, () => this.licenses()],
     ];
     grid.append(...entries.map(([picture, label, run]) => button('menu-entry', `${icon(picture, 22)}<span>${label.replace(/書き出す|から/, '<wbr>$&')}</span>`, '', run)));
-    body.append(head, grid);
+    body.append(head, grid, element('p', 'note', MENU.exportNote));
     this.show(MENU.title, body);
   }
 
@@ -218,6 +219,7 @@ export class Menu {
       element('h3', '', SETTINGS.font),
       segments(SETTINGS.font, SETTINGS.fonts.map(([font, name]) => [font, `<b>${name}</b>`]), setting('font'), (font) => change('font', font)),
       switchRow(SETTINGS.sound, SETTINGS.soundNote, setting('sound'), (on) => this.actions.turnSound(on)),
+      switchRow(SETTINGS.animation, SETTINGS.animationNote, setting('animation'), (on) => this.actions.turnAnimation(on)),
       switchRow(SETTINGS.meter, SETTINGS.meterNote, this.ui.meterShown, (on) => this.ui.showMeter(on)),
     );
     this.show(SETTINGS.title, body, this.home);

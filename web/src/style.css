@@ -112,6 +112,9 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 /* the menu, the cities and the settings */
 #menu { position: absolute; right: calc(8px + var(--sr)); top: calc(var(--bar) + 163px + var(--st)); background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; z-index: 5; }
 #menu button { display: grid; place-items: center; } #menu button:active { background: var(--sign-soft); }
+/* beside the zoom: below the menu, the sheet of the small map covers it */
+#turn { position: absolute; right: calc(60px + var(--sr)); top: calc(var(--bar) + 8px + var(--st)); display: grid; background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; z-index: 5; }
+#turn button { display: grid; place-items: center; } #turn button + button { border-top: 1px solid var(--line); } #turn button:active { background: var(--sign-soft); }
 #sheet.roomy { max-height: calc(100% - var(--bar) - var(--tools) - var(--st) - var(--sb) - 24px); } #sheet.full { max-height: none; height: calc(100% - var(--bar) - var(--tools) - var(--st) - var(--sb) - 8px); }
 #sheet-head:has(#sheet-back:not([hidden])) { padding-left: calc(4px + var(--sl)); }
 .stack .note { margin: 0; } .stack .about { margin: 0; }
@@ -135,7 +138,7 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 
 /* the first screen, over the sample city */
 #start { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; overflow-y: auto; padding: calc(20px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl)); background: linear-gradient(rgba(20, 33, 46, .92), rgba(20, 33, 46, .55) 34%, rgba(20, 33, 46, .12) 60%); z-index: 40; }
-.outside #bar, .outside #tools, .outside #zoom, .outside #layers, .outside #menu, .outside #meter { visibility: hidden; }
+.outside #bar, .outside #tools, .outside #zoom, .outside #layers, .outside #menu, .outside #turn, .outside #meter { visibility: hidden; }
 .outside #sheet, #game:has(#founding:not([hidden])) #sheet { z-index: 45; bottom: 0; padding-bottom: var(--sb); } .outside #toast, #game:has(#founding:not([hidden])) #toast { z-index: 46; }
 .start-words { color: #fff; padding: 0 6px; } .start-words h1 { font-size: var(--title, 38px); line-height: 1.2; } .start-words p { font-size: var(--small, 14px); margin-top: 4px; }
 .start-card { display: grid; gap: 8px; padding: 14px; background: var(--paper); border-radius: 18px; box-shadow: var(--shadow); } .start-card .primary, .start-card .ghost { min-height: 52px; } .start-message { font-size: var(--small, 13px); font-weight: 700; color: var(--bad); }
@@ -153,7 +156,7 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 #founding footer { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px calc(12px + var(--sr)) calc(8px + var(--sb)) calc(12px + var(--sl)); border-top: 1px solid var(--line); background: var(--card); } #founding footer button { padding: 0 4px; min-height: 48px; }
 
 /* the numbers; their text can be selected. The lower part of the map stays free for the fingers */
-#meter { position: absolute; left: calc(8px + var(--sl)); top: calc(var(--bar) + 8px + var(--st)); width: min(310px, calc(100% - 68px - var(--sl) - var(--sr))); max-height: 54%; display: flex; flex-direction: column; background: rgba(20, 33, 46, .9); color: #fff; border-radius: 12px; box-shadow: var(--shadow); z-index: 6; }
+#meter { position: absolute; left: calc(8px + var(--sl)); top: calc(var(--bar) + 8px + var(--st)); width: min(310px, calc(100% - 120px - var(--sl) - var(--sr))); max-height: 54%; display: flex; flex-direction: column; background: rgba(20, 33, 46, .9); color: #fff; border-radius: 12px; box-shadow: var(--shadow); z-index: 6; }
 #meter header { display: flex; align-items: center; padding-left: 12px; flex: none; } #meter h2 { flex: 1; font-size: var(--medium, 15px); } #meter header button { padding: 0 8px; font-size: var(--small, 14px); font-weight: 600; } #meter-reset, #meter-copy { color: #FFCE2E; } #meter header button:active { opacity: .6; }
 #meter dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; align-items: baseline; padding: 0 12px 10px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 #meter dt { font-size: var(--small, 13px); color: #C9D4DD; white-space: nowrap; } #meter dd { font-size: var(--medium, 16px); font-weight: 700; line-height: 1.45; text-align: right; }
@@ -216,3 +219,14 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 .industry { padding-right: 14px; } .industry .rate-head { padding: 0; } .industry .amount-bar { height: 14px; } .industry-tax { display: flex; align-items: center; font-size: var(--small, 13px); margin-right: -8px; } .industry-tax .demand { flex: 1; color: var(--ink-2); }
 .industry-tax button { display: grid; place-items: center; color: var(--sign); border-radius: 10px; touch-action: pan-y; } .industry-tax button:active { background: var(--sign-soft); } .industry-tax button:disabled { color: #A9B6C1; } .industry-tax output { width: 40px; text-align: center; font-size: var(--medium, 16px); font-weight: 700; }
 .neighbor { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 5px 14px; } .neighbor b { font-weight: 600; } .neighbor .land { fill: var(--sign-soft); stroke: #8FA0AF; stroke-width: 1; } .neighbor .side { fill: none; stroke: var(--sign); stroke-width: 5; stroke-linecap: round; } .neighbor .amount { font-size: var(--medium, 16px); font-weight: 700; }
+
+/* a sheet with a text field: at the top, and never lower than the keyboard */
+#sheet.typing { --up: max(var(--bar) + var(--st), var(--seen-top, 0px)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); top: calc(var(--up) + 8px); bottom: auto; max-height: calc(var(--seen-top, 0px) + var(--seen, 100dvh) - var(--up) - 16px); border-radius: 18px; overflow: hidden; }
+/* without a movement: on its way it would lie under the finger that opens it, and take its click */
+#sheet.typing { transition: none; } #sheet.typing:not(.open) { transform: none; } .typing .grab { display: none; }
+#game:has(.typing.open) :is(#zoom, #layers, #menu, #turn, #meter) { visibility: hidden; }
+.letters-left { font-size: var(--small, 13px); color: var(--ink-2); text-align: right; } .typing .menu-grid .ghost { min-height: 48px; line-height: 1.25; } .typing .menu-grid small { display: block; font-size: var(--small, 12px); font-weight: 400; } .typing .menu-grid .ghost:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.query dl { grid-template-columns: minmax(0, 1fr) fit-content(66%); } .query dd { min-width: 0; overflow-wrap: anywhere; }
+#sheet-aside .ghost { min-height: 44px; padding: 0 12px; margin-left: 8px; font-size: var(--small, 14px); font-weight: 600; }
+/* on a low screen a query leaves the menu free */
+@media (max-height: 640px) { #sheet[data-key="query"] { max-height: calc(100% - var(--bar) - var(--tools) - var(--st) - var(--sb) - 217px); } }

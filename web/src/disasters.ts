@@ -1,7 +1,7 @@
 // The page that starts a disaster, and the strip above the tools while one runs.
 import { UNITS, unitOf, unitTool } from './catalog';
 import { button, element, find, write } from './dom';
-import { type Emergency, type Engine, type Status, type Tool, Unit } from './engine';
+import { type Emergency, type Engine, type Place, type Status, type Tool, Unit } from './engine';
 import { icon, type IconName } from './icons';
 import { ALERT, DISASTER_PAGE, disasterName, INFO_TITLES, MENU_DISASTERS, RIOTS, SHOW_PLACE, UNIT } from './info-texts';
 import type { InfoPage } from './info';
@@ -146,6 +146,12 @@ export class Alert {
       made.setAttribute('aria-disabled', String(now[LETTERS[unit]!] === 0));
     });
     this.recall.disabled = now.units.length === 0;
+  }
+
+  /** The map turned. */
+  turned(place: (before: Place) => Place): void {
+    if (this.place.x >= 0) this.place = place(this.place);
+    this.readAt = -Infinity;
   }
 
   /** Runs in each frame. */

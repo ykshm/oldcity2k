@@ -7,7 +7,7 @@ import type { Area } from './handles';
 import { icon } from './icons';
 import { change, setting } from './settings';
 import { ANSWER_FIRST, BUDGET } from './info-texts';
-import { MENU } from './texts';
+import { MENU, TURN } from './texts';
 
 export interface Actions {
   setSpeed(speed: Speed): void;
@@ -25,6 +25,8 @@ export interface Actions {
   /** The sheet with this key went away. */
   sheetClosed(key: string): void;
   menu(): void;
+  /** Turn the map a quarter turn. */
+  turn(counterClockwise: boolean): void;
 }
 
 export interface SheetOptions {
@@ -34,10 +36,14 @@ export interface SheetOptions {
   roomy?: boolean;
   /** It always does: a text field at its top stays above the keyboard. */
   full?: boolean;
+  /** A button beside the title. */
+  aside?: HTMLElement | undefined;
   /** Buttons that stay below the part that scrolls. */
-  foot?: HTMLElement;
+  foot?: HTMLElement | undefined;
   /** The map stays in use above it: its middle moves there, and a finger that moves the map does not close the sheet. */
   beside?: boolean;
+  /** It has a text field: it lies at the top, above the keyboard. */
+  typing?: boolean;
   /** Only its own buttons close it: it asks something. */
   fixed?: boolean;
 }
@@ -78,6 +84,7 @@ export class Interface {
   private back: (() => void) | undefined;
   private fixed = false;
   private besideMap = false;
+  private typed = false;
   private readonly backButton: HTMLButtonElement;
   measure = (): void => {};
 
@@ -97,6 +104,15 @@ export class Interface {
     this.showLayer(false);
     const menu = button('', icon('menu', 22), MENU.title, () => (this.showSpeeds(false), actions.menu()));
     find('#menu').append(menu);
+    const turn = (counterClockwise: boolean): void => {
+      this.showSpeeds(false);
+      if (this.fixed) this.toast(ANSWER_FIRST);
+      else actions.turn(counterClockwise);
+    };
+    find('#turn').append(
+      button('', icon('turnLeft', 24), TURN.left, () => turn(true)),
+      button('', icon('turnRight', 24), TURN.right, () => turn(false)),
+    );
 
     for (const [name, picture, show] of [
       ...CATEGORIES.map(({ name, icon }, at) => [name, icon, () => this.openSheet(name, name, actions.cards(at))] as const),
@@ -143,12 +159,13 @@ export class Interface {
       sizes = now;
       const low = dock.height ? dock.top : alert.height ? alert.top : tools.top;
       find('#game').style.setProperty('--low', `${whole.bottom - low}px`);
-      const blocks = ['#zoom', '#layers', '#menu', '#meter'].map(box).filter((area) => area.height > 0);
+      const blocks = ['#zoom', '#layers', '#menu', '#turn', '#meter'].map(box).filter((area) => area.height > 0);
       actions.covered({ left: 0, top: covered.top, right: whole.width, bottom: low - whole.top }, blocks.map(({ left, top, right, bottom }) => ({ left: left - whole.left, top: top - whole.top, right: right - whole.left, bottom: bottom - whole.top })));
     };
     const observer = new ResizeObserver(() => this.measure());
     for (const name of ['#game', '#bar', '#tools', '#dock', '#alert', '#meter']) observer.observe(find(name));
     this.measure();
+    this.followKeyboard();
   }
 
   /** The key of the open sheet, or nothing. */
@@ -159,6 +176,28 @@ export class Interface {
   /** The open sheet leaves the map in use. */
   get beside(): boolean {
     return this.open !== '' && this.besideMap;
+  }
+
+  /** The open sheet has a text field. */
+  get typing(): boolean {
+    return this.open !== '' && this.typed;
+  }
+
+  /** The keyboard covers a part of the page without a change of its size: tell the
+   * sheets with a text field what is left (the style of `.typing`). */
+  private followKeyboard(): void {
+    const seen = window.visualViewport;
+    if (!seen) return;
+    const follow = (): void => {
+      const { style } = find('#game');
+      style.setProperty('--seen-top', `${Math.max(0, seen.offsetTop - find('#game').getBoundingClientRect().top)}px`);
+      style.setProperty('--seen', `${seen.height}px`);
+      const { activeElement } = document;
+      if (this.typing && activeElement instanceof HTMLInputElement) activeElement.scrollIntoView({ block: 'nearest' });
+    };
+    seen.addEventListener('resize', follow);
+    seen.addEventListener('scroll', follow);
+    follow();
   }
 
   /** A finger went to the map: fold what covers it. True when something was open. */
@@ -257,21 +296,25 @@ export class Interface {
     if (shown && !this.fixed && !this.beside) this.closeSheet();
   }
 
-  openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false, foot, fixed = false, beside = false }: SheetOptions = {}): void {
+  openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false, aside, foot, fixed = false, beside = false, typing = false }: SheetOptions = {}): void {
     this.toast('');
     this.fixed = fixed;
     find('#sheet-close').hidden = fixed;
     this.sheet.classList.toggle('fixed', fixed);
     find('#sheet-foot').hidden = !foot;
     if (foot) find('#sheet-foot').replaceChildren(foot);
+    find('#sheet-aside').replaceChildren(...(aside ? [aside] : []));
     this.back = back;
     this.backButton.hidden = !back;
     this.sheet.classList.toggle('roomy', roomy);
     this.sheet.classList.toggle('full', full);
     this.sheet.classList.toggle('beside', beside);
+    this.sheet.classList.toggle('typing', typing);
     this.besideMap = beside;
+    this.typed = typing;
     const before = this.open;
     this.open = key;
+    this.sheet.dataset.key = key;
     if (before && before !== key) this.actions.sheetClosed(before);
     write(find('#sheet h2'), title);
     this.sheet.setAttribute('aria-label', title);
@@ -324,7 +367,7 @@ export class Interface {
     let start: number | null = null;
     let distance = 0;
     head.addEventListener('pointerdown', (event) => {
-      if (this.fixed || (event.target as Element).closest('button')) return;
+      if (this.fixed || this.typed || (event.target as Element).closest('button')) return;
       start = event.clientY;
       distance = 0;
       head.setPointerCapture(event.pointerId);

@@ -2,7 +2,7 @@
 // them in canvases of 4 x 4 cells and copies those to the screen. Each frame
 // paints only as many cells as its time allows.
 import { DIVISOR, type Camera } from './camera';
-import type { Engine, View } from './engine';
+import type { Area, Engine, View } from './engine';
 import type { Meter } from './meter';
 
 const CELL = 64;
@@ -26,6 +26,8 @@ interface Sheet {
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
   cells: Int32Array;
+  /** The frame of the animations in each cell. */
+  frames: Uint8Array;
   view: View;
   column: number;
   row: number;
@@ -51,7 +53,13 @@ interface Task {
   urgency: number;
 }
 
+/** The rectangles that change between two frames of the animations: at most one for each canvas. */
+const REGION = SHEET;
+
 export class CityMap {
+  /** Drawn over the city, in pixels of the screen. */
+  over: (context: CanvasRenderingContext2D) => void = () => undefined;
+
   view: View = 2;
   underground = false;
   private readonly context: CanvasRenderingContext2D;
@@ -65,6 +73,13 @@ export class CityMap {
   private seen = -1;
   /** The usual time to paint a cell. */
   private usual = 0;
+  /** The frame that new cells get, and what of the screen still shows another one. */
+  private shown = 0;
+  private queue: Area[] = [];
+  private framed = '';
+  private usualArea = 0;
+  /** The cells that `queue` is about. */
+  private followed: Span = { left: 0, top: 0, right: 0, bottom: 0 };
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -108,7 +123,8 @@ export class CityMap {
   }
 
   /** Every kept picture is old. */
-  private forget(): void {
+  forget(): void {
+    [this.queue, this.framed] = [[], ''];
     for (const { sheets } of this.layers) {
       this.spare.push(...sheets.values());
       sheets.clear();
@@ -121,6 +137,7 @@ export class CityMap {
     const view = this.camera.view(this.view);
     if (view === this.view) return;
     this.view = view;
+    this.queue = [];
     this.sync(phase);
     this.changed = true;
   }
@@ -170,6 +187,83 @@ export class CityMap {
     this.open = hurry;
   }
 
+  /** Bring the screen to a frame of the animations: for `time` milliseconds now, the
+   * rest in the next calls. A frame that has begun comes to its end first. */
+  animate(frame: number, time: number): void {
+    if (this.queue.length === 0) this.follow(frame);
+    if (this.queue.length === 0) return;
+    let now = performance.now();
+    const deadline = now + time;
+
+    do {
+      this.paintArea(this.queue.shift()!);
+      const end = performance.now();
+      this.meter.animation.add(end - now);
+      this.usualArea += (end - now - this.usualArea) / 8;
+      now = end;
+    } while (this.queue.length > 0 && now + this.usualArea < deadline);
+
+    // the whole screen changes at once: no edge shows between two frames
+    if (this.queue.length === 0) this.changed = true;
+  }
+
+  /** Note what of the screen shows another frame. */
+  private follow(frame: number): void {
+    const key = `${this.view} ${this.camera.revision} ${frame}`;
+    if (key === this.framed) return;
+    [this.framed, this.shown] = [key, frame];
+    const { left, top, right, bottom } = (this.followed = this.cellsOnScreen(this.view, 0));
+    let old = false;
+    for (let row = top; row < bottom && !old; row++) {
+      for (let column = left; column < right && !old; column++) old = this.oldFrame(column, row);
+    }
+    if (!old) return;
+
+    const areas = this.engine.animated(this.view, REGION, { x: left * CELL, y: top * CELL, width: (right - left) * CELL, height: (bottom - top) * CELL });
+    const moving = new Set(areas.map(({ x, y }) => `${Math.floor(x / SHEET)} ${Math.floor(y / SHEET)}`));
+    const wanted = new Set<string>();
+    for (let row = top; row < bottom; row++) {
+      for (let column = left; column < right; column++) {
+        if (!this.oldFrame(column, row)) continue;
+        const [sheetColumn, sheetRow] = [Math.floor(column / CELLS), Math.floor(row / CELLS)];
+        const name = `${sheetColumn} ${sheetRow}`;
+        if (moving.has(name)) wanted.add(name);
+        // each frame shows the same there
+        else this.sheetAt(column, row)!.frames[this.at(column, row)] = frame;
+      }
+    }
+    this.queue = areas.filter(({ x, y }) => wanted.has(`${Math.floor(x / SHEET)} ${Math.floor(y / SHEET)}`));
+  }
+
+  private sheetAt(column: number, row: number): Sheet | undefined {
+    const { columns, sheets } = this.layers[this.view]!;
+    return sheets.get(Math.floor(row / CELLS) * columns + Math.floor(column / CELLS));
+  }
+
+  private at(column: number, row: number): number {
+    return (row % CELLS) * CELLS + (column % CELLS);
+  }
+
+  /** A painted cell with another frame than `shown`. */
+  private oldFrame(column: number, row: number): boolean {
+    const sheet = this.sheetAt(column, row);
+    const at = this.at(column, row);
+    return sheet !== undefined && sheet.cells[at] !== EMPTY && sheet.frames[at] !== this.shown;
+  }
+
+  private paintArea({ x, y, width, height }: Area): void {
+    const [column, row] = [Math.floor(x / SHEET), Math.floor(y / SHEET)];
+    const sheet = this.sheetAt(column * CELLS, row * CELLS);
+    if (!sheet) return;
+    sheet.context.putImageData(this.engine.paint(this.view, x, y, width, height, this.shown), x - column * SHEET, y - row * SHEET);
+    // the cells beside the rectangle look the same in each frame, but only those that `follow` looked at are known
+    const { left, top, right, bottom } = this.followed;
+    for (let at = 0; at < CELLS * CELLS; at++) {
+      const [cellColumn, cellRow] = [column * CELLS + (at % CELLS), row * CELLS + Math.floor(at / CELLS)];
+      if (cellColumn >= left && cellColumn < right && cellRow >= top && cellRow < bottom) sheet.frames[at] = this.shown;
+    }
+  }
+
   /** Everything on the screen has been painted at least once. */
   get complete(): boolean {
     const span = this.cellsOnScreen(this.view, 0);
@@ -191,6 +285,7 @@ export class CityMap {
       for (const view of ([0, 1, 2] as View[]).filter((view) => view !== this.view)) this.drawLayer(view);
     }
     this.drawLayer(this.view);
+    if (!this.underground) this.over(this.context);
   }
 
   private drawLayer(view: View): void {
@@ -282,9 +377,10 @@ export class CityMap {
   private paintCell(view: View, column: number, row: number): boolean {
     const sheet = this.sheet(view, Math.floor(column / CELLS), Math.floor(row / CELLS));
     if (!sheet) return false;
-    const image = this.engine.paint(view, column * CELL, row * CELL, CELL, CELL);
+    const image = this.engine.paint(view, column * CELL, row * CELL, CELL, CELL, this.shown);
     sheet.context.putImageData(image, (column % CELLS) * CELL, (row % CELLS) * CELL);
     sheet.cells[(row % CELLS) * CELLS + (column % CELLS)] = FRESH;
+    sheet.frames[(row % CELLS) * CELLS + (column % CELLS)] = this.shown;
     this.changed = true;
     return true;
   }
@@ -307,7 +403,7 @@ export class CityMap {
       if (this.sheetCount >= MAX_SHEETS && !needed) return null;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = SHEET;
-      sheet = { canvas, context: canvas.getContext('2d')!, cells: new Int32Array(CELLS * CELLS), view, column, row };
+      sheet = { canvas, context: canvas.getContext('2d')!, cells: new Int32Array(CELLS * CELLS), frames: new Uint8Array(CELLS * CELLS), view, column, row };
     }
 
     sheet.context.clearRect(0, 0, SHEET, SHEET);

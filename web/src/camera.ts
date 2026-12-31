@@ -52,12 +52,22 @@ export class Camera implements Place {
   /** Take another city, and look at its middle. `corners` are the outer corners of the land. */
   enter(corners: [number, number][]): void {
     this.stop();
+    this.land(corners);
+    Object.assign(this, this.center);
+    this.clamp();
+  }
+
+  /** The outer corners of the land moved. */
+  land(corners: [number, number][]): void {
     const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
     const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     this.center = { x: (left + right) / 2, y: (top + bottom) / 2 };
     this.reach = { x: (right - left) / 2, y: (bottom - top) / 2 };
-    Object.assign(this, this.center);
-    this.clamp();
+  }
+
+  /** The middle of the land. */
+  get landMiddle(): [number, number] {
+    return [this.center.x, this.center.y];
   }
 
   get moving(): boolean {
@@ -163,6 +173,13 @@ export class Camera implements Place {
   stop(): void {
     this.glide = null;
     this.flick = null;
+  }
+
+  /** Be at once where the glide goes, and end a flick. */
+  finish(): void {
+    if (this.glide) Object.assign(this, this.glide.to);
+    this.stop();
+    this.clamp();
   }
 
   tick(delta: number): void {

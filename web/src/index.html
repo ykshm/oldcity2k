@@ -47,6 +47,7 @@
   <div id="zoom"></div>
   <div id="layers"></div>
   <div id="menu"></div>
+  <div id="turn"></div>
 
   <section id="meter" aria-label="計測" hidden>
     <header><h2>計測</h2><button type="button" id="meter-reset">測り直す</button><button type="button" id="meter-copy">コピー</button><button type="button" id="meter-close" aria-label="計測を閉じる"></button></header>
@@ -55,7 +56,7 @@
 
   <div id="toast" role="status"></div>
   <section id="sheet" role="dialog" inert>
-    <header id="sheet-head"><i class="grab"></i><h2></h2><button type="button" id="sheet-close" aria-label="閉じる"></button></header>
+    <header id="sheet-head"><i class="grab"></i><h2></h2><span id="sheet-aside"></span><button type="button" id="sheet-close" aria-label="閉じる"></button></header>
     <div id="sheet-body" data-scroll></div>
     <footer id="sheet-foot" hidden></footer>
   </section>

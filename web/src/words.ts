@@ -2,7 +2,7 @@
 // docs/web-port/stage3.md; the names of the tools are in catalog.ts.
 import type { Plan, Query, Tool } from './engine';
 import { Mark, PlanQuestion, PlanState, Shape } from './engine';
-import { Known, LAND_SIDE } from './catalog';
+import { Known, LAND_SIDE, SIGN } from './catalog';
 import { money } from './dom';
 
 /** Why an edit is not possible: at most 17 characters, for two lines of the bar. */
@@ -38,8 +38,13 @@ const NOTHING: Record<number, string> = {
   [Known.level]: 'もう平らです',
   [Known.dezone]: '区画がありません',
 };
+const SIGN_REASONS: Record<number, string> = {
+  9: '施設か隣の街への道があります',
+  10: '消す看板がありません',
+  20: '看板は50枚までです',
+};
 export function reasonText(reason: number, tool: number): string {
-  return (reason === 10 && NOTHING[tool]) || REASONS[reason] || 'ここには置けません';
+  return (tool === SIGN && SIGN_REASONS[reason]) || (reason === 10 && NOTHING[tool]) || REASONS[reason] || 'ここには置けません';
 }
 
 /** What a finished or planned edit leaves out, or who protests. */
@@ -177,7 +182,7 @@ const GROUND = ['', '空き地', '真水', '海水', 'ヨット'];
 const LEVELS = ['なし', '低い', '中くらい', '高い', '非常に高い'];
 const THINGS = ['', '飛行機', 'ヘリコプター', '貨物船', 'ブルドーザー', '怪獣', '爆発', '警察', '消防', 'ヨット', '列車', '列車', '地下鉄', '地下鉄', '軍', '竜巻', '人'];
 const GRADES = ['F', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
-const SPORTS = ['アメフト', '野球', 'サッカー', 'クリケット', 'ラグビー'];
+export const SPORTS = ['アメフト', '野球', 'サッカー', 'クリケット', 'ラグビー'];
 
 /** The names up to a building number, the number not included. */
 const NAMES_BELOW: [number, string][] = [

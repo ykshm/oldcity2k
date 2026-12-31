@@ -34,6 +34,8 @@ export class Meter {
   /** The plan of an edit, and the edit itself. */
   readonly plan = new Series();
   readonly build = new Series();
+  /** One rectangle of the animations. No row shows it: it is for the checks. */
+  readonly animation = new Series();
   readonly loading: [string, number][] = [];
   private readonly day = new Series();
   private mostDay = 0;
@@ -56,7 +58,7 @@ export class Meter {
   }
 
   reset(): void {
-    for (const series of [this.interval, this.work, this.paint, this.sync, this.plan, this.build, this.day]) series.reset();
+    for (const series of [this.interval, this.work, this.paint, this.sync, this.plan, this.build, this.animation, this.day]) series.reset();
     this.mostDay = this.late = 0;
   }
 

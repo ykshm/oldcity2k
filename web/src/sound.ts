@@ -22,7 +22,7 @@ const RUMBLES = [1100, 2200];
  * No view has the number 3. */
 const THING_VIEWS = [0, 0, 2, 0, 0, 0, 1, 0, 0, 2, 2, 2, 2, 3, 0, 0, 2];
 /** The buttons that click in the desktop version: its toolbar with the units, first screen and settings. */
-const CLICKS = '#tools button, #zoom button, #layers button, #start button, .tool:not([aria-disabled]), .unit:not([aria-disabled=true]), #sheet:has(.settings) button';
+const CLICKS = '#tools button, #zoom button, #turn button, #layers button, #start button, .tool:not([aria-disabled]), .unit:not([aria-disabled=true]), #sheet:has(.settings) button';
 /** What Safari takes for a touch that allows sound. */
 const TOUCHES = ['touchend', 'pointerup', 'click', 'keydown'];
 

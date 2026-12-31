@@ -2,12 +2,13 @@
 // and the buttons to confirm it. The buttons stay the same elements while the
 // texts change, so that a press is never lost.
 import type { Builder } from './builder';
-import { cardOf, unitOf } from './catalog';
+import { cardOf, SIGN, unitOf } from './catalog';
 import { element, find, firmButton, write } from './dom';
 import { PlanQuestion } from './engine';
 import { UNIT } from './info-texts';
 import type { Pictures } from './pictures';
-import { CHOICES, firstHint, planText, priceText } from './words';
+import { NAMES } from './texts';
+import { CHOICES, firstHint, planText, priceText, reasonText } from './words';
 
 /** Lower than two lines of the small text. */
 const ONE_LINE = 24;
@@ -33,10 +34,14 @@ export class Dock {
   private shownTool: number | null = null;
   private chooses = false;
   private fitted = '';
+  private sign = '';
+  private known = -1;
 
   constructor(
     private readonly builder: Builder,
     private readonly pictures: Pictures,
+    /** The text of the sign on a tile. */
+    private readonly signText: (x: number, y: number) => string,
     actions: DockActions,
   ) {
     this.action = firmButton('primary', '確定', () => (this.chooses ? actions.choose() : actions.confirm()));
@@ -88,6 +93,24 @@ export class Dock {
       write(this.action, UNIT.send);
       this.action.disabled = false;
       this.again.hidden = true;
+      return;
+    }
+
+    if (tool.tool === SIGN) {
+      this.chooses = false;
+      const { reason, tiles } = plan;
+      const text = this.known === this.builder.version ? this.sign : (this.sign = this.signText(tiles[0]!.x, tiles[0]!.y));
+      this.known = this.builder.version;
+      write(this.title, name);
+      this.note.hidden = !reason;
+      this.note.classList.add('bad');
+      write(this.note, reason ? reasonText(reason, SIGN) : '');
+      write(this.rest, text && `「${text}」`);
+      write(this.cost, '');
+      write(this.action, text ? NAMES.rewrite : NAMES.write);
+      this.action.disabled = reason !== 0;
+      this.again.hidden = true;
+      this.fit(`${reason} ${text}`);
       return;
     }
 

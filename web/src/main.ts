@@ -1,12 +1,14 @@
 // The page: loads the engine and the city, then runs one frame after another.
+import { Animation } from './animation';
 import { Builder } from './builder';
 import { Camera } from './camera';
-import { CATEGORIES, cardOf, Known } from './catalog';
+import { CATEGORIES, cardOf, Known, signTool } from './catalog';
 import { Cities } from './cities';
 import { Clock } from './clock';
 import { Alert } from './disasters';
 import { Dock } from './dock';
-import { Engine, Speed, type CityEvent, type Status, type View } from './engine';
+import { Engine, Speed, turnedPlace, type CityEvent, type Place, type Status, type View } from './engine';
+import { button, element } from './dom';
 import { chooseFile, cityName, exportFile, fileError, readFile } from './files';
 import { Info } from './info';
 import { QUESTIONS, UNIT } from './info-texts';
@@ -14,17 +16,19 @@ import { holdPage, listen } from './input';
 import { CityMap, SHEET_PIXELS } from './map';
 import { Menu, MENU_KEY } from './menu';
 import { Meter } from './meter';
+import { type Form, NAMES_KEY, teamForm, textForm } from './names';
 import { NewCity } from './newcity';
 import { News, PROTEST } from './news';
 import { Overlay } from './overlay';
 import { Pictures } from './pictures';
 import { openQuestion } from './questions';
 import { applyFont, change, onFontChange, setting } from './settings';
+import { Signs } from './signs';
 import { Heard, Sound } from './sound';
-import { FOUND, SAID, SAMPLE_NAME, SAVING, START } from './texts';
+import { FOUND, NAMES, SAID, SAMPLE_NAME, SAVING, START } from './texts';
 import { choiceList, queryBody, toolCards } from './toolbox';
 import { Interface } from './ui';
-import { placeName } from './words';
+import { placeName, reasonText } from './words';
 
 /** A tile is 64 x 32 CSS pixels: large enough for a finger. */
 const FIRST_ZOOM = 2;
@@ -45,6 +49,9 @@ const LEAST_CELLS = 1;
 const SLOW_FRAME = 20;
 /** The first painting after a change to the ground or the underground view. */
 const CHANGE_BUDGET = 40;
+/** The time of the moving pictures in a frame, and when the frame must end for more than one of them. */
+const ANIMATION_BUDGET = 3;
+const LATEST = 12;
 const NUMBERS_MS = 500;
 const LONG_TOAST_MS = 6000;
 /** A browser that does not answer about the saved cities must not stop the page. */
@@ -57,7 +64,7 @@ const SIZE_NAMES = ['小', '中', '大'];
 declare global {
   interface Window {
     /** For the checks in docs/web-port. */
-    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; news: News; sound: Sound; readonly status: Status };
+    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; news: News; sound: Sound; signs: Signs; animation: Animation; readonly status: Status };
   }
 }
 
@@ -129,6 +136,9 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   const camera = new Camera();
   const map = new CityMap(stage, engine, camera, meter);
 
+  const signs = new Signs(engine, camera);
+  map.over = (context) => signs.draw(context);
+  const animation = new Animation(engine, setting('animation'));
   const clock = new Clock(engine, meter);
   const pictures = new Pictures(engine);
   /** Something else than the time changed the city. */
@@ -154,6 +164,10 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       noticed: (notice, place) => {
         if (notice === PROTEST) news.protest(place);
       },
+      placed: (_, place) => {
+        if (engine.stadium(place.x, place.y)?.waits) nameTeam(place);
+      },
+      sign: (place) => writeSign(place),
       send: (unit, { x, y }) => {
         const { reason, sounds } = engine.sendUnit(unit, x, y);
         ui.toast(reason ? (UNIT.refused[reason] ?? UNIT.otherwise) : UNIT.sent(cardOf(-1 - unit).name));
@@ -182,14 +196,92 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     });
     ui.openSheet(CHOICE, title, body);
   };
+  /** The tile with a frame around it. */
+  let framed: Place | null = null;
+  const frameTile = (place: Place | null): void => {
+    framed = place;
+    overlay.ask(place && engine.tileCorners(place.x, place.y));
+  };
+  /** What is on a tile. */
+  const showQuery = (place: Place, silent = false): void => {
+    const query = engine.query(place.x, place.y);
+    if (!silent) sound.play(query.sounds);
+    const [name, stadium] = [engine.facilityName(place.x, place.y), engine.stadium(place.x, place.y)];
+    // the frame knows where the tile is after a turn
+    const aside = name ? button('ghost', NAMES.rename, '', () => framed && nameFacility(framed)) : undefined;
+    const foot = stadium?.waits ? element('div', 'pair one') : undefined;
+    foot?.append(button('primary', NAMES.chooseTeam, '', () => framed && nameTeam(framed)));
+    ui.openSheet(QUERY, placeName(query), queryBody(query, pictures, name, stadium), { aside, foot });
+    frameTile(place);
+  };
   const ask = (x: number, y: number): void => {
     if (clock.status.question) return;
     const tile = engine.tileAt(...camera.toCity(x, y));
-    if (!tile) return;
-    const query = engine.query(tile.x, tile.y);
-    sound.play(query.sounds);
-    ui.openSheet(QUERY, placeName(query), queryBody(query, pictures));
-    overlay.ask(engine.tileCorners(tile.x, tile.y));
+    if (tile) showQuery(tile);
+  };
+
+  // ---- the texts of the player ----
+
+  const showForm = ({ title, body, foot, begin }: Form): void => {
+    ui.openSheet(NAMES_KEY, title, body, { foot, typing: true });
+    begin();
+  };
+  /** The city has another text: show it, and save it. */
+  const written = (said = ''): void => {
+    if (signs.read()) map.refresh();
+    changedCity();
+    ui.toast(said);
+  };
+  const writeSign = (place: Place): void => {
+    const { text } = engine.signAt(place.x, place.y);
+    const save = (next: string, said: string): void => {
+      ui.closeSheet();
+      const reason = engine.setSign(place.x, place.y, next);
+      // after a refusal the place of the sign can still move
+      if (reason === 0) builder.cancel();
+      written(reason ? reasonText(reason, signTool.tool) : said);
+    };
+    showForm(
+      textForm({
+        title: cardOf(signTool.tool).name,
+        label: NAMES.sign,
+        value: text,
+        save: (next) => save(next, text ? NAMES.rewritten : NAMES.placed),
+        cancel: () => ui.closeSheet(),
+        ...(text && { remove: { label: NAMES.removeSign, run: () => save('', NAMES.signRemoved) } }),
+      }),
+    );
+  };
+  const nameFacility = (place: Place): void => {
+    const known = engine.facilityName(place.x, place.y);
+    if (!known) return ui.toast(NAMES.gone);
+    const back = (): void => showQuery(place, true);
+    showForm(
+      textForm({
+        title: NAMES.rename,
+        label: NAMES.name,
+        value: known.text,
+        note: NAMES.first,
+        empty: true,
+        save: (next) => {
+          const done = engine.nameFacility(place.x, place.y, next);
+          back();
+          // the query shows the new name
+          written(done ? '' : NAMES.gone);
+        },
+        cancel: back,
+      }),
+    );
+  };
+  const nameTeam = (place: Place): void => {
+    const stadium = engine.stadium(place.x, place.y);
+    if (!stadium) return ui.toast(NAMES.gone);
+    const save = (team: number, name: string): void => {
+      const done = engine.setTeam(place.x, place.y, team, name);
+      ui.closeSheet();
+      written(done ? NAMES.teamSet : NAMES.teamFailed);
+    };
+    showForm(teamForm(stadium, save, () => ui.closeSheet()));
   };
   const moveTo = (corners: [number, number][]): void => camera.goTo(corners[0]![0], (corners[0]![1] + corners[2]![1]) / 2);
   /** Move the map to a tile, and put a frame around it for a while. */
@@ -197,10 +289,61 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     ui.closeSheet();
     camera.stop();
     if (camera.zoom < NEW_ZOOM) camera.zoomAt(NEW_ZOOM, camera.middleX, camera.middleY);
+    const place = { x, y };
+    moveTo(engine.tileCorners(x, y));
+    frameTile(place);
+    setTimeout(() => framed === place && frameTile(null), FRAME_MS);
+  };
+
+  // ---- the turn of the map ----
+
+  const landCorners = (): [number, number][] => {
+    const far = clock.status.edge - 1;
+    return [[0, 0], [far, 0], [far, far], [0, far]].flatMap(([x, y]) => engine.tileCorners(x!, y!));
+  };
+  const middleOf = ({ x, y }: Place): [number, number] => {
     const corners = engine.tileCorners(x, y);
-    moveTo(corners);
-    overlay.ask(corners);
-    setTimeout(() => overlay.asked === corners && overlay.ask(null), FRAME_MS);
+    return [0, 1].map((axis) => corners.reduce((sum, corner) => sum + corner[axis]! / 4, 0)) as [number, number];
+  };
+  /** The tile in the middle of the screen, or beside the land the nearest one on the way to its middle. */
+  const middleTile = (): Place => {
+    const [x, y] = camera.landMiddle;
+    for (let part = 0; part < 1; part += 0.02) {
+      const tile = engine.tileAt(camera.x + (x - camera.x) * part, camera.y + (y - camera.y) * part);
+      if (tile) return tile;
+    }
+    return engine.cityCenter();
+  };
+  /** The tile that the last turn put in the middle. A hill can hide it, so that `tileAt` finds another one. */
+  let turned: { tile: Place; x: number; y: number } | null = null;
+  const turn = (counterClockwise: boolean): void => {
+    // a finger holds the map or a handle
+    if (builder.busy || camera.held) return;
+    camera.finish();
+    const { edge } = clock.status;
+    const place = (before: Place): Place => turnedPlace(before, edge, counterClockwise);
+    const middle = turned && turned.x === camera.x && turned.y === camera.y ? turned.tile : middleTile();
+    const [beforeX, beforeY] = middleOf(middle);
+    const away = [camera.x - beforeX, camera.y - beforeY] as const;
+
+    engine.turn(counterClockwise);
+    camera.land(landCorners());
+    const tile = place(middle);
+    const [x, y] = middleOf(tile);
+    camera.goTo(x + away[0], y + away[1]);
+    turned = { tile, x: camera.x, y: camera.y };
+
+    // nothing of the old direction stays
+    map.forget();
+    signs.read();
+    if (framed) Object.assign(framed, place(framed));
+    frameTile(framed);
+    builder.turned(place);
+    if (ui.sheetOpen === CHOICE) ui.closeSheet();
+    news.turned(place);
+    alert.turned(place);
+    changedCity();
+    info.month();
   };
   let screen = '';
   const ui = new Interface({
@@ -229,7 +372,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     cards: (category) =>
       toolCards(
         CATEGORIES[category]!,
-        engine.tools(),
+        [...engine.tools(), signTool],
         builder.tool,
         pictures,
         (tool) => {
@@ -241,11 +384,13 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     showUnderground: (underground) => builder.showUnderground(underground),
     info: () => info.open(),
     budget: () => info.page('budget'),
-    sheetClosed: (key) => key === QUERY && overlay.ask(null),
+    sheetClosed: (key) => key === QUERY && frameTile(null),
     menu: () => (ui.sheetOpen === MENU_KEY ? ui.closeSheet() : menu.open()),
+    turn,
   });
-  const dock = new Dock(builder, pictures, {
-    confirm: () => builder.confirm(),
+  const dock = new Dock(builder, pictures, (x, y) => engine.signAt(x, y).text, {
+    // the button of a sign opens the sheet that is open then
+    confirm: () => ui.typing || builder.confirm(),
     cancel: () => {
       ui.closeSheet();
       builder.cancel();
@@ -291,7 +436,11 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   };
   listen(stage, camera, {
     // the next query replaces the one that shows
-    touched: () => ui.sheetOpen === QUERY || ui.beside || !ui.fold(),
+    touched: () => {
+      // a finger on the map only puts the keyboard away: the text stays
+      if (ui.typing) (document.activeElement as HTMLElement | null)?.blur();
+      return !ui.typing && (ui.sheetOpen === QUERY || ui.beside || !ui.fold());
+    },
     grab: (x, y) => builder.grab(x, y),
     pull: (x, y) => builder.pull(x, y),
     drop: (moved, x, y) => builder.drop(moved, x, y),
@@ -301,7 +450,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       else if (builder.tool) builder.tap(x, y);
       else ask(x, y);
     },
-    panned: () => !ui.beside && ui.fold(),
+    panned: () => !ui.beside && !ui.typing && ui.fold(),
   });
 
   // ---- the cities ----
@@ -326,8 +475,9 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       ([0, 1, 2] as View[]).forEach((view) => engine.openView(view));
       map.enter();
       clock.refresh();
-      const far = clock.status.edge - 1;
-      camera.enter([[0, 0], [far, 0], [far, far], [0, far]].flatMap(([x, y]) => engine.tileCorners(x!, y!)));
+      camera.enter(landCorners());
+      signs.read();
+      [framed, turned] = [null, null];
       if (place) {
         camera.zoomAt(place.zoom, 0, 0);
         camera.goTo(place.x, place.y);
@@ -445,6 +595,10 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       change('sound', on);
       sound.turn(on);
     },
+    turnAnimation: (on) => {
+      change('animation', on);
+      animation.turn(on);
+    },
   });
 
   const founding: NewCity = new NewCity(engine, {
@@ -466,6 +620,8 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   onFontChange(() => {
     dock.refit();
     overlay.refresh();
+    signs.forget();
+    map.refresh();
     ui.measure();
   });
   if (setting('font') === 'pixel') applyFont();
@@ -528,11 +684,14 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
         pending = false;
         syncedAt = now;
         map.sync(Math.floor(phase));
+        if (signs.read()) map.refresh();
       }
 
       // a cell must fit in the frame, except that a frame without a sync always paints one
       map.paint(begin + (changedView ? CHANGE_BUDGET : FRAME_BUDGET), synced ? 0 : LEAST_CELLS, camera.moving && usual > SLOW_FRAME);
       changedView = false;
+      animation.tick(delta, !camera.moving, clock.running);
+      if (!camera.moving) map.animate(animation.frame, Math.min(ANIMATION_BUDGET, begin + LATEST - performance.now()));
       map.draw();
       ui.update(clock.status);
       builder.fundsChanged(clock.status.funds);
@@ -572,6 +731,8 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     cities,
     news,
     sound,
+    signs,
+    animation,
     get status() {
       return clock.status;
     },
@@ -602,6 +763,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     show: () => {
       firstPicture();
       if (!document.hidden) request = requestAnimationFrame(frame);
+      void animation.load();
       void sound.load();
     },
   };

@@ -1,8 +1,9 @@
 // What the sheet shows: the cards of the tools, a choice, and a query.
 import type { Card, Category } from './catalog';
 import { button, element, money } from './dom';
-import type { Plan, Query, Tool } from './engine';
+import type { FacilityName, Plan, Query, Stadium, Tool } from './engine';
 import { mark } from './icons';
+import { NAMES } from './texts';
 import type { Pictures } from './pictures';
 import { CHOICES, missingText, priceText, queryRows } from './words';
 
@@ -67,14 +68,29 @@ export function choiceList(plan: Plan, funds: number, answer: (value: number) =>
   return { title: choice.title, body };
 }
 
-export function queryBody(query: Query, pictures: Pictures): HTMLElement {
+/** The rows of the name and the team of a facility, and the rest of the query. */
+function allRows(query: Query, name: FacilityName | null, stadium: Stadium | null): [string, string][] {
+  const rows = queryRows(query);
+  if (stadium?.waits) rows.splice(0, rows.length, ...rows.filter(([label]) => label !== NAMES.sport));
+  const team = stadium && !stadium.waits ? stadium.teams[query.stat2]?.name : '';
+  if (team) rows.unshift([NAMES.teamOf, team]);
+  if (name) rows.unshift([NAMES.name, name.text || '—']);
+  return rows;
+}
+
+export function queryBody(query: Query, pictures: Pictures, name: FacilityName | null = null, stadium: Stadium | null = null): HTMLElement {
   const { building, ground, zone } = query;
   // a tile of land shows its zone; the numbers of the ground sprites are in the painter
   const sprite = building > 0 ? 1000 + building : ground === 1 ? (zone > 0 ? 1290 + zone : 1256) : 1270;
   const body = element('div', 'query', '<div class="query-art"></div>');
   body.firstElementChild!.append(pictures.picture(sprite, 84));
   const list = element('dl');
-  for (const [name, value] of queryRows(query)) list.append(element('dt', '', name), element('dd', '', value));
+  for (const [label, value] of allRows(query, name, stadium)) {
+    const shown = element('dd');
+    // the player wrote some of them: they are no HTML
+    shown.textContent = value;
+    list.append(element('dt', '', label), shown);
+  }
   body.append(list);
   return body;
 }

@@ -27,6 +27,10 @@ export interface Category {
 
 const card = (tool: number, name: string, art: number | IconName): Card => ({ tool, name, art });
 
+/** The sign has no number in the engine: the page treats it as a tool for one tile, too. */
+export const SIGN = -10;
+export const signTool: Tool = { tool: SIGN, group: -1, shape: 0, size: 1, cost: 0, available: 1, underground: 0 };
+
 export const CATEGORIES: Category[] = [
   {
     name: '土地',
@@ -117,6 +121,7 @@ export const CATEGORIES: Category[] = [
           card(68, '居住塔 打ち上げ型', 1254),
         ],
       },
+      { name: '文字', tools: [card(SIGN, '看板', 'sign')] },
     ],
   },
 ];
@@ -124,7 +129,7 @@ export const CATEGORIES: Category[] = [
 /** The units against a disaster, by `Unit`. The builder puts them on the map as it does a building of one tile. */
 export const UNITS: Card[] = [card(-1, '警察', 'shield'), card(-2, '消防', 'flame'), card(-3, '軍', 'star')];
 export const unitTool = (unit: Unit): Tool => ({ tool: -1 - unit, group: -1, shape: 0, size: 1, cost: 0, available: 1, underground: 0 });
-export const unitOf = (tool: Tool | null): Unit | null => (tool && tool.tool < 0 ? ((-1 - tool.tool) as Unit) : null);
+export const unitOf = (tool: Tool | null): Unit | null => (tool && tool.tool < 0 && tool.tool !== SIGN ? ((-1 - tool.tool) as Unit) : null);
 
 export const cardOf = (tool: number): Card => UNITS[-1 - tool] ?? CATEGORIES.flatMap(({ groups }) => groups.flatMap(({ tools }) => tools)).find((known) => known.tool === tool)!;
 

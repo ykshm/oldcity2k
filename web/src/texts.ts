@@ -26,7 +26,10 @@ export const MENU = {
   importFile: 'ファイルから開く',
   settings: '設定',
   licenses: 'ライセンス',
+  exportNote: 'ファイル(.sc2)には、日本語の看板と名前は入りません。',
 };
+
+export const TURN = { left: '左に回す', right: '右に回す' };
 
 export const NAME = { label: '都市の名前', save: '決める', cancel: 'やめる' };
 export const SAMPLE_NAME = '見本の都市';
@@ -44,6 +47,34 @@ export const LIST = {
   note: '都市は、この端末のブラウザの中に自動で保存されます。ブラウザのデータを消すと、都市も消えます。残したい都市は、メニューの「ファイルに書き出す」で端末に保存してください。',
 };
 export const removal = (name: string): string => `「${name}」を消します。\n元に戻せません。`;
+
+/** Signs, the names of facilities, and the teams of stadiums. */
+export const NAMES = {
+  save: '決める',
+  cancel: 'やめる',
+  left: (count: number): string => `あと${count}文字`,
+  over: (count: number): string => `${count}文字多い`,
+  sign: '看板の文字',
+  write: '文字を入れる',
+  rewrite: '文字を直す',
+  removeSign: '看板を消す',
+  placed: '看板を置きました',
+  rewritten: '看板の文字を変えました',
+  signRemoved: '看板を消しました',
+  name: '名前',
+  rename: '名前を変える',
+  first: '空にして決めると、最初の名前に戻ります。',
+  gone: 'この施設は、もうありません',
+  stadium: '競技とチーム名',
+  chooseTeam: 'チームを決める',
+  sport: '競技',
+  team: 'チーム名',
+  teamOf: 'チーム',
+  taken: 'ほかの競技場が使用中',
+  later: 'あとで決める',
+  teamSet: 'チームを決めました',
+  teamFailed: 'この競技は選べませんでした',
+};
 
 export const SAVING = {
   failed: '保存できませんでした。このまま遊べますが、ページを閉じると続きが失われます',
@@ -120,6 +151,8 @@ export const SETTINGS = {
   ] as const,
   sound: '効果音',
   soundNote: '建設や災害、ボタンの音を鳴らします',
+  animation: '動く絵',
+  animationNote: '水面、車、建物の一部を動かします',
   meter: '計測の表示',
   meterNote: '計算と描画の時間、メモリを出します',
 };

@@ -68,6 +68,11 @@ export class News {
     this.remember();
   }
 
+  /** The map turned. The buttons that already show read the place when a finger presses them. */
+  turned(place: (before: Place) => Place): void {
+    for (const entry of this.entries) if (entry.x >= 0) Object.assign(entry, place(entry));
+  }
+
   /** The player changed the ordinances, or a month passed. */
   remember(): void {
     this.ordinances = this.engine.ordinances().items.map(({ enabled }) => enabled);
@@ -80,9 +85,9 @@ export class News {
     if (waiting.length === 0 || ui.toastShown || ui.sheetOpen || this.actions.busy()) return;
     const { entry, since } = waiting.shift()!;
     if (now - since > LONGEST_WAIT) return;
-    const { text, x, y } = entry;
-    if (x < 0) ui.toast(text, SHORT_MS);
-    else ui.toast(text, LONG_MS, { label: SHOW_PLACE, run: () => this.actions.look(x, y) });
+    const { text } = entry;
+    if (entry.x < 0) ui.toast(text, SHORT_MS);
+    else ui.toast(text, LONG_MS, { label: SHOW_PLACE, run: () => this.actions.look(entry.x, entry.y) });
   }
 
   private read(events: CityEvent[]): void {
@@ -177,9 +182,10 @@ export const newsPage: InfoPage = {
     if (entries.length === 0) body.append(element('p', 'note', TOLD.empty));
     else {
       const list = element('ul', 'rows news');
-      for (const { year, month, text, x, y } of [...entries].reverse()) {
+      for (const entry of [...entries].reverse()) {
+        const { year, month, text } = entry;
         const row = element('li', '', `<span><small>${year}年${month}月</small><b>${text}</b></span>`);
-        if (x >= 0) row.append(button('ghost', SHOW_PLACE, '', () => place.look(x, y)));
+        if (entry.x >= 0) row.append(button('ghost', SHOW_PLACE, '', () => place.look(entry.x, entry.y)));
         list.append(row);
       }
       body.append(list, element('p', 'note', TOLD.note));

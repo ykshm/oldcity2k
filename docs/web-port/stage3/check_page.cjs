@@ -157,7 +157,7 @@ function helpers() {
       const cut = await page.evaluate(() =>
         [...document.querySelectorAll('#sheet .tool, #sheet .tool b, #sheet .tool small')].filter((part) => part.scrollWidth > part.clientWidth + 1).map((part) => part.textContent),
       );
-      check(cards === [7, 8, 10, 15, 21][at] && cut.length === 0, `${category}: ${cards} cards, no text is cut ${cut.join(' ')}`);
+      check(cards === [7, 8, 10, 15, 22][at] && cut.length === 0, `${category}: ${cards} cards, no text is cut ${cut.join(' ')}`);
       if (at === 2 || at === 1 || at === 4) await shot(`page-sheet-${['', 'zones', 'traffic', '', 'civic'][at]}`);
       await own.press('閉じる');
     }
@@ -244,6 +244,8 @@ function helpers() {
       }
       check(before - after === plan.cost && (await own.in('plan')) === null, `${title}: funds ${before} -> ${after}`);
       if (picture === 'page-road' || picture === 'page-building') await shot(`${picture}-built`);
+      // since stage 5b the page asks for the game and the team
+      if (title === 'stadium') await own.press('あとで決める');
       await own.leave();
       check((await page.getByRole('switch', { name: '地下を表示する' }).getAttribute('aria-checked')) === 'false', `${title}: the ground shows after the tool`);
     }
