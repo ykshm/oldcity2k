@@ -117,6 +117,8 @@ export const FOUND = {
   leave: 'やめる',
   again: '地形を作り直す',
   begin: 'この地形で始める',
+  edit: '地形を直す',
+  edited: '地形を直してあります。地形の設定を変えるか、作り直すと、直した所は消えます。',
   picture: '地形の予告の絵',
   name: '名前',
   difficulty: '難易度',

@@ -29,6 +29,8 @@ export class Cities {
   current: Current | null = null;
   /** The last save did not work. */
   failing = false;
+  /** The terrain editor is open. The city was saved before, and the engine cannot save it now. */
+  held = false;
   /** The number of saves, for the checks in docs/web-port. */
   saves = 0;
   readonly store = new Store();
@@ -55,6 +57,7 @@ export class Cities {
   async save(): Promise<boolean> {
     const { current } = this;
     if (!current) return true;
+    if (this.held) return !this.failing;
     this.wanted = false;
     this.savedAt = performance.now();
     const time = Date.now();

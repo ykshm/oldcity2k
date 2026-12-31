@@ -87,6 +87,12 @@ export class Menu {
     find('#game').classList.remove('outside');
   }
 
+  /** Show the first screen again as it was. */
+  coverAgain(): void {
+    this.start.hidden = false;
+    find('#game').classList.add('outside');
+  }
+
   get starting(): boolean {
     return !this.start.hidden;
   }

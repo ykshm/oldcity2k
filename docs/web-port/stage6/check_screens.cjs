@@ -48,10 +48,11 @@ function helpers() {
     },
     settled: () => map.complete && map.queue.length === 0 && !camera.moving && !map.open,
     /** Bring a tile to the middle of the free map, and give its place on the screen. */
-    show(tile, zoom = 2) {
+    show(tile, zoom = 2, higher = 0) {
       camera.stop();
       camera.zoomAt(zoom, camera.middleX, camera.middleY);
-      camera.goTo(...middle(tile));
+      const [x, y] = middle(tile);
+      camera.goTo(x, y + higher / zoom);
       return camera.toScreen(...middle(tile));
     },
     /** A number for the pixels around a place on the screen. */
@@ -414,8 +415,407 @@ const main = async () => {
     }
   };
 
+  // ---- part 3: the terrain editor ----
+
+  const LAND = { raise: 2, lower: 3, stretch: 5, level: 1, raiseSea: 6, lowerSea: 7, water: 13, stream: 14, trees: 12, forest: 15 };
+  const ORDER = [2, 3, 5, 1, 6, 7, 13, 14, 12, 15];
+  const LAND_NAMES = ['上げる', '下げる', '引き伸ばす', '平らにする', '海面を上げる', '海面を下げる', '水', '川', '木', '森'];
+
+  const checkLand = async () => {
+    for (const [name, size, density, font] of [...PAGES, ...LOW]) {
+      where = name;
+      const low = name.startsWith('375x549');
+      const own = await openPage(size, density, font);
+      const { page } = own;
+      const facts = () => page.evaluate(() => window.oldcity2k.editor.facts);
+      const editing = () => page.evaluate(() => window.oldcity2k.editor.open);
+      /** The altitude with the slope, the ground and the building of each tile. */
+      const land = () =>
+        page.evaluate(() => {
+          const { engine } = window.oldcity2k;
+          const { edge } = engine.status();
+          const list = Array.from({ length: edge * edge }, (_, at) => {
+            const { altitude, ground, building } = engine.query(Math.floor(at / edge), at % edge);
+            return [altitude, ground, building];
+          });
+          return list.map((values) => values.join(' '));
+        });
+      /** The heights without the slopes, near a tile: a plan that raises only one tile tells its height. */
+      const NEAR = 9;
+      const heights = (tile) =>
+        page.evaluate(([{ x, y }, NEAR]) => {
+          const { engine } = window.oldcity2k;
+          const list = {};
+          for (let at = 0; at < (2 * NEAR + 1) ** 2; at++) {
+            const place = { x: x - NEAR + Math.floor(at / (2 * NEAR + 1)), y: y - NEAR + (at % (2 * NEAR + 1)) };
+            const own = engine.planLand(2, place, place).tiles.find((one) => one.x === place.x && one.y === place.y);
+            list[`${place.x} ${place.y}`] = own.value - Number(own.mark === 1);
+          }
+          return list;
+        }, [tile, NEAR]);
+      const same = (one, other) => one.every((value, at) => value === other[at]);
+      const picture = () => page.evaluate(() => {
+        const { data } = window.oldcity2k.engine.terrainPicture(0);
+        return data.reduce((sum, value) => (sum * 31 + value) | 0, 7);
+      });
+      const plan = () => page.evaluate(() => {
+        const { plan } = window.oldcity2k.builder;
+        return plan && { state: plan.state, reason: plan.reason, placed: plan.placed, affected: plan.affected, seaLevel: plan.seaLevel, levels: plan.levels, tiles: plan.tiles.filter(({ mark }) => mark === 1 || mark === 3).map(({ x, y }) => [x, y]) };
+      });
+      const pick = async (tool) => {
+        await page.locator(`[data-land="${tool}"]`).tap();
+        await wait(250);
+      };
+      const confirm = async () => {
+        await page.locator('#land-confirm').tap();
+        await wait(350);
+      };
+      /** The nearest tile to the middle of the map where the tool changes something. */
+      const place = (tool, wide) =>
+        page.evaluate(([tool, wide]) => {
+          const { engine } = window.oldcity2k;
+          const { edge } = engine.status();
+          const list = [];
+          for (let x = 12; x < edge - 12; x += 2) for (let y = 12; y < edge - 12; y += 2) list.push({ x, y });
+          list.sort((a, b) => Math.hypot(a.x - edge / 2, a.y - edge / 2) - Math.hypot(b.x - edge / 2, b.y - edge / 2));
+          const middle = window.check.middle;
+          /** Water near the tile. */
+          const wet = ({ x, y }) => Array.from({ length: 81 }, (_, at) => engine.query(x - 1 + Math.floor(at / 9), y - 1 + (at % 9))).some(({ ground }) => ground !== 1);
+          return list.find((tile) => {
+            const found = engine.tileAt(...middle(tile));
+            if (found?.x !== tile.x || found.y !== tile.y) return false;
+            if ((tool === 12 || tool === 15) && wet(tile)) return false;
+            const { state, tiles, reason } = engine.planLand(tool, tile, { x: tile.x + wide, y: tile.y + wide });
+            return state === 1 && reason === 0 && tiles.filter(({ mark }) => mark === 1).length >= (tool === 15 ? 2 : (wide + 1) ** 2 / 2);
+          });
+        }, [tool, wide]);
+      /** Pull the knob of the finish. */
+      const pull = async (dx, dy) => {
+        const knob = await page.evaluate(() => {
+          const { x, y } = window.oldcity2k.builder.handles.layout().find(({ part }) => part === 'b');
+          return [x, y];
+        });
+        await own.drag(knob, [knob[0] + dx, knob[1] + dy]);
+      };
+
+      // a city waits on the larger page; the others come from the first screen
+      const waiting = name === '393x852';
+      if (waiting) {
+        await own.press('見本の都市で始める');
+        await own.pause();
+        await page.evaluate(() => window.check.show(window.oldcity2k.engine.cityCenter(), 2));
+      }
+      const home = await page.evaluate(() => ({ x: window.oldcity2k.camera.x, y: window.oldcity2k.camera.y, zoom: window.oldcity2k.camera.zoom, status: window.oldcity2k.engine.status(), saves: window.oldcity2k.cities.saves }));
+      const first = waiting && (await own.settled(), await own.in('picture'));
+      await page.evaluate(() => (Math.random = () => 0.37));
+      if (waiting) {
+        await own.press('メニュー');
+        await own.press('新しい都市');
+      } else await own.press('新しい都市を作る');
+      await wait(300);
+      await own.fits('a new city');
+      const made = await picture();
+      if (name === '375x667-dots') await page.screenshot({ path: path.join(output, `screens-${name}-land-new.png`) });
+
+      await own.press('地形を直す');
+      check(await editing(), 'the editor opens');
+      check((await page.locator('#toast').textContent()).includes('ページを閉じると消えます'), 'it tells that the terrain is not saved');
+      check((await page.locator('[data-land]').evaluateAll((list) => list.map((one) => [Number(one.dataset.land), one.textContent]))).every(([tool, text], at) => tool === ORDER[at] && text === LAND_NAMES[at]), 'the ten tools in the upstream order');
+      check(await page.evaluate(() => ['#bar', '#layers', '#menu', '#alert', '.tab'].every((name) => { const part = document.querySelector(name); return !part.getClientRects().length || getComputedStyle(part).visibility === 'hidden'; })), 'no time, disaster, information, menu and underground view');
+      check(await page.evaluate(() => document.querySelector('#start').hidden), 'the first screen is away');
+      await own.settled();
+      await own.fits('the editor');
+      await own.apart('the editor');
+      const level = await page.evaluate(() => window.oldcity2k.engine.terrainFacts().waterLevel);
+      check((await own.text('#land-bar')).includes(`海面の高さ ${level + 1}`), `the bar: ${await own.text('#land-bar')}`);
+      check(await page.locator('#land-undo button').isDisabled(), 'nothing to take back yet');
+
+      // a finger moves the map; the zoom and the turn work
+      const before = await page.evaluate(() => [window.oldcity2k.camera.x, window.oldcity2k.camera.y]);
+      await own.drag([120, 300], [200, 250]);
+      const after = await page.evaluate(() => [window.oldcity2k.camera.x, window.oldcity2k.camera.y]);
+      check(before[0] !== after[0] && (await facts()).edits === 0 && !(await plan()), 'one finger moves the map');
+
+      // leave without an edit: no question
+      await own.press('やめる');
+      check(!(await editing()) && (await page.locator('#founding').isVisible()) && (await picture()) === made, 'without an edit, the way back has no question');
+      check((await page.locator('.edited-note').isVisible()) === false, 'no note then');
+      await own.press('地形を直す');
+
+      const quiet = await page.evaluate(() => window.oldcity2k.cities.saves);
+
+      // the ten tools
+      for (const tool of ORDER) {
+        const label = LAND_NAMES[ORDER.indexOf(tool)];
+        const sea = tool === LAND.raiseSea || tool === LAND.lowerSea;
+        const point = tool === LAND.stretch || tool === LAND.stream;
+        await pick(tool);
+        if (tool === LAND.forest) {
+          await page.locator('.land-choice').tap();
+          await page.getByRole('radio', { name: '範囲' }).tap();
+          await page.locator('.land-choice').tap();
+          await wait(250);
+        }
+        const start = await land();
+        const tile = sea ? null : await place(tool, point ? 0 : 3);
+        const from = tile && (await heights(tile));
+        if (!sea) {
+          if (!tile) {
+            check(false, `${label}: no place`);
+            continue;
+          }
+          await own.tap(await own.in('show', tile, 1));
+          await own.settled();
+          await own.apart(`${label}, one place`);
+          if (!point) await pull(0, low ? 40 : 64);
+        }
+        const wanted = await plan();
+        const text = await own.text('#dock');
+        check(wanted?.state === 1 && wanted.tiles.length > 0, `${label}: a plan of ${wanted?.tiles.length} tiles: ${text}`);
+        check(same(start, await land()), `${label}: the plan changes nothing`);
+        await own.fits(label);
+        await own.apart(label);
+        if ((name === '393x852' && tool === LAND.raise) || (name === '375x667-dots' && tool === LAND.raiseSea)) await own.shot(`${name}-land-${tool === LAND.raise ? 'raise' : 'sea'}`);
+        await confirm();
+        const done = await land();
+        const edge = Math.sqrt(done.length);
+        const high = tile && (await heights(tile));
+        // a new slope alone is no change of a plan
+        const bare = (value) => value.split(' ').slice(1).join(' ');
+        const changed = done.flatMap((value, at) => {
+          const name = `${Math.floor(at / edge)} ${at % edge}`;
+          if (bare(value) !== bare(start[at])) return [name];
+          if (sea || value === start[at]) return high && from[name] !== high[name] ? [name] : [];
+          return name in high && from[name] === high[name] ? [] : [name];
+        });
+        const planned = new Set(wanted.tiles.map(([x, y]) => `${x} ${y}`));
+        check(changed.length > 0 && changed.length === planned.size && changed.every((tile) => planned.has(tile)), `${label}: the edit changes the ${planned.size} tiles of the plan (${changed.length})`);
+        if (sea) {
+          const now = await facts();
+          check(now.seaLevel === wanted.seaLevel && (await own.text('#land-bar')).includes(`海面の高さ ${now.seaLevel + 1}`), `${label}: the bar tells ${now.seaLevel + 1}`);
+        }
+        await own.settled();
+        const edited = await own.in('picture');
+        check((await own.in('stale')) === 0, `${label}: the picture is as a new paint of everything`);
+        await page.locator('#land-undo button').tap();
+        await wait(300);
+        check(same(start, await land()), `${label}: 1つ戻す takes it back`);
+        check(await page.locator('#land-undo button').isDisabled(), `${label}: only the last edit`);
+        // the same edit again gives the same land
+        if (sea) await confirm();
+        else {
+          await page.evaluate(([a, tiles]) => {
+            const { builder } = window.oldcity2k;
+            builder.select(a, tiles);
+          }, await page.evaluate(() => [window.oldcity2k.builder.a, window.oldcity2k.builder.b]));
+          await wait(100);
+        }
+        await confirm();
+        check(same(done, await land()), `${label}: the same edit again gives the same land`);
+        await own.settled();
+        check((await own.in('picture')) === edited, `${label}: and the same picture`);
+      }
+      const count = (await facts()).edits;
+      check(count === 10, `${count} edits`);
+
+      // the options
+      await pick(LAND.forest);
+      await page.locator('.land-choice').tap();
+      await wait(250);
+      check((await page.locator('.land-options').isVisible()) && (await page.locator('.land-choice').getAttribute('aria-expanded')) === 'true', 'the options open');
+      await own.fits('the options of the forest');
+      await own.apart('the options of the forest');
+      const forest = await place(LAND.forest, 3);
+      await own.tap(await own.in('show', forest, 1, low ? 90 : 0));
+      check((await plan())?.state === 1, 'a plan of a forest');
+      await own.fits('the options of the forest, and a plan');
+      await own.apart('the options of the forest, and a plan');
+      if (name === '375x549') await own.shot(`${name}-land-forest`);
+      const brushes = {};
+      const tilesOf = async () => {
+        await wait(200);
+        const now = await page.evaluate(() => window.oldcity2k.builder.plan);
+        return new Set(now.tiles.map(({ x, y }) => `${x} ${y}`)).size;
+      };
+      await pick(LAND.water);
+      await page.locator('.land-choice').tap();
+      await wait(250);
+      // away from the options, which cover the middle of a low screen
+      const up60 = low ? 60 : 0;
+      await own.tap(await own.in('show', await place(LAND.water, 3), 1, up60));
+      await page.locator('.land-options input').evaluate((input) => { input.value = '15'; input.dispatchEvent(new Event('input')); });
+      brushes.round = await tilesOf();
+      await page.getByRole('radio', { name: '四角い筆' }).tap();
+      brushes.square = await tilesOf();
+      await page.getByRole('radio', { name: '範囲' }).tap();
+      brushes.area = await tilesOf();
+      check(brushes.square === 225 && brushes.round < 200 && brushes.round > 150 && brushes.area === 1, `the brushes of the width 15: ${JSON.stringify(brushes)}`);
+      check(!(await page.locator('.land-options .slider').isVisible()), 'the area has no width');
+      await page.getByRole('radio', { name: '丸い筆' }).tap();
+      await page.getByRole('button', { name: '幅を減らす' }).tap();
+      await wait(150);
+      check((await own.text('.land-choice')).includes('丸 幅14'), `the button tells it: ${await own.text('.land-choice')}`);
+      await wait(150);
+      await own.fits('the options of the water, and a plan');
+      await own.apart('the options of the water, and a plan');
+      if (name === '375x549-dots') await own.shot(`${name}-land-options`);
+      await own.press('取消');
+      await pick(LAND.stretch);
+      await page.locator('.land-choice').tap();
+      await wait(200);
+      await page.locator('.land-options input').evaluate((input) => { input.value = '4'; input.dispatchEvent(new Event('input')); });
+      const peak = await place(LAND.stretch, 0);
+      await own.tap(await own.in('show', peak, 1, up60));
+      const up = await plan();
+      await page.getByRole('radio', { name: '下げる' }).tap();
+      await wait(200);
+      const down = await plan();
+      check(up.levels === 4 && down.levels < 0 && down.levels >= -4, `the stretch: ${up.levels}, ${down.levels}, ${await own.text('#dock')}`);
+      await own.fits('the options of the stretch, and a plan');
+      if (name === '393x852') await own.shot(`${name}-land-stretch`);
+      // a plan stays on its land in a turn
+      const turnedAt = await page.evaluate(() => ({ ...window.oldcity2k.builder.a }));
+      await own.press('右に回す');
+      await wait(200);
+      const now = await page.evaluate(() => ({ ...window.oldcity2k.builder.a, edge: window.oldcity2k.engine.status().edge }));
+      check(now.x === now.edge - 1 - turnedAt.y && now.y === turnedAt.x && (await plan()).levels === down.levels, 'the plan turns with the land');
+      await own.press('左に回す');
+      await own.press('取消');
+
+      // a refusal
+      await pick(LAND.level);
+      await page.locator('.land-choice').tap();
+      await page.getByRole('radio', { name: '範囲' }).tap();
+      await page.evaluate(() => {
+        const { builder } = window.oldcity2k;
+        const { x, y } = window.check.show && window.oldcity2k.engine.tileAt(window.oldcity2k.camera.x, window.oldcity2k.camera.y);
+        builder.select({ x, y }, { x, y });
+      });
+      await wait(200);
+      check((await plan()).state === 0 && (await page.locator('#land-confirm').isDisabled()) && (await own.text('#dock')).includes('もう平らです'), `a refusal: ${await own.text('#dock')}`);
+      // the whole map at once
+      const whole = await page.evaluate(() => {
+        const { builder, engine } = window.oldcity2k;
+        const far = engine.status().edge - 1;
+        const start = performance.now();
+        builder.select({ x: 0, y: 0 }, { x: far, y: far });
+        return performance.now() - start;
+      });
+      console.log(`     a plan for the whole map: ${whole.toFixed(1)} ms`);
+      await own.press('取消');
+
+      // the hidden parts of the editor
+      await page.locator('.land-choice').tap();
+      await wait(200);
+      check(!(await page.locator('.land-options').isVisible()) && (await page.locator('#views').isVisible()), 'the options close');
+      await page.locator('#views button').tap();
+      check((await page.locator('#view-board button:visible').allTextContents()).join() === '水を隠す,木を隠す', 'the board has only the water and the trees');
+      await own.apart('the board in the editor');
+      await page.locator('#views button').tap();
+
+      check((await page.evaluate(() => window.oldcity2k.cities.saves)) === quiet, 'no save while the editor is open');
+
+      // leave: keep, then drop
+      const keptLand = await page.evaluate(() => window.oldcity2k.engine.terrainFacts());
+      await own.press('やめる');
+      await own.fits('the question of the way out');
+      if (name === '375x667-dots') await own.shot(`${name}-land-leave`);
+      await own.press('編集を続ける');
+      check(await editing(), 'the editor can go on');
+      await own.press('やめる');
+      await own.press('編集を残して戻る');
+      const kept = await picture();
+      check(!(await editing()) && kept !== made && (await page.locator('.edited-note').isVisible()), 'back with the edits: the picture has them, and a note');
+      await own.fits('a new city with edits');
+      if (name === '393x852') await page.screenshot({ path: path.join(output, `screens-${name}-land-kept.png`) });
+      await own.press('地形を直す');
+      check(JSON.stringify(await page.evaluate(() => window.oldcity2k.engine.terrainFacts())) === JSON.stringify(keptLand), 'the editor opens with the kept edits');
+      await pick(LAND.raiseSea);
+      await confirm();
+      await own.press('やめる');
+      await own.press('編集を捨てて戻る');
+      check(!(await editing()) && (await picture()) === kept && (await page.locator('.edited-note').isVisible()), 'back without the edits of this time: the kept ones stay');
+
+      // the edits go when the settings make another terrain
+      await page.locator('#founding .slider button').first().tap();
+      await wait(300);
+      check((await picture()) !== kept && !(await page.locator('.edited-note').isVisible()), 'another setting makes a new terrain, without the note');
+      const fresh = await picture();
+      await own.press('地形を直す');
+      await pick(LAND.raiseSea);
+      await confirm();
+      await own.press('やめる');
+      await own.press('編集を捨てて戻る');
+      check((await picture()) === fresh && !(await page.locator('.edited-note').isVisible()), 'back without the only edits: the first terrain, and no note');
+
+      // the city that waited, or the first screen
+      await page.locator('#founding header button').tap();
+      await wait(300);
+      if (waiting) {
+        await own.settled();
+        const back = await page.evaluate(() => ({ x: window.oldcity2k.camera.x, y: window.oldcity2k.camera.y, zoom: window.oldcity2k.camera.zoom, status: window.oldcity2k.engine.status() }));
+        check(JSON.stringify(back.status) === JSON.stringify(home.status) && back.zoom === home.zoom && Math.hypot(back.x - home.x, back.y - home.y) < 0.01 && (await own.in('picture')) === first, 'the city that waited is as before');
+        await own.press('メニュー');
+        await own.press('新しい都市');
+      } else {
+        check((await page.locator('#start').isVisible()) && (await page.evaluate(() => getComputedStyle(document.querySelector('#tools')).visibility)) === 'hidden', 'the first screen is as before');
+        await own.press('新しい都市を作る');
+      }
+
+      // begin on the edited terrain
+      await wait(300);
+      await page.locator('#founding .name-input').fill('地形の試験');
+      await own.press('地形を直す');
+      await pick(LAND.raiseSea);
+      await confirm();
+      await pick(LAND.raise);
+      await own.tap(await own.in('show', await place(LAND.raise, 3), 1));
+      await pull(0, 40);
+      await confirm();
+      const feet = () =>
+        page.evaluate(() => {
+          const { engine } = window.oldcity2k;
+          const { edge } = engine.status();
+          return Array.from({ length: edge * edge }, (_, at) => engine.query(Math.floor(at / edge), at % edge).altitude);
+        });
+      const [wish, wishFeet] = [await land(), await feet()];
+      await page.locator('#land-bar .primary').tap();
+      await page.waitForFunction(() => window.oldcity2k.cities.current?.name === '地形の試験' && !window.oldcity2k.editor.open);
+      await wait(400);
+      const ground = (list) => list.map((value) => value.split(' ').slice(1).join(' '));
+      check(same(ground(wish), ground(await land())) && same(wishFeet, await feet()), 'the city begins on the edited terrain');
+      check(!(await page.locator('#founding').isVisible()) && (await page.locator('.tab').first().isVisible()) && !(await page.locator('#land-bar').isVisible()) && !(await page.locator('.land-dock').isVisible()), 'the page of the city is back');
+      await own.settled();
+      await own.apart('the new city');
+      await own.fits('the new city');
+      check(await page.evaluate(() => window.oldcity2k.cities.saves > 0 && !window.oldcity2k.cities.failing), 'it is saved');
+      const picks = await page.evaluate(() => {
+        const { builder, engine } = window.oldcity2k;
+        const { x, y } = engine.cityCenter();
+        builder.pick(engine.tools().find(({ tool }) => tool === 2));
+        builder.select({ x, y }, { x: x + 40 > 127 ? x - 40 : x + 40, y });
+        const { limited } = builder;
+        builder.pick(null);
+        return limited;
+      });
+      check(picks, 'the land tools of the city keep their limit');
+      await page.evaluate(() => window.oldcity2k.cities.save());
+      const day = await page.evaluate(() => window.oldcity2k.engine.status().ageInDays);
+      check(await page.evaluate(() => window.oldcity2k.status.speed === 2), 'the time runs slowly, as in each new city');
+      await page.waitForFunction((day) => window.oldcity2k.status.ageInDays > day, day);
+      await own.pause();
+      await page.evaluate(() => window.oldcity2k.cities.save());
+      const old = await land();
+      await own.reload();
+      check((await page.evaluate(() => window.oldcity2k.cities.current?.name)) === '地形の試験' && same(old, await land()), 'it opens again after a new start');
+      check(same(wishFeet, await feet()), 'with the edited heights');
+      await own.context.close();
+    }
+  };
+
   if (!only || only === '1') await checkViews();
   if (!only || only === '2') await checkNeighbors();
+  if (!only || only === '3') await checkLand();
 
   await browser.close();
   server.close();

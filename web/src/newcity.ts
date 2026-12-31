@@ -13,6 +13,8 @@ const SEEDS = 2 ** 32;
 export interface NewCityActions {
   begin(founding: Omit<Founding, 'mayor'>): void;
   leave(): void;
+  /** Open the terrain editor. */
+  edit(): void;
   /** The player asked for another terrain. */
   again(): void;
   failed(error: unknown): void;
@@ -23,6 +25,7 @@ export class NewCity {
   private readonly canvas = element('canvas');
   private readonly name = element('input');
   private readonly body = element('div');
+  private readonly note = element('p', 'edited-note', FOUND.edited);
   private options: TerrainOptions = { ...DEFAULT_TERRAIN };
   private difficulty: Difficulty = Difficulty.easy;
   private year: Founding['year'] = STARTING_YEARS[0];
@@ -38,7 +41,14 @@ export class NewCity {
     const picture = element('div', 'terrain');
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', FOUND.picture);
-    picture.append(this.canvas);
+    picture.append(
+      this.canvas,
+      button('ghost', FOUND.edit, '', () => {
+        // the last change of a slider may not have its terrain yet
+        if (this.waiting) this.draw();
+        actions.edit();
+      }),
+    );
     this.body.id = 'founding-body';
     this.body.dataset.scroll = '';
     const foot = element('footer');
@@ -46,7 +56,7 @@ export class NewCity {
       button('ghost', FOUND.again, '', () => (actions.again(), this.again())),
       button('primary', FOUND.begin, '', () => this.begin()),
     );
-    this.root.append(head, picture, this.body, foot);
+    this.root.append(head, picture, this.note, this.body, foot);
     prepareInput(this.name, FOUND.name, NEW_NAME);
   }
 
@@ -65,6 +75,17 @@ export class NewCity {
     this.again();
   }
 
+  /** The terrain has edits of the player. */
+  get edited(): boolean {
+    return !this.note.hidden;
+  }
+
+  /** Back from the terrain editor, with the settings as they were. */
+  resume(edited: boolean): void {
+    this.paint(edited);
+    this.root.hidden = false;
+  }
+
   hide(): void {
     clearTimeout(this.waiting);
     this.waiting = 0;
@@ -77,7 +98,7 @@ export class NewCity {
     this.draw();
   }
 
-  private begin(): void {
+  begin(): void {
     // the last change of a slider may not have its terrain yet
     if (this.waiting) this.draw();
     this.actions.begin({ name: this.name.value, difficulty: this.difficulty, year: this.year });
@@ -94,12 +115,18 @@ export class NewCity {
     this.waiting = 0;
     try {
       this.engine.makeTerrain(this.options, this.seed);
-      const image = this.engine.terrainPicture(0);
-      if (this.canvas.width !== image.width) [this.canvas.width, this.canvas.height] = [image.width, HEIGHT];
-      this.canvas.getContext('2d', { alpha: false })!.putImageData(image, 0, -TOP);
+      this.paint(false);
     } catch (error) {
       this.actions.failed(error);
     }
+  }
+
+  /** The picture of the terrain that the engine has. */
+  private paint(edited: boolean): void {
+    this.note.hidden = !edited;
+    const image = this.engine.terrainPicture(0);
+    if (this.canvas.width !== image.width) [this.canvas.width, this.canvas.height] = [image.width, HEIGHT];
+    this.canvas.getContext('2d', { alpha: false })!.putImageData(image, 0, -TOP);
   }
 
   private fill(): void {
@@ -138,28 +165,33 @@ export class NewCity {
   }
 
   private slider(key: 'hills' | 'water' | 'trees'): HTMLElement {
-    const row = element('div', 'slider', `<span>${FOUND[key]}</span>`);
-    const input = element('input');
-    const shown = element('output');
-    Object.assign(input, { type: 'range', min: '0', max: String(LARGEST_SLIDER), step: '1', value: String(this.options[key]) });
-    input.setAttribute('aria-label', FOUND[key]);
-    const show = (): void => {
-      input.style.setProperty('--p', String(Number(input.value) / LARGEST_SLIDER));
-      write(shown, input.value);
-    };
-    const take = (): void => {
-      show();
-      this.changed({ [key]: Number(input.value) });
-    };
-    const step = (by: number): void => {
-      input.value = String(Number(input.value) + by);
-      take();
-    };
-    input.addEventListener('input', take);
-    show();
-    row.append(button('', icon('minus', 20), `${FOUND[key]}${FOUND.less}`, () => step(-STEP)), input, button('', icon('plus', 20), `${FOUND[key]}${FOUND.more}`, () => step(STEP)), shown);
-    return row;
+    return sliderRow(FOUND[key], { least: 0, most: LARGEST_SLIDER, step: STEP, value: this.options[key] }, (value) => this.changed({ [key]: value }));
   }
+}
+
+/** A number with a slider and two buttons, which change it by `step`. */
+export function sliderRow(name: string, { least, most, step: size, value }: { least: number; most: number; step: number; value: number }, changed: (value: number) => void): HTMLElement {
+  const row = element('div', 'slider', `<span>${name}</span>`);
+  const input = element('input');
+  const shown = element('output');
+  Object.assign(input, { type: 'range', min: String(least), max: String(most), step: '1', value: String(value) });
+  input.setAttribute('aria-label', name);
+  const show = (): void => {
+    input.style.setProperty('--p', String((Number(input.value) - least) / (most - least)));
+    write(shown, input.value);
+  };
+  const take = (): void => {
+    show();
+    changed(Number(input.value));
+  };
+  const step = (by: number): void => {
+    input.value = String(Number(input.value) + by);
+    take();
+  };
+  input.addEventListener('input', take);
+  show();
+  row.append(button('', icon('minus', 20), `${name}${FOUND.less}`, () => step(-size)), input, button('', icon('plus', 20), `${name}${FOUND.more}`, () => step(size)), shown);
+  return row;
 }
 
 /** A field for the name of a city. The page moves up for the keyboard, and Safari may leave it there. */

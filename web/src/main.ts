@@ -13,6 +13,7 @@ import { chooseFile, cityName, exportFile, fileError, readFile } from './files';
 import { Info } from './info';
 import { QUESTIONS, UNIT } from './info-texts';
 import { holdPage, listen } from './input';
+import { TerrainEditor } from './landscape';
 import { CityMap, SHEET_PIXELS } from './map';
 import { Menu, MENU_KEY } from './menu';
 import { Meter } from './meter';
@@ -66,7 +67,7 @@ const SIZE_NAMES = ['小', '中', '大'];
 declare global {
   interface Window {
     /** For the checks in docs/web-port. */
-    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; news: News; sound: Sound; signs: Signs; animation: Animation; readonly status: Status };
+    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; news: News; sound: Sound; signs: Signs; animation: Animation; editor: TerrainEditor; readonly status: Status };
   }
 }
 
@@ -353,8 +354,10 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     frameTile(framed);
     builder.turned(place);
     if (ui.sheetOpen === CHOICE) ui.closeSheet();
-    news.turned(place);
-    alert.turned(place);
+    if (!editor.open) {
+      news.turned(place);
+      alert.turned(place);
+    }
     changedCity();
     info.month();
   };
@@ -500,6 +503,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
 
   const cities = new Cities(engine, {
     opened: (place, fresh, entries) => {
+      editor.end();
       sound.endLoop();
       shake.stop();
       builder.pick(null);
@@ -636,6 +640,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   });
 
   const founding: NewCity = new NewCity(engine, {
+    edit: () => void editor.enter(),
     begin: (values) =>
       void leave(() => cities.found(values)).catch(trouble),
     leave: () => {
@@ -647,6 +652,33 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       if (error instanceof Error && error.cause) fail(error);
       else ui.toast(FOUND.failed);
     },
+  });
+
+  const editor: TerrainEditor = new TerrainEditor({
+    engine,
+    builder,
+    camera,
+    cities,
+    clock,
+    ui,
+    menu,
+    founding,
+    views,
+    show: (place) => {
+      sound.endLoop();
+      ([0, 1, 2] as View[]).forEach((view) => engine.openView(view));
+      map.enter();
+      clock.refresh();
+      camera.enter(landCorners());
+      camera.zoomAt(place?.zoom ?? NEW_ZOOM, camera.middleX, camera.middleY);
+      if (place) camera.goTo(place.x, place.y);
+      signs.read();
+      frameTile(null);
+      turned = null;
+      firstPicture();
+    },
+    changed: changedCity,
+    failed: trouble,
   });
 
   // ---- the frames ----
@@ -738,7 +770,8 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       ui.update(clock.status);
       builder.fundsChanged(clock.status.funds);
       alert.update(clock.status, builder.tool, now);
-      dock.update(clock.status.funds, alert.units);
+      if (editor.open) editor.update();
+      else dock.update(clock.status.funds, alert.units);
       overlay.draw();
       info.tick();
       if (interval) meter.frame(interval, performance.now() - begin);
@@ -775,6 +808,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     sound,
     signs,
     animation,
+    editor,
     get status() {
       return clock.status;
     },

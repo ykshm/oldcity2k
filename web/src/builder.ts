@@ -3,7 +3,7 @@
 // moves the map; only the handles move the tiles.
 import type { Camera } from './camera';
 import { Known, LAND_SIDE, SIGN, unitOf } from './catalog';
-import { Mark, PlanQuestion, PlanState, Shape, type Answers, type Engine, type Place, type Plan, type Tool, type Unit } from './engine';
+import { Mark, PlanQuestion, PlanState, Shape, WHOLE_MAP, type Answers, type Engine, type Place, type Plan, type Tool, type Unit } from './engine';
 import { HANDLE, Handles, type Part, type Targets } from './handles';
 import type { Meter } from './meter';
 import { BUILT_NOTICES, PLAN_CHANGED, reasonText, REFUSED_BUILD } from './words';
@@ -12,6 +12,9 @@ import { BUILT_NOTICES, PLAN_CHANGED, reasonText, REFUSED_BUILD } from './words'
 const PLAN_SHARE = 4;
 
 type Point = [number, number];
+
+/** Where the plans and the edits come from: the engine, or the terrain editor. */
+export type Planner = Pick<Engine, 'plan' | 'build'>;
 
 export interface Events {
   /** The tool, the tiles or the plan changed. */
@@ -41,6 +44,7 @@ export class Builder {
   /** The area reached `LAND_SIDE`. */
   limited = false;
   readonly handles: Handles;
+  planner: Planner;
   /** The surface of the tiles of the plan, 8 numbers each. */
   corners = new Float64Array();
   version = 0;
@@ -61,6 +65,7 @@ export class Builder {
     private readonly meter: Meter,
     private readonly events: Events,
   ) {
+    this.planner = engine;
     this.handles = new Handles(camera, () => this.targets);
   }
 
@@ -95,7 +100,8 @@ export class Builder {
 
   /** The map turned: every tile has another place. The plan stays on the same land. */
   turned(place: (before: Place) => Place): void {
-    if (!this.targets) return;
+    // a plan for the whole map has no tile to move
+    if (!this.targets) return this.again();
     // the first tile of a square is another one of its corners then
     const size = this.tool!.tool === Known.highway ? 2 : this.tool!.size;
     const first = (at: Place): Place => {
@@ -122,10 +128,15 @@ export class Builder {
     this.compute();
   }
 
+  /** The plan of a tool for the whole map. */
+  selectAll(): void {
+    if (this.tool?.shape === WHOLE_MAP) this.select(...this.both({ x: 0, y: 0 }));
+  }
+
   // ---- fingers ----
 
   tap(x: number, y: number): void {
-    if (!this.tool) return;
+    if (!this.tool || this.tool.shape === WHOLE_MAP) return;
     this.stuck = null;
     const place = this.locate(...this.camera.toCity(x, y));
     if (!place) return;
@@ -269,7 +280,8 @@ export class Builder {
   private limit(a: Place, b: Place, moved: Part): [Place, Place] {
     const { tool } = this.tool!;
     this.limited = false;
-    if (tool < Known.level || tool > Known.lower) return [a, b];
+    // the terrain editor takes any area
+    if (this.planner !== this.engine || tool < Known.level || tool > Known.lower) return [a, b];
     const [fixed, free] = moved === 'b' ? [a, b] : [b, a];
     const near = (value: number, middle: number): number => Math.min(middle + LAND_SIDE - 1, Math.max(middle - LAND_SIDE + 1, value));
     const kept = { x: near(free.x, fixed.x), y: near(free.y, fixed.y) };
@@ -296,6 +308,7 @@ export class Builder {
 
   /** Put the handles at the tiles. */
   private aim(): void {
+    if (this.tool!.shape === WHOLE_MAP) return;
     const { size } = this.tool!;
     const corners = (place: Place): Point[] => {
       const last = (at: number): number => Math.min(this.edge - 1, at + size - 1);
@@ -326,7 +339,7 @@ export class Builder {
   private compute(): void {
     const start = performance.now();
     const unit = unitOf(this.tool) !== null || this.tool!.tool === SIGN;
-    const plan = unit ? tilePlan(this.a, this.tool!.tool === SIGN ? this.engine.signAt(this.a.x, this.a.y).reason : 0) : this.engine.plan(...this.request);
+    const plan = unit ? tilePlan(this.a, this.tool!.tool === SIGN ? this.engine.signAt(this.a.x, this.a.y).reason : 0) : this.planner.plan(...this.request);
     this.corners = unit ? Float64Array.from(this.engine.tileCorners(this.a.x, this.a.y).flat()) : this.engine.planCorners();
     this.planTime = performance.now() - start;
     this.plannedAt = start;
@@ -337,8 +350,8 @@ export class Builder {
     for (let tile = 0; tile < plan.tiles.length; tile++) {
       for (let corner = 0; corner < 8; corner++) middles[tile * 2 + (corner % 2)]! += this.corners[tile * 8 + corner]! / 4;
     }
-    this.targets!.middles = middles;
-    this.targets!.version = ++this.version;
+    ++this.version;
+    if (this.targets) Object.assign(this.targets, { middles, version: this.version });
     this.events.changed();
   }
 
@@ -376,7 +389,7 @@ export class Builder {
     if (this.tool.tool === SIGN) return this.events.sign(this.a);
     const start = performance.now();
     // time runs on, so the city can differ from the plan on the screen
-    const now = this.engine.plan(...this.request);
+    const now = this.planner.plan(...this.request);
 
     if (now.state !== PlanState.ready || now.cost !== shown.cost) {
       this.compute();
@@ -386,7 +399,7 @@ export class Builder {
     }
 
     const { tool, request } = this;
-    const built = this.engine.build(...request);
+    const built = this.planner.build(...request);
     this.meter.build.add(performance.now() - start);
     this.events.heard(built.sounds, this.tool);
 
@@ -403,7 +416,7 @@ export class Builder {
   /** The building that the plan puts on the map, for its picture: its sprite and first tile. */
   get ghost(): { sprite: number; left: number; bottom: number } | null {
     const { plan, targets, tool } = this;
-    if (!plan || !targets || !tool || !this.point || tool.tool === Known.tunnel || tool.tool < 0) return null;
+    if (!plan || !targets || !tool || !this.point || tool.tool === Known.tunnel || tool.group < 0) return null;
     if (plan.tiles.length !== tool.size ** 2 || this.waiting) return null;
     const { value } = plan.tiles[0]!;
     // these change what stands there, and give the old building when they cannot

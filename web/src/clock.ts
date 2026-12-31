@@ -13,6 +13,8 @@ const BUDGET = 6;
 export class Clock {
   /** `refresh` reads it first, when a city is open. */
   status!: Status;
+  /** The terrain editor is open: no time passes. */
+  held = false;
   private waiting = 0;
 
   constructor(
@@ -22,7 +24,7 @@ export class Clock {
 
   /** A question stops the time until the player answers it. */
   get running(): boolean {
-    return this.status.speed !== Speed.pause && this.status.ended === 0 && this.status.question === 0;
+    return !this.held && this.status.speed !== Speed.pause && this.status.ended === 0 && this.status.question === 0;
   }
 
   setSpeed(speed: Speed): void {
