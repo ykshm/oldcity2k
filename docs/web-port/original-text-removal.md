@@ -62,7 +62,7 @@ GDScript と既存の Rust の部品は変更しない決まりなので、残�
 
 判断できないもの。
 
-- `game/src/tools/city/building/constants.gd` の `NUISANCE_OBJECTION`(1文)と、`game/src/application/budget.gd` の債券の文(「Sorry, your city may not issue more bonds…」など4文)。原作の文に見えるが、出どころの記述が無い。
+- `game/src/tools/city/building/constants.gd` の `NUISANCE_OBJECTION`(1文)と、`game/src/application/budget.gd` の債券の4文。原作の文に見えるが、出どころの記述が無い。→ **2026-12-31 に消した(下の「3回目」)。**
 - 画面の短い語(道具、条例、新聞の名前など)。削除したカタログのコメントは、画面の英語のうち300件余りを原作の画面の語に対応づけていた。大半は短い語。
 - `.github/screenshots/`: `german-translation/newspaper.png`(ドイツ語版の新聞)と `website/city-newspaper.jpg`(英語版の新聞)には、原作の新聞の文章が写っている。後者には、原作のものと見える絵も写っている。ほかの画像は開いていない。指示の対象の外なので残した。→ 2枚とも消した。ほかの画像もすべて見た(下の「追加の削除」)。
 
@@ -95,7 +95,7 @@ GDScript と既存の Rust の部品は変更しない決まりなので、残�
 
 残した2枚:
 
-- `german-translation/budget.png`: **判断に迷うもの**。絵は無い。ドイツ語の画面の短い語が写っている。原作のドイツ語版の語が含まれている可能性がある。
+- `german-translation/budget.png`: **判断に迷うもの**。絵は無い。ドイツ語の画面の短い語が写っている。原作のドイツ語版の語が含まれている可能性がある。→ 2026-12-31 に消した(下の「3回目」)。
 - `multiplayer/lobby.png`: 対戦の画面。上流が書いた文だけに見える。
 
 `README.md` の画像の参照は6枚とも消した対象だったので、「Screenshots」の節ごと取り除いた。ほかの文書に参照は無い。
@@ -109,7 +109,7 @@ GDScript と既存の Rust の部品は変更しない決まりなので、残�
 - `game/src/ui/newspaper/newspaper_dialog.gd` の新聞の名前、欄の見出し、値段(`Merely Five Bucks` など): 原作の語に見えるが、出どころの記述が無い。
 - `game/src/audio/music_track_title.gd`: 曲名19個。`docs/quality-of-life.md` によると、出どころは市販のサウンドトラックの曲名。
 - `game/src/model/newspaper_layout.gd`: 実行ファイルから取った紙面の位置と文字の大きさ。数値だけで、文は無い。
-- 持ち主への確認の前から「判断できない」としていたもの(`NUISANCE_OBJECTION`、債券の4文、画面の短い語)は、そのまま。
+- 持ち主への確認の前から「判断できない」としていたもの(`NUISANCE_OBJECTION`、債券の4文、画面の短い語)は、そのまま。→ 前の2つは 2026-12-31 に消した(下の「3回目」)。
 
 ### 影響の確認の結果
 
@@ -129,6 +129,52 @@ GDScript と既存の Rust の部品は変更しない決まりなので、残�
 - `budget_overflow_test.gd` は前後ともエラー0。`budget_dialog_test.gd`、`newspaper_page_test.gd`、`scene_behavior_test.gd`、`demolish_paint_test.gd` は、素材が無いため前から失敗し、エラーの数は前後で同じ。
 - `cargo check --workspace --locked`: 成功。Rust のソースに、変更した GDScript と画像への参照は無いので、`cargo test` は実行していない。
 - Web版(`web/`、`native/web`)に、変更した GDScript と画像への参照は無い(検索の結果)。
+
+## 3回目(2026-12-31)
+
+持ち主の決定: 原作の文は消す。代わりの文は入れず、空にする。
+
+### 消したもの
+
+| 場所 | 消したもの | 消した後 |
+| --- | --- | --- |
+| `game/src/tools/city/building/constants.gd` の `NUISANCE_OBJECTION` | 1文 | `""`(定数は残した) |
+| `game/src/application/budget.gd` の `request_issue_bond`、`request_repay_bond`、`resolve_bond_action` | 債券の4文。2文は2か所にあるので、合わせて6か所 | `show_error("")`(分岐と呼び出しは残した) |
+| `.github/screenshots/german-translation/budget.png` | 画像1枚 | 削除。README.md などに、この画像への参照は無かった |
+
+消した所には、削除した旨のコメントを1行ずつ入れた。このファイルの上の節にあった債券の文の引用も消した。
+
+### Godot 版への影響
+
+- 建物の建設への抗議の窓は、文が空のまま開く。
+- 債券の発行と返済が、信用、上限の数、資金、残高の理由で断られたとき、状態の欄が空になる。断る処理と、出てくる結果は変わらない(コードを読んだ結果)。
+
+変更の前(3e7e4876)と後を、Godot 4.7.2 のヘッドレスで比べた。どちらにも作成済みのネイティブの部品を入れた。
+
+- `--import`、`--quit`、600フレームの起動: 前後ともエラー0、終了コード0。
+- 確認用のスクリプトで、`budget.gd` が読み込めること、抗議の窓が開くこと、`show_error("")` がエラーを出さないことを確かめた。
+- `cargo check --locked`: 成功。
+
+### 通らなくなるテスト
+
+- 新しく通らなくなるものは見つからなかった。消した文を期待値に持つテストは、`game/tests`、`native`、`tools` に無い(検索の結果)。債券のテストは、文ではなく状態の名前を比べている。
+- `simulation_suspension_test.gd`(エラー6行)と `demolish_paint_test.gd`(エラー2行。100秒で打ち切り)は、素材が無いことと前の削除のため、前から不合格で、エラーの数は前後で同じ。ほかの Godot のテストは実行していない。
+
+### 残っているもの
+
+上流のテストの期待値にある引用(持ち主の判断を待っている)。
+
+- 3つとも `game/tests/simulation_suspension_test.gd` の153、163、166行にある(GDScript)。内容は、財政の危機のお知らせの書き出し、アルコロジーの打ち上げのお知らせ2つ(1つは全文、1つは書き出し)。
+- `native/` の Rust のテストには、原作の文の引用を見つけられなかった。`native/core/game/src/newspaper/tests.rs` 83〜96行に新聞の句の形をした試験用の文があるが、上流が作ったものと見られる(原文が手元に無いので、照合はしていない)。
+
+今回見つけて、消していないもの(原作の文かどうかは、原文が手元に無いので確定していない)。
+
+| 場所 | 内容の種類 | 原作の文と考えた理由 |
+| --- | --- | --- |
+| `game/src/application/route_edits.gd` 39行と40行、`game/src/ui/shell/city_dialog_registry.gd` 143行 | トンネルの費用の報告と、建設の確認の文(2文。確認の文は2か所) | 上流が書いたほかの確認の文と文体が違い、原作のトンネルの確認の文に似ている。出どころの記述は無い |
+| `game/src/model/city_status_messages.gd` の `NEEDS`、`WARNINGS`、`BROWNOUTS`、`PAUSED_TEXT` | 状態の欄に出る市民の要望と警報の短い語句(20個) | 同じファイルの定数が、原作の文字列の番号(265番から、280番、281番から、528番)に対応づけている。新聞の見出し(`newspaper_dialog.gd` の `STORY_NAMES`)にも使われている |
+
+`game/src` の `.gd` と `.tscn`、`.github` を、長い文字列と、市民・市長・議会などの語で検索し、目で見て選んだ。全部の文字列は読んでいない。`.github` に残る画像は `multiplayer/lobby.png` だけで、文字のファイルは自動の検査の設定だけ。
 
 ## 影響の確認
 

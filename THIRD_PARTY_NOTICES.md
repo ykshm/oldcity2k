@@ -51,6 +51,11 @@ these notices open without text. Short names and labels, such as the default
 facility names, and a few messages of unrecorded origin remain in the source
 code, and an upstream test still quotes parts of three notices.
 
+On 31 December 2026 the building objection
+(`game/src/tools/city/building/constants.gd`) and four bond messages
+(`game/src/application/budget.gd`) were blanked in the same way, and the
+screenshot `.github/screenshots/german-translation/budget.png` was deleted.
+
 Screenshots under `.github/screenshots/` that show newspaper articles or artwork
 of the original were deleted, together with the screenshot section of
 `README.md`. These removed messages, tables and screenshots also remain in the

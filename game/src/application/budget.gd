@@ -137,11 +137,11 @@ func request_issue_bond() -> void:
 		"confirmation_required":
 			app.city_dialogs.budget_dialog.open_bond_confirmation("issue", int(result.rate))
 		"credit_denied":
-			app.interface.show_error(
-				"Sorry, your city may not issue more bonds\nuntil your credit rating improves."
-			)
+			# The original text was removed in this derived repository.
+			app.interface.show_error("")
 		"maximum_bonds":
-			app.interface.show_error("The City Council believes that 50 outstanding bonds are enough.")
+			# The original text was removed in this derived repository.
+			app.interface.show_error("")
 		_:
 			app.interface.show_error("The bond could not be issued.")
 
@@ -161,9 +161,11 @@ func request_repay_bond() -> void:
 		"confirmation_required":
 			app.city_dialogs.budget_dialog.open_bond_confirmation("repay", int(result.rate))
 		"insufficient_funds":
-			app.interface.show_error("You Need $10,000 Cash\nto Repay an Outstanding Bond.")
+			# The original text was removed in this derived repository.
+			app.interface.show_error("")
 		"no_bonds":
-			app.interface.show_error("There are no outstanding bonds to repay.")
+			# The original text was removed in this derived repository.
+			app.interface.show_error("")
 		_:
 			app.interface.show_error("The bond could not be repaid.")
 
@@ -205,11 +207,11 @@ func resolve_bond_action(action: String, confirmed: bool) -> void:
 		"cancelled":
 			app.status_label.text = "Bond action canceled. No bond balance changed."
 		"credit_denied":
-			app.interface.show_error(
-				"Sorry, your city may not issue more bonds\nuntil your credit rating improves."
-			)
+			# The original text was removed in this derived repository.
+			app.interface.show_error("")
 		"maximum_bonds":
-			app.interface.show_error("The City Council believes that 50 outstanding bonds are enough.")
+			# The original text was removed in this derived repository.
+			app.interface.show_error("")
 		_:
 			app.interface.show_error("The bond action did not complete.")
 

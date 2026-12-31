@@ -15,7 +15,8 @@ const DEFAULT_STADIUM_TEAM_NAMES := [
 	"Dromedaries",
 	"Army Ants",
 ]
-const NUISANCE_OBJECTION := "Your citizens urge you to\r\n reconsider the placement\r\nof this facility"
+# The original text was removed in this derived repository.
+const NUISANCE_OBJECTION := ""
 const DEFAULT_MICROSIM_LABELS := {
 	HYDRO_POWER_1: "Hydro Power",
 	HYDRO_POWER_2: "Hydro Power",
