@@ -2,6 +2,7 @@
 // the city, so they never lag behind it.
 import type { Camera } from './camera';
 import type { Engine, Sign } from './engine';
+import { connectionText } from './neighbor-names';
 import { canvasFont } from './settings';
 
 /** Below this zoom a tile is narrower than 16 pixels, and the plates would hide the city. */
@@ -12,6 +13,9 @@ const [INK, PAPER] = ['#14212E', '#FFFFFF'];
 const [SIDE, HEIGHT, POLE] = [6, 20, 12];
 const LINE = 1.5;
 
+/** A plate on the map: a sign of the player, or one at a connection to a neighbor city. */
+type Mark = Pick<Sign, 'x' | 'y' | 'left' | 'top' | 'text'>;
+
 interface Plate {
   canvas: HTMLCanvasElement;
   /** From the left edge to the pole, in pixels of the screen. */
@@ -21,7 +25,11 @@ interface Plate {
 export class Signs {
   /** The player wants to see them. */
   shown = true;
+  /** The signs of the player. */
   list: Sign[] = [];
+  /** The signs at the connections to the neighbor cities. */
+  connections: Mark[] = [];
+  private marks: Mark[] = [];
   private known = '';
   private readonly plates = new Map<string, Plate>();
   private density = 0;
@@ -34,10 +42,13 @@ export class Signs {
   /** Read the signs of the city. True when they are not the same as before. */
   read(): boolean {
     const list = this.engine.signs();
-    const key = list.map(({ x, y, left, top, text }) => [x, y, left, top, text].join()).join('\n');
+    const connections = this.engine.connections().map((connection) => ({ ...connection, text: connectionText(connection) }));
+    // from the back of the map to the front, as each of the two lists is
+    const marks = [...list, ...connections].sort((a, b) => a.x + a.y - b.x - b.y || a.y - b.y);
+    const key = marks.map(({ x, y, left, top, text }) => [x, y, left, top, text].join()).join('\n');
     if (key === this.known) return false;
-    [this.list, this.known] = [list, key];
-    const texts = new Set(list.map(({ text }) => text));
+    [this.list, this.connections, this.marks, this.known] = [list, connections, marks, key];
+    const texts = new Set(marks.map(({ text }) => text));
     for (const text of this.plates.keys()) if (!texts.has(text)) this.plates.delete(text);
     return true;
   }
@@ -56,7 +67,7 @@ export class Signs {
     this.density = camera.density;
     const { width, height } = context.canvas;
 
-    for (const { left, top, text } of this.list) {
+    for (const { left, top, text } of this.marks) {
       const [x, y] = camera.toScreen(left, top).map((value) => Math.round(value * camera.density)) as [number, number];
       const { canvas, middle } = this.plate(text);
       if (x + middle < 0 || x - middle > width || y < 0 || y - canvas.height > height) continue;

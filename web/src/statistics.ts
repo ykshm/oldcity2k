@@ -3,6 +3,7 @@ import { button, element, write } from './dom';
 import { icon } from './icons';
 import { INDUSTRY_PAGE, INFO_TITLES, NEIGHBOR_PAGE, POPULATION_PAGE, UNITS_OF_VALUES } from './info-texts';
 import type { InfoPage } from './info';
+import { neighborName } from './neighbor-names';
 import { chips } from './parts';
 
 const YEARS_IN_COHORT = 5;
@@ -147,14 +148,14 @@ export const neighborsPage: InfoPage = {
       const row = element(
         'div',
         'neighbor',
-        `<svg width="44" height="26" viewBox="0 0 44 26" aria-hidden="true"><path class="land" d="M22 3L41 13L22 23L3 13z"/><path class="side" d="${EDGES[side]}"/></svg><b>${NEIGHBOR_PAGE.sides[side]}</b>`,
+        `<svg width="44" height="26" viewBox="0 0 44 26" aria-hidden="true"><path class="land" d="M22 3L41 13L22 23L3 13z"/><path class="side" d="${EDGES[side]}"/></svg><span class="neighbor-name"><span></span><b>${NEIGHBOR_PAGE.sides[side]}</b></span>`,
       );
       row.dataset.side = String(side);
       const [both, count, value] = [element('span', 'neighbor-values'), element('span', 'amount'), element('small')];
       both.append(count, value);
       row.append(both);
       card.append(row);
-      return { count, value };
+      return { name: row.querySelector<HTMLElement>('.neighbor-name span')!, count, value };
     });
     body.append(list, element('h3', '', NEIGHBOR_PAGE.title), card);
 
@@ -163,6 +164,7 @@ export const neighborsPage: InfoPage = {
       write(values[0]!, people(nationalPopulation * 1000));
       SIDES.forEach((side, at) => {
         const city = cities.find((known) => known.side === side)!;
+        write(counts[at]!.name, city.name ? neighborName(city.name) : '');
         write(counts[at]!.count, city.name ? people(city.population) : NEIGHBOR_PAGE.ocean);
         write(counts[at]!.value, city.name ? NEIGHBOR_PAGE.value(number(city.value)) : '');
       });

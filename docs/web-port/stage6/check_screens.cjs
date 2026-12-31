@@ -300,7 +300,122 @@ const main = async () => {
     }
   };
 
+  // ---- part 2: the names of the neighbor cities, and the signs at the connections ----
+
+  /** The table of the upstream game. */
+  const NAMES = [...fs.readFileSync(path.join(__dirname, '../../../game/src/model/city/neighbors.gd'), 'utf8').match(/const NAMES[^\]]*\] = \[([^\]]*)\]/)[1].matchAll(/"([^"]*)"/g)].map(([, name]) => name);
+
+  const checkNeighbors = async () => {
+    check(NAMES.length === 36, 'the upstream table has 36 names');
+    for (const [name, size, density, font] of PAGES) {
+      where = name;
+      const own = await openPage(size, density, font);
+      const { page } = own;
+      const signs = () => page.evaluate(() => window.oldcity2k.signs.connections.map(({ x, y, left, top, text }) => ({ x, y, left, top, text })));
+      await own.open(city);
+      await own.pause();
+
+      // the page
+      const rows = async () => {
+        await page.locator('.tab').last().tap();
+        await wait(300);
+        await page.locator('.menu-entry[data-page="neighbors"]').tap();
+        await wait(400);
+        return page.evaluate(() => [...document.querySelectorAll('.neighbor')].map((row) => [Number(row.dataset.side), row.querySelector('.neighbor-name span').textContent, row.querySelector('.amount').textContent]));
+      };
+      const shown = await rows();
+      const { cities } = await own.engine('neighbors');
+      const named = (side) => {
+        const { name: number } = cities.find((known) => known.side === side);
+        return number === 0 ? '' : (NAMES[number - 1] ?? `City ${number}`);
+      };
+      check(shown.length === 4 && shown.every(([side, text]) => text === named(side)), `the names of the neighbors: ${shown.map(([, text]) => text).join(', ')}`);
+      await own.fits('the neighbors');
+      if (name === '375x667-dots') await own.shot(`${name}-neighbors`);
+      await own.press('閉じる');
+
+      // roads to three edges
+      const built = await page.evaluate(() => {
+        const { engine } = window.oldcity2k;
+        const { edge } = engine.status();
+        const done = [];
+        const sides = [
+          (at) => [{ x: 3, y: at }, { x: 0, y: at }],
+          (at) => [{ x: edge - 4, y: at }, { x: edge - 1, y: at }],
+          (at) => [{ x: at, y: 3 }, { x: at, y: 0 }],
+          (at) => [{ x: at, y: edge - 4 }, { x: at, y: edge - 1 }],
+        ];
+        sides.forEach((ends, side) => {
+          let count = 0;
+          for (let at = 6; at < edge - 6 && count < 2; at++) {
+            const [from, to] = ends(at);
+            const plan = engine.plan(72, from, to, { connection: 1 });
+            if (plan.state !== 1 || plan.question !== 0) continue;
+            if (engine.build(72, from, to, { connection: 1 }).state === 1) (count++, done.push([side, to]));
+          }
+        });
+        return done;
+      });
+      await own.press('進める');
+      await own.press('止める');
+      await own.settled();
+      const list = await signs();
+      const wanted = await own.engine('connections');
+      check(list.length >= 4 && list.length === wanted.length, `${built.length} roads to the neighbors, ${list.length} signs`);
+      const place = ({ x, y }) => `${x} ${y}`;
+      check(built.every(([, at]) => list.some((sign) => place(sign) === place(at))), 'a sign stands at the end of each road');
+      const textsFit = async () => {
+        const [near, texts] = [(await own.engine('neighbors')).cities, await signs()];
+        const facts = await own.engine('connections');
+        return facts.every((fact) => {
+          const number = near.find(({ side }) => side === fact.side).name;
+          return texts.find((sign) => place(sign) === place(fact)).text === `${number ? (NAMES[number - 1] ?? `City ${number}`) : '海'} ${fact.digit}`;
+        });
+      };
+      check(await textsFit(), `their texts: ${list.map(({ text }) => text).join(', ')}`);
+
+      // on the map: with the sign and without it
+      const target = list.find((sign) => built.some(([, at]) => place(at) === place(sign)) && !sign.text.startsWith('海')) ?? list[0];
+      /** Whether the picture above a tile changes with the switch. */
+      const drawn = async (sign) => {
+        const [x, y] = await own.in('show', sign, 2);
+        await own.settled();
+        const box = [x - 20, y - 32, 40, 24];
+        const on = await own.in('near', ...box);
+        await page.locator('#views button').tap();
+        await own.switch('看板を出す');
+        await own.settled();
+        const without = await own.in('near', ...box);
+        await own.switch('看板を出す');
+        await own.settled();
+        const again = await own.in('near', ...box);
+        await page.locator('#views button').tap();
+        return { hides: on.filter((pixel, at) => pixel !== without[at]).length > on.length / 2, returns: on.every((pixel, at) => pixel === again[at]) };
+      };
+      const first = await drawn(target);
+      check(first.hides && first.returns, 'the switch takes the sign of a connection away and brings it back');
+      await own.settled();
+      if (name === '393x852') await own.shot(`${name}-connections`);
+
+      // the turns
+      let turned = target;
+      const { edge } = await own.engine('status');
+      for (let turn = 0; turn < 4; turn++) {
+        await own.press('左に回す');
+        await own.settled();
+        turned = { ...turned, x: turned.y, y: edge - 1 - turned.x };
+        const now = (await signs()).find((sign) => place(sign) === place(turned));
+        const middle = await page.evaluate((tile) => window.check.middle(tile), turned);
+        check(now && now.text === target.text && Math.hypot(now.left - middle[0], now.top - middle[1]) < 1, `turn ${turn + 1}: "${now?.text}" stands on its tile`);
+        check(await textsFit(), `turn ${turn + 1}: the texts fit the sides`);
+        if (turn === 0) check((await drawn(turned)).hides, 'turn 1: the sign shows there');
+      }
+      await own.context.close();
+    }
+  };
+
   if (!only || only === '1') await checkViews();
+  if (!only || only === '2') await checkNeighbors();
 
   await browser.close();
   server.close();
