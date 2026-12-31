@@ -35,6 +35,8 @@ export class Camera implements Place {
   /** The point of the screen that shows (x, y): the middle of the uncovered map. */
   middleX = 0;
   middleY = 0;
+  /** The part of the height that nothing covers. */
+  shownHeight = 1;
   /** Fingers or a glide are changing the zoom. */
   pinching = false;
   /** A finger is on the map. */
@@ -67,8 +69,20 @@ export class Camera implements Place {
   }
 
   resize(width: number, height: number, density: number, covered: { top: number; bottom: number }): void {
-    Object.assign(this, { width, height, density, middleX: width / 2, middleY: (covered.top + height - covered.bottom) / 2 });
+    const shownHeight = height - covered.top - covered.bottom;
+    Object.assign(this, { width, height, density, shownHeight, middleX: width / 2, middleY: covered.top + shownHeight / 2 });
     this.clamp();
+  }
+
+  /** Something covers more or less of the same screen: what was in the middle glides to the new middle. */
+  cover(covered: { top: number; bottom: number }): void {
+    const { y, middleY } = this;
+    this.stop();
+    this.resize(this.width, this.height, this.density, covered);
+    if (this.middleY === middleY) return;
+    const to = { x: this.x, y: this.y, zoom: this.zoom };
+    this.y = y + (this.middleY - middleY) / this.zoom;
+    this.glideTo(to, GLIDE_MS);
   }
 
   /** The lowest zoom: it shows the whole city, if possible with whole pixels. */

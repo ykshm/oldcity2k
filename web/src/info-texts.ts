@@ -14,7 +14,6 @@ export const INFO_TITLES = {
   disasters: '災害',
   news: '知らせ',
 };
-export const NOT_YET = 'まだありません';
 export const SHOW_PLACE = '場所を見る';
 export const CANCEL = 'やめる';
 
@@ -41,6 +40,8 @@ export const ADVICE: Record<number, string> = {
 // ---- budget ----
 
 export const BUDGET = {
+  /** The button on the status bar. */
+  ofFunds: '予算を開く。資金',
   funds: '今の資金',
   settled: '年末の資金の見込み',
   settledYearEnd: '決算のあとの資金',
@@ -199,7 +200,7 @@ export const DISASTER_PAGE = {
 
 export const ALERT = {
   note: '災害の間は日付が進みません',
-  riot: '警察を近くに出すと収まります',
+  riot: '暴動は、警察を近くに出さないと長く続きます',
   left: (count: number): string => `残り ${count}`,
   guard: '州兵',
   recall: 'すべて戻す',
@@ -263,4 +264,108 @@ export const TOPICS: Record<string, Topic> = {
   education: { graph: 11, bad: 19, good: 64, texts: [(value) => `教育の水準が低い状態です(指数 ${value})`, (value) => `教育の水準が高くなりました(指数 ${value})`] },
   health: { graph: 10, bad: 20, good: 65, texts: [(value) => `健康の水準が低い状態です(働く人の平均寿命 ${value}年)`, (value) => `健康の水準が高くなりました(働く人の平均寿命 ${value}年)`] },
   unemployment: { graph: 12, bad: 21, good: 66, least: 10, texts: [(value) => `失業が多い状態です(失業率 ${value}%)`, (value) => `失業が少なくなりました(失業率 ${value}%)`] },
+};
+
+// ---- maps ----
+
+/** The groups of the map window of the original, with the numbers of `DataMap`. */
+export const MAP_GROUPS: [number, string][][] = [
+  [[0, '建物'], [1, '区画']],
+  [[2, '道路'], [3, '線路'], [4, '交通量']],
+  [[5, '電気']],
+  [[6, '水道']],
+  [[7, '人口密度'], [8, '人口の増減']],
+  [[9, '犯罪'], [10, '警察の力'], [11, '警察署']],
+  [[12, '汚染']],
+  [[13, '地価']],
+  [[14, '消防の力'], [15, '消防署'], [16, '学校'], [17, '大学']],
+];
+export const MAP_PAGE = {
+  kind: '地図の種類',
+  picture: '都市全体の地図。押すと、上の地図がその場所へ動きます',
+  land: '土地',
+  water: '水',
+  trees: '木',
+  built: '建物・道路など',
+  rubble: 'がれき',
+  low: '低い土地',
+  high: '高い土地',
+  zones: ['低密度の住宅', '高密度の住宅', '低密度の商業', '高密度の商業', '低密度の工業', '高密度の工業', '軍の基地', '空港', '港'],
+  quiet: '交通の無い道路・線路',
+  power: ['届いていない', '届いている', '電線'],
+  pipes: ['届いていない', '届いている', '水道管'],
+  growth: ['減っている', '増えている'],
+  steady: '変わらない',
+  /** The two ends of the levels. */
+  few: ['少ない', '多い'],
+  weak: ['弱い', '強い'],
+  cheap: ['安い', '高い'],
+} as const;
+
+// ---- graphs ----
+
+export const GRAPH_PAGE = {
+  kind: 'グラフの種類',
+  period: '期間',
+  periods: ['1年', '10年', '100年'],
+  empty: 'まだ値がありません',
+  most: '最大',
+  least: '最小',
+  month: (year: number, month: number): string => `${year}年${month}月`,
+  year: (year: number): string => `${year}年`,
+  monthOnly: (month: number): string => `${month}月`,
+};
+/** The name of each graph, the unit of its values, and what they mean, in the order of `GRAPHS`. */
+export const GRAPH_TEXTS: [string, 'people' | 'thousands' | 'percent' | 'years' | 'index', string][] = [
+  ['人口', 'people', '都市の人口の合計'],
+  ['住宅', 'people', '住宅の区画の人口'],
+  ['商業', 'people', '商業の区画の人口'],
+  ['工業', 'people', '工業の区画の人口'],
+  ['交通量', 'index', '道路1マスあたりの交通量の指数'],
+  ['汚染', 'index', '開発した土地の広さあたりの汚染の指数'],
+  ['地価', 'index', '開発した土地の広さあたりの地価の指数'],
+  ['犯罪', 'index', '開発した土地の広さあたりの犯罪の指数'],
+  ['電気の余り', 'percent', '使われていない電気の割合'],
+  ['水の余り', 'percent', '使われていない水の割合'],
+  ['寿命', 'years', '働く人の平均寿命'],
+  ['教育', 'index', '働く人の教育の指数'],
+  ['失業率', 'percent', '働く人のうち、仕事の無い人の割合'],
+  ['国の生産', 'index', '国全体の生産の指数'],
+  ['国の人口', 'thousands', '国全体の人口'],
+  ['国の金利', 'percent', '公債の利率のもとになる金利'],
+];
+export const UNITS_OF_VALUES = {
+  people: (value: string): string => `${value}人`,
+  percent: (value: string): string => `${value}%`,
+  years: (value: string): string => `${value}年`,
+  index: (value: string): string => value,
+};
+
+// ---- population, industries, neighbors ----
+
+export const POPULATION_PAGE = {
+  total: '総人口',
+  zones: '区画の人口',
+  arcologies: '居住塔の人口',
+  workforce: '働く人の割合',
+  life: '働く人の平均寿命',
+  education: '働く人の教育の指数',
+  ages: '区画に住む人の年齢',
+  age: (from: number): string => (from >= 95 ? `${from}歳以上` : `${from}〜${from + 4}歳`),
+};
+export const INDUSTRY_PAGE = {
+  whole: '工業全体の税',
+  note: '産業ごとの税を上げると、その産業は増えにくくなります。下げると、増えやすくなります。市の税の収入は変わりません。',
+  empty: 'まだ工業がありません',
+  demand: '国の需要',
+  tax: '税',
+  /** In the order of the engine. */
+  names: ['鉄鋼・鉱業', '繊維', '石油・化学', '食品', '建設', '自動車', '航空宇宙', '金融', 'メディア', '電子機器', '観光'],
+};
+export const NEIGHBOR_PAGE = {
+  nation: '国の人口',
+  /** By the side of the map: high x, high y, low x, low y. */
+  sides: ['右下', '左下', '左上', '右上'],
+  ocean: '海',
+  title: '地図の端の先',
 };

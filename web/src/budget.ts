@@ -7,6 +7,7 @@ import { BUDGET, BUDGET_NAMES, INFO_TITLES } from './info-texts';
 import type { InfoPage, InfoPlace } from './info';
 import { switchRow } from './newcity';
 import { signed, sums, writeMoney } from './parts';
+import { Heard } from './sound';
 
 const TAXES: BudgetItemName[] = ['homesTax', 'commerceTax', 'industryTax'];
 const SERVICES: BudgetItemName[] = ['police', 'fire', 'health', 'schools', 'colleges'];
@@ -60,7 +61,9 @@ export function openBudget(place: InfoPlace, decide?: Decide, kept?: Draft): voi
     Object.assign(input, { type: 'range', min: '0', max: String(highest), step: '1', value: String(draft.rates[at]) });
     input.setAttribute('aria-label', label);
     const take = (value: number): void => {
-      draft.rates[at] = Math.min(highest, Math.max(0, value));
+      const before = draft.rates[at]!;
+      const rate = (draft.rates[at] = Math.min(highest, Math.max(0, value)));
+      if (TAXES.includes(name) && rate !== before) place.play([rate > before ? Heard.taxUp : Heard.taxDown]);
       update();
     };
     const step = highest === HIGHEST_TAX ? 1 : STEP;

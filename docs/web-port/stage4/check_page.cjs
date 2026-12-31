@@ -489,7 +489,7 @@ const TRIES = 30;
       const response = await context.request.get(link);
       check(response.ok() && (await response.text()).length > 200, `${link.slice(base.length)} opens`);
     }
-    check(files.length === 5 && links.length === 9, `${links.length} links, ${files.length} of them documents of the site`);
+    check(files.length === 6 && links.length === 10, `${links.length} links, ${files.length} of them documents of the site`);
     await own.press('閉じる');
 
     // the last city goes: the first screen again

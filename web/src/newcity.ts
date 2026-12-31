@@ -13,6 +13,8 @@ const SEEDS = 2 ** 32;
 export interface NewCityActions {
   begin(founding: Omit<Founding, 'mayor'>): void;
   leave(): void;
+  /** The player asked for another terrain. */
+  again(): void;
   failed(error: unknown): void;
 }
 
@@ -41,7 +43,7 @@ export class NewCity {
     this.body.dataset.scroll = '';
     const foot = element('footer');
     foot.append(
-      button('ghost', FOUND.again, '', () => this.again()),
+      button('ghost', FOUND.again, '', () => (actions.again(), this.again())),
       button('primary', FOUND.begin, '', () => this.begin()),
     );
     this.root.append(head, picture, this.body, foot);

@@ -6,7 +6,7 @@ import { Speed, type Status, type Tool } from './engine';
 import type { Area } from './handles';
 import { icon } from './icons';
 import { change, setting } from './settings';
-import { ANSWER_FIRST } from './info-texts';
+import { ANSWER_FIRST, BUDGET } from './info-texts';
 import { MENU } from './texts';
 
 export interface Actions {
@@ -21,6 +21,7 @@ export interface Actions {
   cards(category: number): HTMLElement;
   showUnderground(underground: boolean): void;
   info(): void;
+  budget(): void;
   /** The sheet with this key went away. */
   sheetClosed(key: string): void;
   menu(): void;
@@ -35,6 +36,8 @@ export interface SheetOptions {
   full?: boolean;
   /** Buttons that stay below the part that scrolls. */
   foot?: HTMLElement;
+  /** The map stays in use above it: its middle moves there, and a finger that moves the map does not close the sheet. */
+  beside?: boolean;
   /** Only its own buttons close it: it asks something. */
   fixed?: boolean;
 }
@@ -74,6 +77,7 @@ export class Interface {
   private open = '';
   private back: (() => void) | undefined;
   private fixed = false;
+  private besideMap = false;
   private readonly backButton: HTMLButtonElement;
   measure = (): void => {};
 
@@ -112,6 +116,11 @@ export class Interface {
     find('#sheet-close').addEventListener('click', () => this.closeSheet());
     this.backButton = button('', icon('back'), '戻る', () => this.back?.());
     this.backButton.id = 'sheet-back';
+    find('#funds').addEventListener('click', () => {
+      this.showSpeeds(false);
+      if (this.fixed) this.toast(ANSWER_FIRST);
+      else actions.budget();
+    });
     find('#sheet-head').prepend(this.backButton);
     find('#meter').hidden = !this.meterShown;
     find('#meter-close').innerHTML = icon('close', 20);
@@ -127,7 +136,7 @@ export class Interface {
       const alert = box('#alert');
       find('#game').style.setProperty('--alert', `${alert.height ? alert.height + 8 : 0}px`);
       const [whole, bar, tools, dock] = [box('#game'), box('#bar'), box('#tools'), box('#dock')];
-      const covered = { top: bar.bottom - whole.top, bottom: whole.bottom - tools.top };
+      const covered = { top: bar.bottom - whole.top, bottom: whole.bottom - tools.top + (this.beside ? this.sheet.offsetHeight : 0) };
       const now = [whole.width, whole.height, covered.top, covered.bottom, devicePixelRatio].join();
       // the dock must not move the map
       if (sizes !== now) actions.measured(covered);
@@ -145,6 +154,11 @@ export class Interface {
   /** The key of the open sheet, or nothing. */
   get sheetOpen(): string {
     return this.open;
+  }
+
+  /** The open sheet leaves the map in use. */
+  get beside(): boolean {
+    return this.open !== '' && this.besideMap;
   }
 
   /** A finger went to the map: fold what covers it. True when something was open. */
@@ -169,6 +183,7 @@ export class Interface {
 
   update(status: Status): void {
     const funds = money(status.funds);
+    if (find('#funds').textContent !== funds) find('#funds').setAttribute('aria-label', `${BUDGET.ofFunds} ${funds}`);
     write(find('#funds'), funds);
     find('#funds').classList.toggle('long', funds.length > 9);
     write(find('#date'), `${status.year}年${status.month}月`);
@@ -239,10 +254,10 @@ export class Interface {
   private showSpeeds(shown: boolean): void {
     this.choices.hidden = !shown;
     this.more.setAttribute('aria-expanded', String(shown));
-    if (shown && !this.fixed) this.closeSheet();
+    if (shown && !this.fixed && !this.beside) this.closeSheet();
   }
 
-  openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false, foot, fixed = false }: SheetOptions = {}): void {
+  openSheet(key: string, title: string, body: HTMLElement, { back, roomy = false, full = false, foot, fixed = false, beside = false }: SheetOptions = {}): void {
     this.toast('');
     this.fixed = fixed;
     find('#sheet-close').hidden = fixed;
@@ -253,6 +268,8 @@ export class Interface {
     this.backButton.hidden = !back;
     this.sheet.classList.toggle('roomy', roomy);
     this.sheet.classList.toggle('full', full);
+    this.sheet.classList.toggle('beside', beside);
+    this.besideMap = beside;
     const before = this.open;
     this.open = key;
     if (before && before !== key) this.actions.sheetClosed(before);
@@ -261,6 +278,7 @@ export class Interface {
     find('#sheet-body').replaceChildren(body);
     find('#sheet-body').scrollTop = 0;
     this.showOpen();
+    this.measure();
   }
 
   closeSheet(): void {
@@ -269,6 +287,7 @@ export class Interface {
     this.open = '';
     this.fixed = false;
     this.showOpen();
+    this.measure();
     this.actions.sheetClosed(before);
   }
 

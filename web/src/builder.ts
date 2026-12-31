@@ -18,6 +18,8 @@ export interface Events {
   changed(): void;
   /** The city changed. */
   built(): void;
+  /** The numbers of the sounds of an edit, done or refused. */
+  heard(sounds: number[], tool: Tool): void;
   say(text: string): void;
   /** An edit is done; `notice` is what it leads to, or 0. */
   noticed(notice: number, place: Place | undefined): void;
@@ -352,12 +354,14 @@ export class Builder {
 
     if (now.state !== PlanState.ready || now.cost !== shown.cost) {
       this.compute();
+      this.events.heard(now.sounds, this.tool);
       this.events.say(PLAN_CHANGED);
       return;
     }
 
     const built = this.engine.build(...this.request);
     this.meter.build.add(performance.now() - start);
+    this.events.heard(built.sounds, this.tool);
 
     if (built.state === PlanState.ready) {
       this.clear();

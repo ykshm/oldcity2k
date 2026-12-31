@@ -1,7 +1,7 @@
 // The page: loads the engine and the city, then runs one frame after another.
 import { Builder } from './builder';
 import { Camera } from './camera';
-import { CATEGORIES, cardOf } from './catalog';
+import { CATEGORIES, cardOf, Known } from './catalog';
 import { Cities } from './cities';
 import { Clock } from './clock';
 import { Alert } from './disasters';
@@ -19,7 +19,8 @@ import { News, PROTEST } from './news';
 import { Overlay } from './overlay';
 import { Pictures } from './pictures';
 import { openQuestion } from './questions';
-import { applyFont, onFontChange, setting } from './settings';
+import { applyFont, change, onFontChange, setting } from './settings';
+import { Heard, Sound } from './sound';
 import { FOUND, SAID, SAMPLE_NAME, SAVING, START } from './texts';
 import { choiceList, queryBody, toolCards } from './toolbox';
 import { Interface } from './ui';
@@ -56,7 +57,7 @@ const SIZE_NAMES = ['小', '中', '大'];
 declare global {
   interface Window {
     /** For the checks in docs/web-port. */
-    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; news: News; readonly status: Status };
+    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; news: News; sound: Sound; readonly status: Status };
   }
 }
 
@@ -64,6 +65,7 @@ const root = document.documentElement;
 const stage = document.querySelector<HTMLCanvasElement>('#map')!;
 const cover = document.querySelector<HTMLCanvasElement>('#overlay')!;
 const progress = document.querySelector<HTMLElement>('#load')!;
+const sound = new Sound(setting('sound'));
 
 async function file(url: string): Promise<ArrayBuffer> {
   const response = await fetch(url);
@@ -79,6 +81,7 @@ let stopped = false;
 function fail(error: unknown): void {
   console.error(error);
   stopped = true;
+  sound.stop();
   root.dataset.state = 'failed';
   document.querySelector('#failure-text')!.textContent = error instanceof Error ? error.message : String(error);
   try {
@@ -142,14 +145,20 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     {
       changed: () => ui.showTool(builder.tool),
       built: () => changedCity(),
+      heard: (sounds, { tool }) => {
+        // the desktop version plays the tractor while the bulldozer selects tiles
+        if (tool === Known.demolish && sounds[0] !== Heard.error) sound.play([Heard.tractor]);
+        sound.play(sounds);
+      },
       say: (text) => ui.toast(text),
       noticed: (notice, place) => {
         if (notice === PROTEST) news.protest(place);
       },
       send: (unit, { x, y }) => {
-        const { reason } = engine.sendUnit(unit, x, y);
+        const { reason, sounds } = engine.sendUnit(unit, x, y);
         ui.toast(reason ? (UNIT.refused[reason] ?? UNIT.otherwise) : UNIT.sent(cardOf(-1 - unit).name));
         if (reason) return false;
+        sound.play(sounds);
         changedCity();
         alert.read();
         return true;
@@ -178,19 +187,22 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     const tile = engine.tileAt(...camera.toCity(x, y));
     if (!tile) return;
     const query = engine.query(tile.x, tile.y);
+    sound.play(query.sounds);
     ui.openSheet(QUERY, placeName(query), queryBody(query, pictures));
     overlay.ask(engine.tileCorners(tile.x, tile.y));
   };
+  const moveTo = (corners: [number, number][]): void => camera.goTo(corners[0]![0], (corners[0]![1] + corners[2]![1]) / 2);
   /** Move the map to a tile, and put a frame around it for a while. */
   const look = (x: number, y: number): void => {
     ui.closeSheet();
     camera.stop();
     if (camera.zoom < NEW_ZOOM) camera.zoomAt(NEW_ZOOM, camera.middleX, camera.middleY);
     const corners = engine.tileCorners(x, y);
-    camera.goTo(corners[0]![0], (corners[0]![1] + corners[2]![1]) / 2);
+    moveTo(corners);
     overlay.ask(corners);
     setTimeout(() => overlay.asked === corners && overlay.ask(null), FRAME_MS);
   };
+  let screen = '';
   const ui = new Interface({
     setSpeed: (speed) => {
       if (clock.status.ended && speed !== Speed.pause) return ui.toast(QUESTIONS.ended);
@@ -206,7 +218,10 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       numbersAt = 0;
     },
     measured: (covered) => {
-      camera.resize(stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1, covered);
+      const size = [stage.clientWidth, stage.clientHeight, window.devicePixelRatio || 1] as const;
+      if (screen === size.join()) return camera.cover(covered);
+      screen = size.join();
+      camera.resize(...size, covered);
       map.resize();
       overlay.resize();
     },
@@ -225,6 +240,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       ),
     showUnderground: (underground) => builder.showUnderground(underground),
     info: () => info.open(),
+    budget: () => info.page('budget'),
     sheetClosed: (key) => key === QUERY && overlay.ask(null),
     menu: () => (ui.sheetOpen === MENU_KEY ? ui.closeSheet() : menu.open()),
   });
@@ -254,10 +270,16 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     },
     look,
     center: () => engine.tileAt(camera.x, camera.y) ?? engine.cityCenter(),
+    view: () => ({ x: camera.x, y: camera.y, width: camera.width / camera.zoom, height: camera.shownHeight / camera.zoom }),
+    move: (x, y) => {
+      camera.stop();
+      moveTo(engine.tileCorners(x, y));
+    },
+    play: (sounds) => sound.play(sounds),
   });
   /** The question that stops the time, as soon as nothing else is open. */
   const showQuestion = (): void => {
-    if (!clock.status.question || ui.sheetOpen || builder.busy || menu.starting) return;
+    if (!clock.status.question || (ui.sheetOpen && !ui.beside) || builder.busy || menu.starting) return;
     openQuestion(engine, info.place(true), {
       status: () => clock.status,
       answered: () => {
@@ -269,12 +291,17 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   };
   listen(stage, camera, {
     // the next query replaces the one that shows
-    touched: () => ui.sheetOpen === QUERY || !ui.fold(),
+    touched: () => ui.sheetOpen === QUERY || ui.beside || !ui.fold(),
     grab: (x, y) => builder.grab(x, y),
     pull: (x, y) => builder.pull(x, y),
     drop: (moved, x, y) => builder.drop(moved, x, y),
-    tap: (x, y) => (builder.tool ? builder.tap(x, y) : ask(x, y)),
-    panned: () => ui.fold(),
+    tap: (x, y) => {
+      // the first tap only closes a sheet beside the map
+      if (ui.beside) ui.fold();
+      else if (builder.tool) builder.tap(x, y);
+      else ask(x, y);
+    },
+    panned: () => !ui.beside && ui.fold(),
   });
 
   // ---- the cities ----
@@ -283,11 +310,15 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   const happened = (event: CityEvent): void => {
     if (event.kind === 'month' || event.kind === 'disasterStart' || event.kind === 'disasterEnd' || event.kind === 'question') cities.request();
     if (event.kind === 'month') info.month();
-    // the sounds have no place on the page yet
+    // no moving object shows underground
+    if (event.kind === 'sound') sound.happened(event, builder.underground ? null : map.view);
+    if (event.kind === 'effect' && event.earthquake) sound.rumble();
+    if (event.kind === 'gameOver') sound.play([event.sound]);
   };
 
   const cities = new Cities(engine, {
     opened: (place, fresh, entries) => {
+      sound.endLoop();
       builder.pick(null);
       ui.closeSheet();
       ui.toast('');
@@ -410,6 +441,10 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       );
     },
     importFile: () => chooseFile(openFile),
+    turnSound: (on) => {
+      change('sound', on);
+      sound.turn(on);
+    },
   });
 
   const founding: NewCity = new NewCity(engine, {
@@ -419,6 +454,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       founding.hide();
       engine.cancelTerrain();
     },
+    again: () => sound.play([Heard.terrain]),
     failed: (error) => {
       if (error instanceof Error && error.cause) fail(error);
       else ui.toast(FOUND.failed);
@@ -461,6 +497,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   const frame = (now: number): void => {
     if (stopped) return;
     request = requestAnimationFrame(frame);
+    sound.tick(now);
     // the new city covers the map, and its pictures need the time
     if (founding.open) {
       last = 0;
@@ -502,6 +539,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       alert.update(clock.status, builder.tool, now);
       dock.update(clock.status.funds, alert.units);
       overlay.draw();
+      info.tick();
       if (interval) meter.frame(interval, performance.now() - begin);
       showNumbers(now);
     } catch (error) {
@@ -518,6 +556,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   window.addEventListener('pagehide', saveNow);
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(request);
+    sound.pageShown(!document.hidden);
     if (document.hidden) return saveNow();
     last = 0;
     map.refresh();
@@ -532,6 +571,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     meter,
     cities,
     news,
+    sound,
     get status() {
       return clock.status;
     },
@@ -562,6 +602,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     show: () => {
       firstPicture();
       if (!document.hidden) request = requestAnimationFrame(frame);
+      void sound.load();
     },
   };
 }

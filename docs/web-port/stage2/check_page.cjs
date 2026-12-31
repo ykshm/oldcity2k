@@ -228,7 +228,7 @@ const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
   await wait(300);
   await shot('page-7-info');
   check(await page.locator('#sheet').getByText('Electronic Arts、Maxis とは関係がありません').isVisible(), 'the licenses show the notices');
-  check((await page.locator('#sheet a').count()) === 9, 'and the license links');
+  check((await page.locator('#sheet a').count()) === 10, 'and the license links');
   // the licenses leave little of the map to tap
   await press('閉じる');
   await press('情報');

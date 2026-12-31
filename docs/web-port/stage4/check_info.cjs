@@ -143,7 +143,8 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
             return part.offsetParent && box.width && getComputedStyle(part).visibility === 'visible';
           });
           const cut = seen.filter((part) => part.textContent.trim() && part.clientWidth && part.scrollWidth > part.clientWidth + 1);
-          const wide = seen.filter((part) => part.getBoundingClientRect().right > innerWidth + 0.5 || part.getBoundingClientRect().left < -0.5);
+          // a finger moves the row of chips
+          const wide = seen.filter((part) => !part.closest('.chips') && (part.getBoundingClientRect().right > innerWidth + 0.5 || part.getBoundingClientRect().left < -0.5));
           const small = seen.filter((part) => part.matches('button, input') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
           // two texts of one line that lie on each other
           const lines = [...document.querySelectorAll('.rate-head, .sums > div, .facts, .choice.link')].filter((line) => line.offsetParent && line.scrollWidth > line.clientWidth + 1);
@@ -158,6 +159,13 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
       },
     };
     return own;
+  };
+  /** Something of the player plays this sound; the city can play others at the same time. */
+  const sounds = async (own, id, what, run) => {
+    const count = () => own.page.evaluate((id) => window.oldcity2k.sound.played[id] ?? 0, id);
+    const before = await count();
+    await run();
+    check((await count()) > before, `${what}: sound ${id}`);
   };
   /** Put the marker of a unit on a tile with fingers. */
   const send = async (own, unit, tile) => {
@@ -219,7 +227,7 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
     const eye = () => page.evaluate(() => { const { camera } = window.oldcity2k; return [camera.x, camera.y].map(Math.round).join(); });
     let place = await eye();
     if (facts.x >= 0) {
-      await own.press('場所を見る');
+      await sounds(own, 503, 'the notice of the base closes', () => own.press('場所を見る'));
       check((await eye()) !== place, `the map moves to the base: ${place} -> ${await eye()}`);
     } else await own.press('閉じる');
     check((await own.status()).question === 0 && (await own.title()) === '', 'and the game goes on');
@@ -246,7 +254,8 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
       await wait(250);
       const opened = await own.title();
       await own.fits(label);
-      if (['グラフ', '地図', '人口', '産業', '隣の街'].includes(label)) check((await page.locator('#sheet-body').innerText()).trim() === 'まだありません', `${label}: まだありません`);
+      // check_stats.cjs looks at the pages of the numbers
+      if (['グラフ', '地図', '人口', '産業', '隣の街'].includes(label)) check((await page.locator('#sheet-body').innerText()).trim().length > 20, `${label} shows something`);
       await own.press('戻る');
       check(opened === label && (await own.title()) === '情報', `${label} opens and goes back`);
     }
@@ -257,7 +266,9 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
     let budget = await own.engine('budget');
     check((await own.sums()).join() === [dollars(budget.funds), dollars(budget.settledFunds), signed(budget.yearToDate), signed(budget.estimate)].join(), `the numbers are those of the engine: ${await own.sums()}`);
     check(!(await page.locator('#sheet-foot').isVisible()), 'no button while nothing changed');
-    await own.slide('住宅の税', 12);
+    await sounds(own, 512, 'a higher tax', () => own.slide('住宅の税', 12));
+    await sounds(own, 513, 'a lower tax', () => own.press('住宅の税を下げる'));
+    await own.press('住宅の税を上げる');
     await own.press('商業の税を上げる');
     await own.slide('警察', 60);
     const rates = Object.values(budget.items).map(({ rate }) => rate);
@@ -393,7 +404,7 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
     await own.press('起こす');
     await wait(500);
     now = await own.status();
-    check(now.disaster === 3 && (await page.locator('#alert').isVisible()) && (await page.locator('#alert').innerText()).includes('警察を近くに出すと収まります'), `a riot, and its strip: ${(await page.locator('#alert').innerText()).replace(/\s+/g, ' ')}`);
+    check(now.disaster === 3 && (await page.locator('#alert').isVisible()) && (await page.locator('#alert').innerText()).includes('暴動は、警察を近くに出さないと長く続きます'), `a riot, and its strip: ${(await page.locator('#alert').innerText()).replace(/\s+/g, ' ')}`);
     check((await own.toast()).startsWith('暴動が起きました'), `the message: ${await own.toast()}`);
     await own.fits('strip');
     await own.shot('alert');
@@ -416,7 +427,7 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
     await send(own, 0, free);
     await own.fits('place of a unit');
     await own.shot('unit');
-    await own.press('出す');
+    await sounds(own, 506, 'the police go', () => own.press('出す'));
     let units = await own.engine('emergency');
     check(units.policeSent === 1 && units.units[0].x === free.x && units.units[0].y === free.y, `the police are at ${units.units[0]?.x}, ${units.units[0]?.y}: ${await own.toast()}`);
     check((await page.locator('.unit[data-unit="0"]').innerText()).includes(`残り ${units.police - 1}`), 'one less is left');
@@ -425,8 +436,11 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
     await own.press('出す');
     check((await own.toast()) === 'ほかの物がある所には出せません' && (await own.engine('emergency')).fireSent === 0, `a refused unit: ${await own.toast()}`);
     await own.press('取消');
+    const engines = () => page.evaluate(() => window.oldcity2k.sound.played[509] ?? 0);
+    const heard = await engines();
     await send(own, 1, { x: free.x + 1, y: free.y + 1 });
     await own.press('出す');
+    if ((await own.engine('emergency')).fireSent === 1) check((await engines()) > heard, 'the fire brigade goes: sound 509');
     console.log(`     the fire brigade: ${await own.toast()}`);
     // something can stand on that tile by chance: then the marker stays
     if ((await own.engine('emergency')).fireSent === 0) await own.press('取消');

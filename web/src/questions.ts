@@ -4,6 +4,7 @@ import { button, element, money } from './dom';
 import { MilitaryBase, Question, type Engine, type QuestionFacts, type Status } from './engine';
 import { QUESTIONS, SHOW_PLACE } from './info-texts';
 import type { InfoPlace } from './info';
+import { Heard } from './sound';
 
 export interface QuestionActions {
   status(): Status;
@@ -41,14 +42,18 @@ export function openQuestion(engine: Engine, place: InfoPlace, actions: Question
     );
   } else if (facts.question === Question.militaryNotice) {
     const { base, x, y, width, height } = facts;
-    const look = button('ghost', SHOW_PLACE, '', () => {
+    const close = (): void => {
+      if (base !== MilitaryBase.noSite) place.play([Heard.zone]);
       answer(true);
+    };
+    const look = button('ghost', SHOW_PLACE, '', () => {
+      close();
       place.look(x + Math.floor(width / 2), y + Math.floor(height / 2));
     });
     ask(
       QUESTIONS.result,
       [text(QUESTIONS.bases[base] ?? QUESTIONS.bases[MilitaryBase.noSite]!), element('p', 'note', QUESTIONS.stoppedNotice)],
-      [...(x >= 0 ? [look] : []), button('primary', QUESTIONS.close, '', () => answer(true))],
+      [...(x >= 0 ? [look] : []), button('primary', QUESTIONS.close, '', close)],
     );
   } else if (facts.question === Question.end) {
     ask(

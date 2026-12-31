@@ -2,6 +2,9 @@
 import { button, element, money } from './dom';
 import { CANCEL } from './info-texts';
 
+/** How much of the next button shows beside the chosen one. */
+const NEXT_CHIP = 36;
+
 /** Income with a plus, spending with a minus. */
 export const signed = (value: number): string => (value > 0 ? `+${money(value)}` : money(value));
 
@@ -22,6 +25,39 @@ export function sums(labels: string[]): { body: HTMLElement; labels: HTMLElement
     return [name, value] as const;
   });
   return { body, labels: cells.map(([name]) => name), values: cells.map(([, value]) => value) };
+}
+
+/** One choice of many: groups of buttons side by side, which a finger can move. The names must differ. */
+export function chips<Value extends string | number>(label: string, groups: (readonly (readonly [Value, string])[])[], chosen: Value, pick: (value: Value) => void): HTMLElement {
+  const row = element('div', 'chips');
+  row.setAttribute('role', 'radiogroup');
+  row.setAttribute('aria-label', label);
+  const all = new Map<Value, HTMLElement>();
+  const choose = (value: Value): void => {
+    all.forEach((part, own) => part.setAttribute('aria-checked', String(own === value)));
+    // the whole button, and a part of the next one
+    const [part, box] = [all.get(value)!.getBoundingClientRect(), row.getBoundingClientRect()];
+    const over = Math.max(0, part.right + NEXT_CHIP - box.right) || Math.min(0, part.left - NEXT_CHIP - box.left);
+    if (over) row.scrollBy({ left: over, behavior: 'smooth' });
+  };
+  for (const group of groups) {
+    const box = element('div', 'segments');
+    for (const [value, name] of group) {
+      const part = button('', `<b>${name}</b>`, '', () => {
+        choose(value);
+        pick(value);
+      });
+      part.setAttribute('role', 'radio');
+      part.dataset.value = String(value);
+      all.set(value, part);
+      box.append(part);
+    }
+    row.append(box);
+  }
+  choose(chosen);
+  // it is in the page a moment later
+  requestAnimationFrame(() => row.isConnected && choose(chosen));
+  return row;
 }
 
 /** The second step of something that cannot be taken back: what it does, and the button that does it. */

@@ -1,26 +1,31 @@
 // The info sheet: a list of pages, each in the same sheet with an arrow back.
 //
 // To add a page, write a file that exports an `InfoPage`, and put it into
-// `INFO_PAGES` below in the place of `notYet(...)`. docs/web-port/stage4.md
+// `INFO_PAGES` below. docs/web-port/stage4.md
 // explains it.
 import { budgetPage } from './budget';
+import { mapsPage } from './datamaps';
 import { disastersPage } from './disasters';
 import { button, element } from './dom';
 import type { Engine, Place, Status } from './engine';
 import { bondsPage, ordinancesPage } from './finance';
+import { graphsPage } from './graphs';
 import { icon, type IconName } from './icons';
-import { ADVICE, INFO_TITLES, NOT_YET, WANTED } from './info-texts';
+import { ADVICE, INFO_TITLES, WANTED } from './info-texts';
 import { newsPage, type News } from './news';
+import { industriesPage, neighborsPage, populationPage } from './statistics';
 import { INFO, type Interface, type SheetOptions } from './ui';
 
 /** The sheet of a question of the city. */
 export const QUESTION_KEY = 'question';
 
-export interface PageOptions extends Pick<SheetOptions, 'foot'> {
+export interface PageOptions extends Pick<SheetOptions, 'foot' | 'beside'> {
   /** Where the arrow goes, if not to the page before. */
   back?: () => void;
   /** Called each month while the page shows. Change the texts in their places: a new button loses the finger on it. */
   refresh?: () => void;
+  /** Called in each frame while the page shows. */
+  tick?: () => void;
 }
 
 /** What a page can use. */
@@ -39,6 +44,12 @@ export interface InfoPlace {
   look(x: number, y: number): void;
   /** The tile in the middle of the screen. */
   center(): Place;
+  /** What the map shows, in large pixels of the city: the middle and the size. */
+  view(): { x: number; y: number; width: number; height: number };
+  /** Move the map to a tile and leave the sheet open. */
+  move(x: number, y: number): void;
+  /** Play sounds that the player causes. */
+  play(sounds: readonly number[]): void;
   close(): void;
 }
 
@@ -49,30 +60,24 @@ export interface InfoPage {
   open(place: InfoPlace): void;
 }
 
-const notYet = (id: InfoPage['id'], picture: IconName): InfoPage => ({
-  id,
-  title: INFO_TITLES[id],
-  icon: picture,
-  open: (place) => place.show(INFO_TITLES[id], element('p', 'note', NOT_YET)),
-});
-
 export const INFO_PAGES: InfoPage[] = [
   budgetPage,
   ordinancesPage,
   bondsPage,
-  notYet('graphs', 'graph'),
-  notYet('maps', 'map'),
-  notYet('population', 'people'),
-  notYet('industries', 'factory'),
-  notYet('neighbors', 'globe'),
+  graphsPage,
+  mapsPage,
+  populationPage,
+  industriesPage,
+  neighborsPage,
   disastersPage,
   newsPage,
 ];
 
-export type InfoTools = Pick<InfoPlace, 'engine' | 'news' | 'status' | 'changed' | 'look' | 'center'>;
+export type InfoTools = Pick<InfoPlace, 'engine' | 'news' | 'status' | 'changed' | 'look' | 'center' | 'view' | 'move' | 'play'>;
 
 export class Info {
   private refresh: (() => void) | undefined;
+  private follow: (() => void) | undefined;
 
   constructor(
     private readonly ui: Interface,
@@ -93,7 +98,7 @@ export class Info {
       }),
     );
     body.append(grid);
-    this.refresh = undefined;
+    this.refresh = this.follow = undefined;
     this.ui.openSheet(INFO, INFO, body, { roomy: true });
   }
 
@@ -102,9 +107,10 @@ export class Info {
     const { ui } = this;
     return {
       ...this.tools,
-      show: (title, body, { back = before, foot, refresh } = {}) => {
-        ui.openSheet(asks ? QUESTION_KEY : INFO, title, body, { back, foot, fixed: asks, roomy: true });
+      show: (title, body, { back = before, foot, beside, refresh, tick } = {}) => {
+        ui.openSheet(asks ? QUESTION_KEY : INFO, title, body, { back, foot, fixed: asks, roomy: !beside, beside });
         this.refresh = refresh;
+        this.follow = tick;
       },
       go: (id, back) => INFO_PAGES.find((page) => page.id === id)!.open(this.place(asks, back)),
       say: (text) => ui.toast(text),
@@ -112,7 +118,21 @@ export class Info {
     };
   }
 
+  /** Open a page at once. Its arrow goes to the list. */
+  page(id: InfoPage['id']): void {
+    this.place(false).go(id, () => this.open());
+  }
+
+  private get shown(): boolean {
+    return this.ui.sheetOpen === INFO || this.ui.sheetOpen === QUESTION_KEY;
+  }
+
   month(): void {
-    if (this.ui.sheetOpen === INFO || this.ui.sheetOpen === QUESTION_KEY) this.refresh?.();
+    if (this.shown) this.refresh?.();
+  }
+
+  /** Runs in each frame. */
+  tick(): void {
+    if (this.shown) this.follow?.();
   }
 }

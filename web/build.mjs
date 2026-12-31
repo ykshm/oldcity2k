@@ -1,5 +1,5 @@
 // Makes web/dist: the pages, the scripts, the WebAssembly module, the test city,
-// the packed graphics, and the license files. `npm run build` checks the types first.
+// the packed graphics, the sounds, and the license files. `npm run build` checks the types first.
 import { build } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -10,9 +10,23 @@ const WEB = dirname(fileURLToPath(import.meta.url));
 const ROOT = dirname(WEB);
 const DIST = join(WEB, 'dist');
 const GRAPHICS = join(ROOT, 'packs/standalone-graphics/graphics');
+const AUDIO = join(ROOT, 'packs/standalone-audio');
+/** The samples in a second of the sounds in web/dist. They have one channel. */
+const SOUND_RATE = 22050;
+/** The fire and the siren repeat without a gap, so their end goes over into their start. */
+const LOOPED_SOUNDS = ['507.wav', '520.wav'];
 const TARGET = 'wasm32-unknown-unknown';
 // Cloudflare Pages takes no larger file
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+/** The origin of the sounds, without the entries of the music, which is not in web/dist. */
+function writeSoundOrigins() {
+  const { version, approved_on, assets, documented_sources, release_license } = JSON.parse(readFileSync(join(AUDIO, 'provenance.json'), 'utf8'));
+  const sounds = assets.filter(({ file }) => file.startsWith('sound/'));
+  const used = new Set(sounds.flatMap(({ documented_sources = [] }) => documented_sources));
+  const kept = { version, approved_on, assets: sounds, documented_sources: documented_sources.filter(({ key }) => used.has(key)), release_license };
+  writeFileSync(join(DIST, 'licenses/provenance.json'), `${JSON.stringify(kept, null, 2)}\n`);
+}
 
 function buildModule() {
   const cargo = spawnSync('cargo', ['build', '--release', '--locked', '--lib', '--package', 'sc2k_web', '--target', TARGET], {
@@ -56,6 +70,88 @@ function pack(output, folders, files = []) {
   console.log(`${output}: ${names.length} files`);
 }
 
+/** The chunks of a WAV file, by name. */
+function chunks(bytes) {
+  const found = {};
+  for (let at = 12; at + 8 <= bytes.length; ) {
+    const size = bytes.readUInt32LE(at + 4);
+    found[bytes.toString('latin1', at, at + 4)] = bytes.subarray(at + 8, at + 8 + size);
+    at += 8 + size + (size % 2);
+  }
+  return found;
+}
+
+/** One output sample for each `from / to` input samples, through a low pass (a sinc
+ * with a Blackman window), so that the high tones do not come back as false ones. */
+function resample(input, from, to, looped) {
+  const LOBES = 24;
+  const step = from / to;
+  // a little below half of the new rate, where the filter must be closed
+  const cutoff = (0.92 * Math.min(1, to / from)) / 2;
+  const half = LOBES / (2 * cutoff);
+  const output = new Float64Array(Math.round(input.length / step));
+
+  for (let at = 0; at < output.length; at++) {
+    const middle = at * step;
+    let [sum, weights] = [0, 0];
+    for (let near = Math.ceil(middle - half); near <= middle + half; near++) {
+      const away = near - middle;
+      const angle = 2 * Math.PI * cutoff * away;
+      const turn = (Math.PI * away) / half;
+      const weight = (away === 0 ? 1 : Math.sin(angle) / angle) * (0.42 + 0.5 * Math.cos(turn) + 0.08 * Math.cos(2 * turn));
+      const place = looped ? (near + input.length) % input.length : near;
+      sum += (input[place] ?? 0) * weight;
+      weights += weight;
+    }
+    output[at] = sum / weights;
+  }
+  return output;
+}
+
+/** One channel, SOUND_RATE and 16 bits. A file that is not above this stays as it is. */
+function convertSound(name) {
+  const bytes = readFileSync(join(AUDIO, 'sound', name));
+  const { 'fmt ': format, data } = chunks(bytes);
+  const [kind, channels, rate, bits] = [format.readUInt16LE(0), format.readUInt16LE(2), format.readUInt32LE(4), format.readUInt16LE(14)];
+  if (kind !== 1 || bits !== 16) throw new Error(`${name}: only PCM with 16 bits is known`);
+  if (channels === 1 && rate <= SOUND_RATE) return bytes;
+
+  const input = Float64Array.from({ length: Math.floor(data.length / 2 / channels) }, (_, at) => {
+    let sum = 0;
+    for (let channel = 0; channel < channels; channel++) sum += data.readInt16LE((at * channels + channel) * 2);
+    return sum / channels;
+  });
+  const to = Math.min(rate, SOUND_RATE);
+  const samples = to === rate ? input : resample(input, rate, to, LOOPED_SOUNDS.includes(name));
+  const output = Buffer.alloc(44 + samples.length * 2);
+  output.write('RIFF', 0, 'latin1');
+  output.writeUInt32LE(output.length - 8, 4);
+  output.write('WAVEfmt ', 8, 'latin1');
+  output.writeUInt32LE(16, 16);
+  output.writeUInt16LE(1, 20);
+  output.writeUInt16LE(1, 22);
+  output.writeUInt32LE(to, 24);
+  output.writeUInt32LE(to * 2, 28);
+  output.writeUInt16LE(2, 32);
+  output.writeUInt16LE(16, 34);
+  output.write('data', 36, 'latin1');
+  output.writeUInt32LE(samples.length * 2, 40);
+  samples.forEach((sample, at) => output.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(sample))), 44 + at * 2));
+  return output;
+}
+
+function convertSounds() {
+  mkdirSync(join(DIST, 'sounds'));
+  const names = readdirSync(join(AUDIO, 'sound')).filter((name) => name.endsWith('.wav'));
+  let total = 0;
+  for (const name of names) {
+    const bytes = convertSound(name);
+    writeFileSync(join(DIST, 'sounds', name), bytes);
+    total += bytes.length;
+  }
+  console.log(`sounds: ${names.length} files, ${total} bytes`);
+}
+
 rmSync(DIST, { recursive: true, force: true });
 mkdirSync(join(DIST, 'licenses'), { recursive: true });
 buildModule();
@@ -78,10 +174,12 @@ cpSync(join(WEB, 'src/fonts/PixelMplus-LICENSE.txt'), join(DIST, 'licenses/Pixel
 pack('graphics.bin', ['masters', 'semantics'], ['pack.json', 'palette.png']);
 // no code reads these yet: animation frames, lightmaps, and interface images
 pack('graphics-extra.bin', ['animation', 'lights', 'ui']);
+convertSounds();
 cpSync(join(ROOT, 'LICENSE'), join(DIST, 'licenses/LICENSE.txt'));
 // as .txt, so that every browser shows it
 cpSync(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(DIST, 'licenses/THIRD_PARTY_NOTICES.txt'));
 cpSync(join(GRAPHICS, 'LICENSE-STATUS.txt'), join(DIST, 'licenses/graphics.txt'));
+writeSoundOrigins();
 cpSync(join(ROOT, 'game/assets/licenses/CC-BY-4.0.txt'), join(DIST, 'licenses/CC-BY-4.0.txt'));
 
 for (const name of readdirSync(DIST, { recursive: true })) {

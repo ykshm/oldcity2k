@@ -186,3 +186,20 @@ PixelMplus12 (version 2013.0602), not the original fonts.
 - Changes: outlines moved onto a grid of exactly 12 dots, character set
   reduced, two glyph substitutions, converted to WOFF2. The modified files and
   the scripts that made them come from https://github.com/ykshm/oldcity
+
+## Sound effects of the web version
+
+Added in this derived repository. The build of `web/` converts the 30 sound
+effects of `packs/standalone-audio/sound` and puts them into `web/dist/sounds`.
+The converted files are modified versions, not the original recordings.
+
+- Attribution: Reticulating Splines assets — Daniel Gimmer (Realm667), CC BY 4.0
+  (`game/assets/licenses/CC-BY-4.0.txt`). Recordings documented as CC0 or
+  public domain keep their existing terms and credits.
+  `packs/standalone-audio/provenance.json` lists the terms and the source of each file.
+- Source: https://github.com/Realm667/Reticulating-Splines
+- Changes: mixed to one channel, resampled to 22,050 Hz (16 bit). Nothing else.
+  The SHA-256 values in the provenance file are those of the original files.
+- The web build carries a copy of the provenance file that holds only the
+  entries of the sound effects (`licenses/provenance.json`).
+- The web version contains no music and no sound font.
