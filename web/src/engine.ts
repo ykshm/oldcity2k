@@ -86,6 +86,13 @@ interface Exports extends WebAssembly.Exports {
   rs_tile_corners(x: number, y: number): number;
   rs_export_open(view: number): number;
   rs_export_rows(top: number, rows: number): number;
+  rs_land_open(): number;
+  rs_land_close(keep: number): number;
+  rs_land_facts(): number;
+  rs_land_tools(): number;
+  rs_land_edit(build: number, ...edit: LandArguments): number;
+  rs_hide(parts: number): void;
+  rs_connections(): number;
 }
 
 // x0, y0, x1, y1, bridge, connection, underground, stairs
@@ -490,6 +497,56 @@ export interface Area {
   width: number;
   height: number;
 }
+
+// docs/web-port/stage6-rust.md explains the terrain editor, the hidden parts and the connections
+
+/** The tools of the terrain editor, by their number. */
+export const LandTool = {
+  raise: 2,
+  lower: 3,
+  stretch: 5,
+  level: 1,
+  raiseSea: 6,
+  lowerSea: 7,
+  water: 13,
+  stream: 14,
+  trees: 12,
+  forest: 15,
+} as const;
+/** How the player selects tiles for them, beside those of `Shape`. */
+export const WHOLE_MAP = 3;
+
+// the order of landscape::list in native/web/src/landscape.rs
+const LAND_TOOL = ['tool', 'shape', 'brush', 'widestBrush', 'mostLevels', 'hasDensity'] as const;
+/** `brush` is the first width of the brush, or 0 for a tool without one. */
+export type LandToolFacts = Record<(typeof LAND_TOOL)[number], number>;
+
+/** What a tool of the terrain editor reads beside its places. */
+export interface LandOptions {
+  /** The width of a brush that goes from the start to the finish, or 0 for the rectangle between them. */
+  brush?: number;
+  round?: boolean;
+  /** How far a stretch moves the ground: -31 to 31. */
+  levels?: number;
+  /** How dense a forest gets, in percent: 50 to 150. */
+  density?: number;
+}
+export interface LandPlan extends Plan {
+  /** The sea level after the edit. */
+  seaLevel: number;
+  /** How far a stretch moves the ground, which can be less than it was asked. */
+  levels: number;
+}
+type LandArguments = [number, number, number, number, number, number, number, number, number];
+
+/** The parts of the ground that `hide` takes away. With `zonedBuildings` a building in a zone shows the zone. */
+export const HIDE = { buildings: 1, networks: 2, water: 4, trees: 8, zonedBuildings: 16 } as const;
+
+// the order of rs_connections
+const CONNECTION = ['x', 'y', 'left', 'top', 'side', 'name', 'digit'] as const;
+/** A sign at a connection to a neighbor city. `left` and `top` are as those of `Sign`, and `side`
+ * and `name` as those of `neighbors()`. The original writes the name and then `digit`. */
+export type ConnectionSign = Record<(typeof CONNECTION)[number], number>;
 
 export class Engine {
   private readonly wasm: Exports;
@@ -963,8 +1020,7 @@ export class Engine {
     return this.pixels(width, rows);
   }
 
-  private readPlan(): Plan {
-    const values = this.numbers();
+  private readPlan(values = this.numbers()): Plan {
     const plan = named(PLAN, values);
     const sounds = PLAN.length + plan.optionCount * 2;
     const rows = new Int32Array(this.wasm.memory.buffer, this.wasm.rs_tiles_ptr(), this.wasm.rs_tiles_len() * 5);
@@ -980,6 +1036,60 @@ export class Engine {
         return { x: x!, y: y!, mark: mark!, reason: reason!, value: value! };
       }),
     };
+  }
+
+  /** Open the terrain of `makeTerrain` in the terrain editor. All views close, and the open city
+   * waits. The map functions then read the terrain: `status`, the views, `turn`, `query` and `undo`.
+   * `advance`, `setSpeed`, `plan`, `build`, `startDisaster`, the saves and `makeTerrain` throw. */
+  openTerrainEditor(): void {
+    this.call(() => this.wasm.rs_land_open());
+  }
+
+  /** Close the terrain editor. All views close, and the city that waited is open again. With `keep`
+   * the terrain has the edits, for `terrainPicture`, `foundCity` and the next `openTerrainEditor`. */
+  closeTerrainEditor(keep: boolean): void {
+    this.call(() => this.wasm.rs_land_close(Number(keep)));
+  }
+
+  /** The numbers of `makeTerrain` for the terrain with its edits, in the editor and after it. */
+  terrainFacts(): TerrainFacts {
+    this.call(() => this.wasm.rs_land_facts());
+    return named(TERRAIN, this.numbers());
+  }
+
+  /** The tools of the terrain editor, in the order of the Godot version. */
+  landTools(): LandToolFacts[] {
+    this.call(() => this.wasm.rs_land_tools());
+    return records(LAND_TOOL, this.numbers());
+  }
+
+  /** What a tool of the terrain editor would do. The terrain stays as it is. */
+  planLand(tool: number, start: Place, finish: Place, options: LandOptions = {}): LandPlan {
+    return this.landEdit(0, tool, start, finish, options);
+  }
+
+  /** Make the edit of `planLand`, which it repeats exactly. A plan that is not ready changes nothing. */
+  buildLand(tool: number, start: Place, finish: Place, options: LandOptions = {}): LandPlan {
+    return this.landEdit(1, tool, start, finish, options);
+  }
+
+  private landEdit(build: number, tool: number, start: Place, finish: Place, { brush = 0, round = true, levels = 1, density = 100 }: LandOptions): LandPlan {
+    this.call(() => this.wasm.rs_land_edit(build, tool, start.x, start.y, finish.x, finish.y, brush, Number(round), levels, density));
+    const [seaLevel, moved, ...values] = this.numbers();
+    return { ...this.readPlan(values), seaLevel: seaLevel!, levels: moved! };
+  }
+
+  /** Hide parts of the ground: a sum of `HIDE`, or 0 to show all. It stays so in views that open
+   * later, for other cities and after a turn. The next `syncView` of an open view gives the regions
+   * to paint again. The underground view hides nothing. */
+  hide(parts: number): void {
+    this.wasm.rs_hide(parts);
+  }
+
+  /** The signs at the connections to the neighbor cities, from the back of the map to the front. A view must be open. */
+  connections(): ConnectionSign[] {
+    this.call(() => this.wasm.rs_connections());
+    return records(CONNECTION, this.numbers());
   }
 
   // read the buffer after the call: growth of the memory detaches old views

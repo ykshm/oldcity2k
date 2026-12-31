@@ -33,6 +33,10 @@ path = "src/bin/manage_city.rs"
 name = "turn_city"
 path = "src/bin/turn_city.rs"
 
+[[bin]]
+name = "land_city"
+path = "src/bin/land_city.rs"
+
 [dependencies]
 sc2k_formats = { path = "../core/formats" }
 sc2k_assets = { path = "../core/assets" }

@@ -391,7 +391,7 @@ impl Request {
 }
 
 /// The tiles along the longer remaining axis at each step.
-fn line(start: Vec2i, finish: Vec2i) -> Vec<Vec2i> {
+pub(crate) fn line(start: Vec2i, finish: Vec2i) -> Vec<Vec2i> {
     let mut points = vec![start];
     let mut at = start;
 

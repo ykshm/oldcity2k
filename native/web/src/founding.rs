@@ -3,10 +3,12 @@
 
 use crate::events::Kind;
 use crate::game::Game;
+use crate::landscape;
 use crate::painter::{Painter, Use};
 use sc2k_game::session::{Session, city_from_document};
 use sc2k_sim::formats::document::Document;
 use sc2k_sim::formats::sc2::ORIGINAL_EDGE;
+use sc2k_sim::sim::city::CHUNK_IDS;
 use sc2k_sim::sim::ids::sc2misc_layout as misc;
 use sc2k_sim::sim::new_city::setup::{self, Founding};
 use sc2k_sim::sim::new_city::{Generated, Options, Preview, preview};
@@ -40,6 +42,13 @@ pub struct Draft {
     /// The random states after the terrain.
     process: i64,
     game: i64,
+    edited: Option<Edited>,
+}
+
+/// The terrain that the player changed, and the random state after the edits.
+struct Edited {
+    document: Document,
+    process: i64,
 }
 
 impl Draft {
@@ -69,11 +78,66 @@ impl Draft {
             seed,
             process,
             game,
+            edited: None,
         })
+    }
+
+    /// The terrain with the edits of the player.
+    fn shown(&self) -> &Document {
+        self.edited.as_ref().map_or(&self.document, |edited| &edited.document)
+    }
+
+    /// The terrain in the editor. The Godot version founds the city before it
+    /// opens its editor, so the edits draw their random numbers after the founding.
+    pub fn edit(&self) -> Result<Game, String> {
+        let process = match &self.edited {
+            Some(edited) => edited.process,
+            None => {
+                self.founded(&Founding {
+                    difficulty: 1,
+                    starting_year: setup::STARTING_YEARS[0],
+                    ..Founding::default()
+                })?
+                .1
+            }
+        };
+        let mut session = Session::from_document(self.shown().clone(), PathBuf::new(), 0);
+        session.randoms.random.state = process;
+
+        Ok(Game::new(session))
+    }
+
+    /// Keep the terrain of the editor for `picture`, `found` and the next `edit`.
+    pub fn keep(&mut self, editor: &mut Game) {
+        editor.session.sync_document();
+        self.edited = Some(Edited {
+            document: editor.session.document.clone(),
+            process: editor.session.randoms.random.state,
+        });
+    }
+
+    /// The city on the terrain without edits, and the random states after the founding.
+    fn founded(&self, founding: &Founding) -> Result<(Document, i64, i64), String> {
+        let mut process = SimRandom::new(self.process);
+        let mut library = GameLcgRandom::new(self.game);
+        let founded = setup::create(&self.document, founding, &mut process, Some(&mut library))?;
+
+        Ok((founded.document, process.state, library.state))
+    }
+
+    /// Whether the generator made an ocean, and a river.
+    pub fn waters(&self) -> [bool; 2] {
+        [self.generated.has_ocean, self.generated.has_river]
     }
 
     /// The numbers of `Engine.makeTerrain` in `web/src/engine.ts`.
     pub fn numbers(&self) -> Vec<f64> {
+        if let Some(edited) = &self.edited {
+            let [ocean, river] = self.waters();
+
+            return landscape::facts(&city_from_document(&edited.document), ocean, river);
+        }
+
         let Generated {
             has_ocean,
             has_river,
@@ -96,7 +160,7 @@ impl Draft {
 
     /// The RGBA pixels of the whole terrain in graphics size `view`, its width and its height.
     pub fn picture(&self, art: &CityArt, view: usize) -> Result<(Vec<u8>, i32, i32), String> {
-        let mut painter = Painter::new(&city_from_document(&self.document), art, view, Use::Screen)?;
+        let mut painter = Painter::new(&city_from_document(self.shown()), art, view, Use::Screen)?;
         let (width, height) = (painter.width, painter.height);
         let mut pixels = Vec::with_capacity((width * height * 4) as usize);
 
@@ -125,14 +189,17 @@ impl Draft {
             newspaper_session: papers,
             island: false,
         };
-        let mut process = SimRandom::new(self.process);
-        let mut library = GameLcgRandom::new(self.game);
-        let founded = setup::create(&self.document, &founding, &mut process, Some(&mut library))?;
+        let (mut document, mut process, library) = self.founded(&founding)?;
+
+        if let Some(edited) = &self.edited {
+            put_edits(&mut document, &self.document, &edited.document);
+            process = edited.process;
+        }
 
         // the generators go on from the founding, as in the Godot version
-        let mut session = Session::from_document(founded.document, PathBuf::new(), 0);
+        let mut session = Session::from_document(document, PathBuf::new(), 0);
         session.city = city_from_document(&session.document);
-        session.randoms = Randoms::new(process.state, draw(self.seed, 3) & 0xffff | 1, library.state);
+        session.randoms = Randoms::new(process, draw(self.seed, 3) & 0xffff | 1, library);
         session.with_engine(|engine| engine.initialize_loaded_city());
 
         let mut game = Game::new(session);
@@ -140,6 +207,37 @@ impl Draft {
         game.events.push(Kind::Newspaper, 0, vec![FIRST_PAPER]);
 
         Ok(game)
+    }
+}
+
+/// Put what the editor changed in a founded city. Of the general data it
+/// changes single words, such as the sea level and the counts of the tiles, and
+/// the founding sets others.
+fn put_edits(founded: &mut Document, before: &Document, after: &Document) {
+    for id in CHUNK_IDS {
+        let (old, new) = (before.payload(id), after.payload(id));
+
+        if old == new {
+            continue;
+        }
+
+        if let Some(chunk) = founded.find_mut(id) {
+            let mut data = new.to_vec();
+
+            if id == "MISC" {
+                data.clone_from(&chunk.decoded);
+
+                for at in (0..data.len()).step_by(misc::WORD_SIZE as usize) {
+                    let word = at..at + misc::WORD_SIZE as usize;
+
+                    if old[word.clone()] != new[word.clone()] {
+                        data[word.clone()].copy_from_slice(&new[word]);
+                    }
+                }
+            }
+
+            chunk.set_decoded(data);
+        }
     }
 }
 

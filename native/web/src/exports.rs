@@ -6,11 +6,14 @@
 //!
 //! The module has one thread, so its state is thread-local.
 
+use crate::connections;
 use crate::data_map;
+use crate::filter::Filter;
 use crate::finance::{self, Rates};
 use crate::founding::{Draft, Terrain};
 use crate::game::Game;
 use crate::graphics::{self, Animations, Masters};
+use crate::landscape;
 use crate::names;
 use crate::painter::{Painter, Use};
 use crate::save;
@@ -38,6 +41,10 @@ struct State {
     /// The screens show the pipes, subways and tunnels instead of the ground.
     underground: bool,
     export: Option<Painter>,
+    /// The terrain editor is open. `game` then is the terrain of `draft`.
+    editor: Option<Editor>,
+    /// What does not show on the ground.
+    filter: Filter,
     /// The results that the page reads after a call.
     pixels: Vec<u8>,
     file: Vec<u8>,
@@ -45,6 +52,12 @@ struct State {
     regions: Vec<[i32; 2]>,
     numbers: Vec<f64>,
     tiles: Vec<[i32; 5]>,
+}
+
+/// What waits while the terrain editor is open.
+struct Editor {
+    game: Option<Game>,
+    underground: bool,
 }
 
 thread_local! {
@@ -55,6 +68,16 @@ thread_local! {
 impl State {
     fn game(&mut self) -> Result<&mut Game, String> {
         self.game.as_mut().ok_or_else(|| "No city is open".into())
+    }
+
+    /// The open city, but not the terrain of the editor: it has no clock, takes
+    /// no buildings, and is no city to save.
+    fn city(&mut self) -> Result<&mut Game, String> {
+        if self.editor.is_some() {
+            return Err("The terrain editor is open".into());
+        }
+
+        self.game()
     }
 
     fn screen(&mut self, view: usize) -> Result<&mut Screen, String> {
@@ -71,6 +94,21 @@ impl State {
         self.game = Some(game);
         self.screens = Default::default();
         self.export = None;
+
+        if let Some(editor) = self.editor.take() {
+            self.underground = editor.underground;
+        }
+    }
+
+    /// Go back to the city that was open before the terrain editor. This closes
+    /// all screens.
+    fn leave_editor(&mut self) {
+        if let Some(editor) = self.editor.take() {
+            self.game = editor.game;
+            self.underground = editor.underground;
+            self.screens = Default::default();
+            self.export = None;
+        }
     }
 
     fn show(&mut self, plan: &Plan) {
@@ -249,7 +287,7 @@ pub unsafe extern "C" fn rs_city_summary(ptr: *const u8, len: usize) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_city_save() -> i32 {
     run(|state| {
-        state.file = state.game()?.save()?;
+        state.file = state.city()?.save()?;
 
         Ok(())
     })
@@ -261,7 +299,7 @@ pub extern "C" fn rs_city_save() -> i32 {
 pub extern "C" fn rs_state_save() -> i32 {
     run(|state| {
         let city = std::mem::take(&mut state.file);
-        state.file = state.game()?.save_state(&city);
+        state.file = state.city()?.save_state(&city);
 
         Ok(())
     })
@@ -282,13 +320,13 @@ pub extern "C" fn rs_file_len() -> usize {
 pub extern "C" fn rs_advance(delta_msec: f64, now_msec: f64) -> i32 {
     sc2k_sim::sim::clock::set_now_usec((now_msec * 1000.0) as u64);
 
-    run(|state| state.game()?.advance(delta_msec, now_msec))
+    run(|state| state.city()?.advance(delta_msec, now_msec))
 }
 
 /// 1 pauses; 2 Turtle, 3 Llama, 4 Cheetah, 5 African Swallow.
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_set_speed(speed: i32) -> i32 {
-    run(|state| state.game()?.set_speed(i64::from(speed)))
+    run(|state| state.city()?.set_speed(i64::from(speed)))
 }
 
 /// Answer the question that stops the clock.
@@ -502,7 +540,7 @@ pub extern "C" fn rs_emergency() -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_disaster_start(disaster: i32, x: i32, y: i32) -> i32 {
     run(|state| {
-        let started = state.game()?.start_disaster(disaster.into(), Vec2i::new(x.into(), y.into()))?;
+        let started = state.city()?.start_disaster(disaster.into(), Vec2i::new(x.into(), y.into()))?;
         state.numbers = vec![f64::from(u8::from(started))];
 
         Ok(())
@@ -562,6 +600,10 @@ pub extern "C" fn rs_new_terrain(ocean: i32, river: i32, hills: i32, water: i32,
             water: water.into(),
             trees: trees.into(),
         };
+        if state.editor.is_some() {
+            return Err("The terrain editor is open".into());
+        }
+
         let draft = Draft::new(terrain, seed as u64)?;
         state.numbers = draft.numbers();
         state.draft = Some(draft);
@@ -605,7 +647,15 @@ pub unsafe extern "C" fn rs_new_found(
     let [name, mayor] = names.map(String::from_utf8_lossy);
 
     run(|state| {
-        let draft = state.draft.as_ref().ok_or("No terrain is made")?;
+        let draft = state.draft.as_mut().ok_or("No terrain is made")?;
+
+        // the editor stays open when the city cannot start
+        if state.editor.is_some()
+            && let Some(terrain) = &mut state.game
+        {
+            draft.keep(terrain);
+        }
+
         let game = draft.found(difficulty.into(), year.into(), &name, &mayor)?;
         state.enter(game);
         state.draft = None;
@@ -617,7 +667,10 @@ pub unsafe extern "C" fn rs_new_found(
 /// Forget the terrain of `rs_new_terrain`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_new_cancel() {
-    STATE.with_borrow_mut(|state| state.draft = None);
+    STATE.with_borrow_mut(|state| {
+        state.leave_editor();
+        state.draft = None;
+    });
 }
 
 /// Put the status of the city in the numbers.
@@ -686,7 +739,7 @@ pub extern "C" fn rs_plan(
     let request = request(tool, [x0, y0], [x1, y1], [bridge, connection], [underground, stairs]);
 
     run(|state| {
-        let plan = state.game()?.plan(&request)?;
+        let plan = state.city()?.plan(&request)?;
         state.show(&plan);
 
         Ok(())
@@ -710,7 +763,7 @@ pub extern "C" fn rs_build(
     let request = request(tool, [x0, y0], [x1, y1], [bridge, connection], [underground, stairs]);
 
     run(|state| {
-        let plan = state.game()?.build(&request)?;
+        let plan = state.city()?.build(&request)?;
         state.show(&plan);
 
         Ok(())
@@ -980,6 +1033,12 @@ pub extern "C" fn rs_view_open(view: usize) -> i32 {
         let art = state.art.as_ref().ok_or("No graphics are loaded")?;
         let mut screen = Screen::new(&game.session.city, art, view, state.underground)?;
         screen.animate(state.animations.clone());
+
+        if !state.filter.shows_all() {
+            screen.hide(state.filter);
+            screen.show(&game.session.city, art, state.underground)?;
+        }
+
         state.screens[view] = Some(screen);
 
         Ok(())
@@ -1002,6 +1061,10 @@ pub extern "C" fn rs_view_close(view: usize) {
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_underground(underground: i32) -> i32 {
     run(|state| {
+        if state.editor.is_some() {
+            return Err("The terrain editor is open".into());
+        }
+
         state.underground = underground != 0;
 
         for screen in state.screens.iter_mut().flatten() {
@@ -1152,6 +1215,162 @@ pub extern "C" fn rs_export_rows(top: i32, rows: i32) -> i32 {
         let export = state.export.as_mut().ok_or("No export is open")?;
         state.pixels = Vec::new();
         state.pixels = export.rows(top, rows)?;
+
+        Ok(())
+    })
+}
+
+/// Open the terrain of `rs_new_terrain` in the terrain editor. The open city
+/// waits, and all screens close. The functions of the map then read the terrain.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_land_open() -> i32 {
+    run(|state| {
+        if state.editor.is_some() {
+            return Err("The terrain editor is open".into());
+        }
+
+        let terrain = state.draft.as_ref().ok_or("No terrain is made")?.edit()?;
+        let editor = Editor {
+            game: state.game.take(),
+            underground: std::mem::take(&mut state.underground),
+        };
+        state.enter(terrain);
+        state.editor = Some(editor);
+
+        Ok(())
+    })
+}
+
+/// Close the terrain editor, and go back to the city that was open. With `keep`
+/// 1 the terrain of `rs_new_terrain` gets the edits; with 0 they are lost.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_land_close(keep: i32) -> i32 {
+    run(|state| {
+        if state.editor.is_none() {
+            return Err("The terrain editor is not open".into());
+        }
+
+        if keep != 0
+            && let (Some(draft), Some(terrain)) = (&mut state.draft, &mut state.game)
+        {
+            draft.keep(terrain);
+        }
+
+        state.leave_editor();
+
+        Ok(())
+    })
+}
+
+/// Put the numbers of `rs_new_terrain` for the terrain as it is now, with the
+/// edits, in the numbers.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_land_facts() -> i32 {
+    run(|state| {
+        let draft = state.draft.as_ref().ok_or("No terrain is made")?;
+        state.numbers = match (&state.editor, &state.game) {
+            (Some(_), Some(terrain)) => {
+                let [ocean, river] = draft.waters();
+
+                landscape::facts(&terrain.session.city, ocean, river)
+            }
+            _ => draft.numbers(),
+        };
+
+        Ok(())
+    })
+}
+
+/// The tools of the terrain editor: `landscape::TOOL_VALUES` numbers for each.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_land_tools() -> i32 {
+    run(|state| {
+        state.numbers = landscape::list().concat();
+
+        Ok(())
+    })
+}
+
+/// What a tool of the terrain editor would do, or with `build` 1 do it.
+/// `landscape::Request` explains the arguments. The numbers are the sea level,
+/// the levels of a stretch, and those of `rs_plan`; `rs_tiles_ptr` gives the tiles.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn rs_land_edit(
+    build: i32,
+    tool: i32,
+    x0: i32,
+    y0: i32,
+    x1: i32,
+    y1: i32,
+    brush: i32,
+    round: i32,
+    levels: i32,
+    density: i32,
+) -> i32 {
+    let request = landscape::Request {
+        tool: tool.into(),
+        start: Vec2i::new(x0.into(), y0.into()),
+        finish: Vec2i::new(x1.into(), y1.into()),
+        brush: brush.into(),
+        round: round != 0,
+        levels: levels.into(),
+        density: density.into(),
+    };
+
+    run(|state| {
+        if state.editor.is_none() {
+            return Err("The terrain editor is not open".into());
+        }
+
+        let terrain = state.game()?;
+        let plan = if build != 0 {
+            landscape::build(terrain, &request)?
+        } else {
+            landscape::plan(terrain, &request)?
+        };
+        state.numbers = plan.numbers();
+        state.tiles = plan.plan.rows();
+
+        Ok(())
+    })
+}
+
+/// Hide parts of the ground in every graphics size: the sum of 1 buildings, 2
+/// networks, 4 water, 8 trees and 16 zoned buildings, which show their zone.
+/// The next `rs_view_sync` of an open size gives the regions that change.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_hide(parts: i32) {
+    STATE.with_borrow_mut(|state| {
+        state.filter = Filter::from_bits(parts);
+
+        for screen in state.screens.iter_mut().flatten() {
+            screen.hide(state.filter);
+        }
+    });
+}
+
+/// Put the signs at the connections to the neighbor cities in the numbers: for
+/// each its tile, the middle of the surface of the tile in the large view, the
+/// map side, the number of the name, and the digit after it.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_connections() -> i32 {
+    run(|state| {
+        let game = state.game.as_ref().ok_or("No city is open")?;
+        let screen = state.screens.iter().flatten().next().ok_or("No graphics size is open")?;
+        let mut numbers = Vec::new();
+
+        for sign in connections::connections(&game.session.city) {
+            let corners = picking::surface_polygon(screen.surface(), sign.point.x as i32, sign.point.y as i32);
+            let middle = corners
+                .iter()
+                .fold((0.0, 0.0), |sum, corner| (sum.0 + corner.0 / 4.0, sum.1 + corner.1 / 4.0));
+            numbers.extend([sign.point.x, sign.point.y].map(|value| value as f64));
+            numbers.extend([middle.0, middle.1]);
+            numbers.extend([sign.side, sign.name, sign.digit].map(|value| value as f64));
+        }
+
+        state.numbers = numbers;
 
         Ok(())
     })

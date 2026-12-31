@@ -4,6 +4,7 @@
 //! paint, and asks where animations show.
 
 use crate::compositor::Compositor;
+use crate::filter::Filter;
 use crate::graphics::Animations;
 use crate::painter::{self, ALL_ALTITUDES, BACKGROUND, UNDERGROUND_BACKGROUND, Use};
 use sc2k_render::{Builder, City as PainterCity, Draw, Rect};
@@ -45,6 +46,12 @@ pub struct Screen {
     drawn: Vec<Vec<Drawn>>,
     /// The maps with dry water beds, which the underground view shows.
     beds: Option<PainterCity>,
+    /// What the player hides on the surface.
+    filter: Filter,
+    /// The maps of the city, when the filter changes those of the painter.
+    unfiltered: Option<PainterCity>,
+    /// The filter changed since the last sync.
+    refilter: bool,
     compositor: Compositor,
     /// What changes from frame to frame, or `None` when the draws changed since.
     animated: Option<Vec<Rect>>,
@@ -76,6 +83,9 @@ impl Screen {
             altitude_bytes,
             drawn: Vec::new(),
             beds: None,
+            filter: Filter::default(),
+            unfiltered: None,
+            refilter: false,
             compositor: Compositor::default(),
             animated: None,
         };
@@ -87,12 +97,23 @@ impl Screen {
     /// Show the ground, or what lies under it, with the maps of `city` now.
     pub fn show(&mut self, city: &City, art: &CityArt, underground: bool) -> Result<(), String> {
         let altitude_bytes = &mut self.altitude_bytes;
+        let unfiltered = &mut self.unfiltered;
+        // the underground view hides nothing of the surface
+        let filter = if underground { Filter::default() } else { self.filter };
+        self.refilter = false;
         self.builder.config.underground = underground;
         // every painted tile is old
         self.builder.edit_city(|maps| {
-            sync(maps, city, altitude_bytes);
+            refilter(maps, unfiltered, filter);
+            let source = unfiltered.as_mut().unwrap_or(maps);
+            sync(source, city, altitude_bytes);
+            let cells = 0..source.altitude.len();
 
-            (0..maps.altitude.len()).collect()
+            if let Some(source) = unfiltered {
+                filter.update(source, maps, cells.clone());
+            }
+
+            cells.collect()
         });
         self.beds = underground.then(|| beds(&self.builder.city));
         self.place_moving(city, art, 0, true);
@@ -107,7 +128,16 @@ impl Screen {
     /// Show another turn of the city, whose maps all changed.
     pub fn turn(&mut self, city: &City, art: &CityArt) -> Result<(), String> {
         self.builder.city = painter_city(city, ALL_ALTITUDES);
+        self.unfiltered = None;
         self.show(city, art, self.beds.is_some())
+    }
+
+    /// Hide parts of the surface from now on. The next `sync` gives the
+    /// rectangles that change. The underground view stays as it is, and `show`
+    /// takes the filter when it goes back to the ground.
+    pub fn hide(&mut self, filter: Filter) {
+        self.refilter |= filter != self.filter && self.beds.is_none();
+        self.filter = filter;
     }
 
     /// Show the frames of these animations from now on, instead of their first.
@@ -189,13 +219,31 @@ impl Screen {
             builder,
             building_tiles,
             altitude_bytes,
+            unfiltered,
             ..
         } = self;
+        let filter = self.filter;
+        let refiltered = std::mem::take(&mut self.refilter);
         let changed = builder.edit_city(|maps| {
-            let mut changed = sync(maps, city, altitude_bytes);
-            changed.sort_unstable();
-            changed.dedup();
-            add_buildings(maps, building_tiles, &mut changed);
+            if refiltered {
+                refilter(maps, unfiltered, filter);
+            }
+
+            let source = unfiltered.as_mut().unwrap_or(maps);
+            let mut changed = sync(source, city, altitude_bytes);
+
+            if refiltered {
+                changed = (0..source.altitude.len()).collect();
+            } else {
+                changed.sort_unstable();
+                changed.dedup();
+                add_buildings(source, building_tiles, &mut changed);
+            }
+
+            if let Some(source) = unfiltered.as_ref().filter(|_| !changed.is_empty()) {
+                filter.update(source, maps, changed.iter().copied());
+            }
+
             changed
         });
         if self.beds.is_some() && !changed.is_empty() {
@@ -261,7 +309,7 @@ impl Screen {
             HashMap::new()
         } else {
             moving_draws(
-                &self.builder.city,
+                self.unfiltered.as_ref().unwrap_or(&self.builder.city),
                 &things_of(city),
                 &art.views[self.view],
                 &marker_cells(city),
@@ -303,6 +351,19 @@ impl Screen {
             floating: draw.floating,
             surface_grid: draw.surface_grid,
         }
+    }
+}
+
+/// Give the painter the maps of another filter. `unfiltered` keeps the maps of
+/// the city while the filter hides something.
+fn refilter(maps: &mut PainterCity, unfiltered: &mut Option<PainterCity>, filter: Filter) {
+    let source = unfiltered.take().unwrap_or_else(|| maps.clone());
+
+    if filter.shows_all() {
+        *maps = source;
+    } else {
+        *maps = filter.of(&source);
+        *unfiltered = Some(source);
     }
 }
 

@@ -4,6 +4,7 @@
 //! HD effect, and no moving objects. `builder` also makes the painter of the
 //! screen, which `screen` owns.
 
+use crate::filter::Filter;
 use sc2k_render::sprites::Sprite;
 use sc2k_render::{Builder, City as PainterCity, Config, Rect};
 use sc2k_sim::sim::city::City;
@@ -32,7 +33,12 @@ pub struct Painter {
 impl Painter {
     /// A painter of `city` in graphics size `view`: 0 small, 1 medium, 2 large.
     pub fn new(city: &City, art: &CityArt, view: usize, target: Use) -> Result<Self, String> {
-        let builder = builder(painter_city(city, ALL_ALTITUDES), art, view, target)?;
+        Self::filtered(city, art, view, target, Filter::default())
+    }
+
+    /// `new` without what the filter hides.
+    pub fn filtered(city: &City, art: &CityArt, view: usize, target: Use, filter: Filter) -> Result<Self, String> {
+        let builder = builder(filter.of(&painter_city(city, ALL_ALTITUDES)), art, view, target)?;
         let (width, height) = view_size(view, builder.city.edge);
 
         Ok(Self { builder, width, height })

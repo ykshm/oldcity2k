@@ -6,20 +6,25 @@
 //! edits of the player, `query` describes a tile, `finance`, `statistics` and
 //! `data_map` hold what the windows of the city show, `emergency` starts
 //! disasters and sends units, `names` keeps the texts of the player, `events` keeps what happened for the page, `save`
-//! reads and resumes saved cities, `founding` makes new ones, `bundle` reads the packed files of the web build, and `exports` holds
+//! reads and resumes saved cities, `filter` hides parts of the picture,
+//! `connections` finds the signs at the map edge, `landscape` edits the terrain
+//! of a new city, `founding` makes new ones, `bundle` reads the packed files of the web build, and `exports` holds
 //! the C functions that TypeScript calls.
 
 pub mod bundle;
 pub mod compositor;
+pub mod connections;
 pub mod data_map;
 pub mod emergency;
 pub mod events;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod files;
+pub mod filter;
 pub mod finance;
 pub mod founding;
 pub mod game;
 pub mod graphics;
+pub mod landscape;
 pub mod names;
 pub mod painter;
 pub mod query;

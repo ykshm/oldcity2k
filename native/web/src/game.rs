@@ -384,6 +384,14 @@ impl Game {
         Ok(plan)
     }
 
+    /// The terrain editor made an edit, which `undo` can take back.
+    pub fn edited(&mut self) {
+        self.last_build = Some(LastBuild {
+            connection: None,
+            speed: self.session.city.simulation_speed(),
+        });
+    }
+
     /// True until the first day after an edit.
     pub fn can_undo(&self) -> bool {
         self.last_build.is_some() && self.session.undo.is_some()
