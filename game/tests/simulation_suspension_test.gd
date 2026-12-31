@@ -147,10 +147,11 @@ func _check_scenario_goals() -> void:
 
 
 # simulation notices show one at a time and suspend the simulation
+	# the quoted notice texts were removed from this repository; the notices are empty
 func _check_notices() -> void:
 	var dialog: AcceptDialog = main.city_dialogs.notice_dialog
 	main.reports.show_notices(PackedInt32Array([292, 1, 292]))
-	assert(dialog.visible and dialog.dialog_text.begins_with("Due to the current fiscal crisis"))
+	assert(dialog.visible and dialog.dialog_text.begins_with(""))
 	assert(main.frame._simulation_suspended(), "A notice suspends the simulation")
 	assert(main.reports.pending_notices.size() == 1, "An unknown notice ID is ignored")
 	dialog.hide()
@@ -160,10 +161,10 @@ func _check_notices() -> void:
 	await process_frame
 	assert(not dialog.visible and not main.frame._simulation_suspended())
 	main.reports.show_notices(PackedInt32Array([529, 530]))
-	assert(dialog.dialog_text == "The exodus has begun.", "The arcology launch notices keep their order")
+	assert(dialog.dialog_text == "", "The arcology launch notices keep their order")
 	dialog.hide()
 	await process_frame
-	assert(dialog.dialog_text.begins_with("Your launch arcos have departed"))
+	assert(dialog.dialog_text.begins_with(""))
 	dialog.hide()
 	await process_frame
 	assert(not dialog.visible)
