@@ -110,9 +110,10 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 .about { display: grid; gap: 6px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: var(--small, 13px); } .about a { color: var(--sign); padding: 8px 0; } .bad { color: var(--bad); font-weight: 700; }
 
 /* the menu, the cities and the settings */
-#menu { position: absolute; right: calc(8px + var(--sr)); top: calc(var(--bar) + 163px + var(--st)); background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; z-index: 5; }
+/* beside 地上/地下: a third button below it would lie under the sheets */
+#menu { position: absolute; right: calc(60px + var(--sr)); top: calc(var(--bar) + 105px + var(--st)); background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; z-index: 5; }
 #menu button { display: grid; place-items: center; } #menu button:active { background: var(--sign-soft); }
-/* beside the zoom: below the menu, the sheet of the small map covers it */
+/* beside the zoom */
 #turn { position: absolute; right: calc(60px + var(--sr)); top: calc(var(--bar) + 8px + var(--st)); display: grid; background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; z-index: 5; }
 #turn button { display: grid; place-items: center; } #turn button + button { border-top: 1px solid var(--line); } #turn button:active { background: var(--sign-soft); }
 #sheet.roomy { max-height: calc(100% - var(--bar) - var(--tools) - var(--st) - var(--sb) - 24px); } #sheet.full { max-height: none; height: calc(100% - var(--bar) - var(--tools) - var(--st) - var(--sb) - 8px); }
@@ -138,7 +139,7 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 
 /* the first screen, over the sample city */
 #start { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; overflow-y: auto; padding: calc(20px + var(--st)) calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl)); background: linear-gradient(rgba(20, 33, 46, .92), rgba(20, 33, 46, .55) 34%, rgba(20, 33, 46, .12) 60%); z-index: 40; }
-.outside #bar, .outside #tools, .outside #zoom, .outside #layers, .outside #menu, .outside #turn, .outside #meter { visibility: hidden; }
+.outside #bar, .outside #tools, .outside #zoom, .outside #layers, .outside #views, .outside #view-board, .outside #menu, .outside #turn, .outside #meter { visibility: hidden; }
 .outside #sheet, #game:has(#founding:not([hidden])) #sheet { z-index: 45; bottom: 0; padding-bottom: var(--sb); } .outside #toast, #game:has(#founding:not([hidden])) #toast { z-index: 46; }
 .start-words { color: #fff; padding: 0 6px; } .start-words h1 { font-size: var(--title, 38px); line-height: 1.2; } .start-words p { font-size: var(--small, 14px); margin-top: 4px; }
 .start-card { display: grid; gap: 8px; padding: 14px; background: var(--paper); border-radius: 18px; box-shadow: var(--shadow); } .start-card .primary, .start-card .ghost { min-height: 52px; } .start-message { font-size: var(--small, 13px); font-weight: 700; color: var(--bad); }
@@ -230,9 +231,17 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 #sheet.typing { --up: max(var(--bar) + var(--st), var(--seen-top, 0px)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); top: calc(var(--up) + 8px); bottom: auto; max-height: calc(var(--seen-top, 0px) + var(--seen, 100dvh) - var(--up) - 16px); border-radius: 18px; overflow: hidden; }
 /* without a movement: on its way it would lie under the finger that opens it, and take its click */
 #sheet.typing { transition: none; } #sheet.typing:not(.open) { transform: none; } .typing .grab { display: none; }
-#game:has(.typing.open) :is(#zoom, #layers, #menu, #turn, #meter) { visibility: hidden; }
+#game:has(.typing.open) :is(#zoom, #layers, #views, #view-board, #menu, #turn, #meter) { visibility: hidden; }
 .letters-left { font-size: var(--small, 13px); color: var(--ink-2); text-align: right; } .typing .menu-grid .ghost { min-height: 48px; line-height: 1.25; } .typing .menu-grid small { display: block; font-size: var(--small, 12px); font-weight: 400; } .typing .menu-grid .ghost:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .query dl { grid-template-columns: minmax(0, 1fr) fit-content(66%); } .query dd { min-width: 0; overflow-wrap: anywhere; }
 #sheet-aside .ghost { min-height: 44px; padding: 0 12px; margin-left: 8px; font-size: var(--small, 14px); font-weight: 600; }
 /* on a low screen a query leaves the menu free */
 @media (max-height: 640px) { #sheet[data-key="query"] { max-height: calc(100% - var(--bar) - var(--tools) - var(--st) - var(--sb) - 217px); } }
+
+/* the button of the view switches, and their board: left of the buttons, and above the strips of a disaster and a plan */
+#views { position: absolute; right: calc(8px + var(--sr)); top: calc(var(--bar) + 163px + var(--st)); background: var(--card); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; z-index: 5; }
+#views button { display: grid; place-items: center; } #views button:active { background: var(--sign-soft); } #views .on { background: var(--sign); color: #fff; } #views .on:active { background: #073E7B; }
+#view-board { position: absolute; right: calc(112px + var(--sr)); top: calc(var(--bar) + 8px + var(--st)); width: min(300px, calc(100% - 120px - var(--sl) - var(--sr))); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px; background: var(--card); border-radius: 14px; box-shadow: var(--shadow); z-index: 30; }
+#view-board button { display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 4px 6px 4px 8px; text-align: left; line-height: 1.25; font-size: var(--small, 13px); font-weight: 600; border: 1px solid #8FA0AF; border-radius: 10px; } #view-board button:active { background: var(--sign-soft); }
+#view-board span { word-break: keep-all; overflow-wrap: anywhere; } #view-board i { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid #6B7A87; border-radius: 5px; color: transparent; background: #fff; }
+#view-board [aria-checked=true] { background: var(--sign-soft); border-color: var(--sign); } #view-board [aria-checked=true] i { background: var(--sign); border-color: var(--sign); color: #fff; } #view-board :disabled { opacity: .5; } #view-board .note { grid-column: 1 / -1; margin: 2px 4px; }

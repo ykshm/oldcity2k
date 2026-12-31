@@ -29,6 +29,7 @@ import { Heard, Sound } from './sound';
 import { FOUND, NAMES, SAID, SAMPLE_NAME, SAVING, START } from './texts';
 import { choiceList, landUseBody, queryBody, toolCards } from './toolbox';
 import { Interface } from './ui';
+import { Views } from './views';
 import { CITY_HALL, LAND_PAGE, placeName, reasonText } from './words';
 
 /** A tile is 64 x 32 CSS pixels: large enough for a finger. */
@@ -182,6 +183,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       showUnderground: (underground) => {
         map.showUnderground(underground);
         ui.showLayer(underground);
+        views.showLayer(underground);
         changedView = true;
       },
     },
@@ -399,6 +401,18 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     menu: () => (ui.sheetOpen === MENU_KEY ? ui.closeSheet() : menu.open()),
     turn,
   });
+  const views = new Views(engine, {
+    changed: () => {
+      signs.shown = setting('signs');
+      map.refresh();
+      [pending, syncedAt, changedView] = [true, -SYNC_MS, true];
+      // without its water the ground lies lower
+      if (framed) frameTile(framed);
+      builder.again();
+    },
+    opens: () => !ui.beside && ui.fold(),
+  });
+  signs.shown = setting('signs');
   const dock = new Dock(builder, pictures, (x, y) => engine.signAt(x, y).text, {
     // the button of a sign opens the sheet that is open then
     confirm: () => ui.typing || builder.confirm(),
@@ -450,6 +464,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     touched: () => {
       // a finger on the map only puts the keyboard away: the text stays
       if (ui.typing) (document.activeElement as HTMLElement | null)?.blur();
+      if (views.close()) return false;
       return !ui.typing && (ui.sheetOpen === QUERY || ui.beside || !ui.fold());
     },
     grab: (x, y) => builder.grab(x, y),

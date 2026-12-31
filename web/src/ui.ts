@@ -159,7 +159,7 @@ export class Interface {
       sizes = now;
       const low = dock.height ? dock.top : alert.height ? alert.top : tools.top;
       find('#game').style.setProperty('--low', `${whole.bottom - low}px`);
-      const blocks = ['#zoom', '#layers', '#menu', '#turn', '#meter'].map(box).filter((area) => area.height > 0);
+      const blocks = ['#zoom', '#layers', '#views', '#menu', '#turn', '#meter'].map(box).filter((area) => area.height > 0);
       actions.covered({ left: 0, top: covered.top, right: whole.width, bottom: low - whole.top }, blocks.map(({ left, top, right, bottom }) => ({ left: left - whole.left, top: top - whole.top, right: right - whole.left, bottom: bottom - whole.top })));
     };
     const observer = new ResizeObserver(() => this.measure());

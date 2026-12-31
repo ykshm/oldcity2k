@@ -19,6 +19,8 @@ interface Plate {
 }
 
 export class Signs {
+  /** The player wants to see them. */
+  shown = true;
   list: Sign[] = [];
   private known = '';
   private readonly plates = new Map<string, Plate>();
@@ -48,6 +50,7 @@ export class Signs {
   /** From the back of the map to the front. `context` counts pixels of the screen. */
   draw(context: CanvasRenderingContext2D): void {
     const { camera } = this;
+    if (!this.shown) return;
     if (camera.zoom < LOWEST_SIGN_ZOOM - 1e-6) return;
     if (this.density !== camera.density) this.forget();
     this.density = camera.density;

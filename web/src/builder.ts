@@ -115,6 +115,13 @@ export class Builder {
     if (this.plan) this.select(this.a, this.b);
   }
 
+  /** The land shows another surface, or the plan needs other numbers: plan the same tiles again. */
+  again(): void {
+    if (!this.plan) return;
+    if (this.targets) this.aim();
+    this.compute();
+  }
+
   // ---- fingers ----
 
   tap(x: number, y: number): void {

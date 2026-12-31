@@ -13,6 +13,10 @@ interface Settings {
   sound: boolean;
   /** Move the water and the traffic. */
   animation: boolean;
+  /** What the map leaves out: a sum of `HIDE`. */
+  hidden: number;
+  /** Show the signs. */
+  signs: boolean;
 }
 
 /** The script in index.html reads this too. */
@@ -23,13 +27,15 @@ const SMOOTH_FONTS = 'system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP",
 const DOTS = 12;
 
 const root = document.documentElement;
-const settings: Settings = { font: root.dataset.defaultFont === 'pixel' ? 'pixel' : 'smooth', meter: false, sound: true, animation: true };
+const settings: Settings = { font: root.dataset.defaultFont === 'pixel' ? 'pixel' : 'smooth', meter: false, sound: true, animation: true, hidden: 0, signs: true };
 try {
   const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
   if (kept.font === 'smooth' || kept.font === 'pixel') settings.font = kept.font;
   if (typeof kept.meter === 'boolean') settings.meter = kept.meter;
   if (typeof kept.sound === 'boolean') settings.sound = kept.sound;
   if (typeof kept.animation === 'boolean') settings.animation = kept.animation;
+  if (Number.isInteger(kept.hidden)) settings.hidden = kept.hidden! & 31;
+  if (typeof kept.signs === 'boolean') settings.signs = kept.signs;
 } catch {
   // nothing is kept, or the browser does not allow it
 }
