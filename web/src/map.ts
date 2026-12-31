@@ -62,6 +62,8 @@ export class CityMap {
 
   view: View = 2;
   underground = false;
+  /** How far an earthquake moves the picture now, in pixels of the screen. */
+  private shaken: [number, number] = [0, 0];
   private readonly context: CanvasRenderingContext2D;
   private readonly layers: Layer[] = [0, 1, 2].map(() => ({ columns: 0, rows: 0, sheets: new Map() }));
   private readonly spare: Sheet[] = [];
@@ -106,6 +108,14 @@ export class CityMap {
     this.changed = true;
   }
 
+  /** Move the picture, but not the places of the tiles for a touch. */
+  shake(x: number, y: number): void {
+    if (x === this.shaken[0] && y === this.shaken[1]) return;
+    this.shaken = [x, y];
+    // other cells can be at the edge of the screen
+    this.changed = this.open = true;
+  }
+
   /** Change between the ground and what lies under it. Every kept picture is old. */
   showUnderground(underground: boolean): void {
     this.underground = underground;
@@ -145,7 +155,17 @@ export class CityMap {
   /** Take the changes of the city and note which cells are old. */
   sync(phase: number): void {
     const start = performance.now();
-    const cells = this.engine.syncView(this.view, CELL, phase);
+    this.note(this.engine.syncView(this.view, CELL, phase));
+    this.meter.sync.add(performance.now() - start);
+  }
+
+  /** Bring the dust, smoke and launches to `now` and note which cells are old. */
+  effects(now: number): void {
+    const cells = this.engine.effects(this.view, CELL, now);
+    if (cells.length > 0) this.note(cells);
+  }
+
+  private note(cells: [number, number][]): void {
     this.syncs++;
     const { columns, sheets } = this.layers[this.view]!;
 
@@ -156,7 +176,6 @@ export class CityMap {
     }
 
     this.open = true;
-    this.meter.sync.add(performance.now() - start);
   }
 
   /** Paint until `deadline`: what is missing on the screen, what is old there,
@@ -285,7 +304,10 @@ export class CityMap {
       for (const view of ([0, 1, 2] as View[]).filter((view) => view !== this.view)) this.drawLayer(view);
     }
     this.drawLayer(this.view);
-    if (!this.underground) this.over(this.context);
+    if (this.underground) return;
+    this.context.setTransform(1, 0, 0, 1, ...this.shaken);
+    this.over(this.context);
+    this.context.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   private drawLayer(view: View): void {
@@ -310,7 +332,7 @@ export class CityMap {
     const { x, y, zoom, density, middleX, middleY } = this.camera;
     const exact = zoom * density * DIVISOR[view];
     const scale = Math.abs(exact - Math.round(exact)) < 1e-6 ? Math.round(exact) : exact;
-    return { scale, left: Math.round((x * zoom - middleX) * density), top: Math.round((y * zoom - middleY) * density) };
+    return { scale, left: Math.round((x * zoom - middleX) * density) - this.shaken[0], top: Math.round((y * zoom - middleY) * density) - this.shaken[1] };
   }
 
   /** The squares of `edge` pixels on the screen, and `margin` more on each side. */

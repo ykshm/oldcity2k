@@ -7,7 +7,7 @@ import { Cities } from './cities';
 import { Clock } from './clock';
 import { Alert } from './disasters';
 import { Dock } from './dock';
-import { Engine, Speed, turnedPlace, type CityEvent, type Place, type Status, type View } from './engine';
+import { EffectType, Engine, Speed, turnedPlace, type CityEvent, type Place, type Status, type View } from './engine';
 import { button, element } from './dom';
 import { chooseFile, cityName, exportFile, fileError, readFile } from './files';
 import { Info } from './info';
@@ -23,6 +23,7 @@ import { Overlay } from './overlay';
 import { Pictures } from './pictures';
 import { openQuestion } from './questions';
 import { applyFont, change, onFontChange, setting } from './settings';
+import { Shake } from './shake';
 import { Signs } from './signs';
 import { Heard, Sound } from './sound';
 import { FOUND, NAMES, SAID, SAMPLE_NAME, SAVING, START } from './texts';
@@ -140,6 +141,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   map.over = (context) => signs.draw(context);
   const animation = new Animation(engine, setting('animation'));
   const clock = new Clock(engine, meter);
+  const shake = new Shake();
   const pictures = new Pictures(engine);
   /** Something else than the time changed the city. */
   const changedCity = (): void => {
@@ -470,13 +472,21 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     if (event.kind === 'month') info.month();
     // no moving object shows underground
     if (event.kind === 'sound') sound.happened(event, builder.underground ? null : map.view);
-    if (event.kind === 'effect' && event.earthquake) sound.rumble();
+    if (event.kind === 'effect') {
+      if (event.type === EffectType.earthquake) {
+        sound.rumble();
+        shake.start();
+      }
+      // the building goes when its dust comes
+      else [pending, syncedAt] = [true, -SYNC_MS];
+    }
     if (event.kind === 'gameOver') sound.play([event.sound]);
   };
 
   const cities = new Cities(engine, {
     opened: (place, fresh, entries) => {
       sound.endLoop();
+      shake.stop();
       builder.pick(null);
       ui.closeSheet();
       ui.toast('');
@@ -643,6 +653,8 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   let changedView = false;
   /** Tenths of a second of city time, for the marks of a disaster. */
   let phase = 0;
+  /** Milliseconds, for the dust, smoke and launches. A page that is away does not miss them. */
+  let effectTime = 0;
   let request = 0;
 
   const showNumbers = (now: number): void => {
@@ -695,6 +707,12 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
         map.sync(Math.floor(phase));
         if (signs.read()) map.refresh();
       }
+      // they go on while the time of the city stands, as in the desktop version
+      effectTime += delta;
+      map.effects(effectTime);
+      const [shakenX, shakenY] = shake.tick(delta, camera.zoom, camera.density);
+      map.shake(shakenX, shakenY);
+      overlay.shake(shakenX / camera.density, shakenY / camera.density);
 
       // a cell must fit in the frame, except that a frame without a sync always paints one
       map.paint(begin + (changedView ? CHANGE_BUDGET : FRAME_BUDGET), synced ? 0 : LEAST_CELLS, camera.moving && usual > SLOW_FRAME);

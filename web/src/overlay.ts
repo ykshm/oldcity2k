@@ -27,6 +27,8 @@ export class Overlay {
   private version = -1;
   private drawn = '';
   private changes = 0;
+  /** How far an earthquake moves the tiles now, in CSS pixels. The handles stay: a finger must find them. */
+  private shaken: [number, number] = [0, 0];
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -54,6 +56,12 @@ export class Overlay {
     this.changes++;
   }
 
+  shake(x: number, y: number): void {
+    if (x === this.shaken[0] && y === this.shaken[1]) return;
+    this.shaken = [x, y];
+    this.changes++;
+  }
+
   ask(corners: [number, number][] | null): void {
     this.asked = corners;
     this.changes++;
@@ -74,11 +82,12 @@ export class Overlay {
     this.version = builder.version;
     const { zoom, x, y, middleX, middleY } = camera;
     const { density } = this;
+    const [shakenX, shakenY] = this.shaken;
 
     if (builder.plan) {
       // the paths are in pixels of the city
       const scale = density * zoom;
-      context.setTransform(scale, 0, 0, scale, (middleX - x * zoom) * density, (middleY - y * zoom) * density);
+      context.setTransform(scale, 0, 0, scale, (middleX - x * zoom + shakenX) * density, (middleY - y * zoom + shakenY) * density);
       this.fill('idle', 'placed', 'affected', 'refused');
       const { ghost } = builder;
       if (ghost) {
@@ -92,8 +101,9 @@ export class Overlay {
         this.fill('refused');
       }
     }
-    context.setTransform(density, 0, 0, density, 0, 0);
+    context.setTransform(density, 0, 0, density, shakenX * density, shakenY * density);
     if (this.asked) this.frame(this.asked);
+    context.setTransform(density, 0, 0, density, 0, 0);
     builder.handles.draw(context);
   }
 

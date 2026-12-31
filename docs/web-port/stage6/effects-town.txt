@@ -1,0 +1,23 @@
+# Calls of check_effects_calls.cjs. Refer to ../stage6-effects.md and to
+# Player::command in native/web/src/bin/effects_city.rs.
+# a demolition while the time stands
+look 80 50
+build 0 80 50 83 53
+play 14 1
+# and with the time
+look 40 80
+build 0 40 80 40 80
+play 14 4
+# a turn ends the dust
+build 0 75 40 80 45
+play 3 1
+turn 1
+play 3 1
+turn 0
+# a demolition that waits, and one that shows, when the city opens again
+build 0 55 85 58 88
+play 2 1
+build 0 60 85 62 88
+reopen
+play 4 1
+play 30 4

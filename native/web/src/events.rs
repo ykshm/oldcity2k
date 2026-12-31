@@ -13,7 +13,8 @@ use sc2k_sim::sim::ids::{building_tile_ids as tiles, sc2microsim_layout};
 use sc2k_sim::sim::overlay;
 use sc2k_sim::sim::tools::rotation::rotate_point;
 use sc2k_sim::sim::value::Value;
-use std::collections::VecDeque;
+use sc2k_view::effects;
+use std::collections::{HashSet, VecDeque};
 
 /// The most events that wait for the page, of those that only show or sound
 /// now, and of the others. The oldest go first.
@@ -28,6 +29,15 @@ const OLD_PLANT: i64 = 36;
 const PLANT_WARNING_AGE: u8 = 48;
 const PLANT_ARGUMENT: i64 = 0x37;
 
+/// The dust and smoke of a demolition, an earthquake, and the fire and the
+/// flight of an arcology that leaves.
+const EFFECT_TYPES: [&str; 4] = ["", EARTHQUAKE, "launch_fire", "launch_arcology"];
+const EARTHQUAKE: &str = "earthquake";
+/// A large demolition shows the dust of this many tiles, and at most this many
+/// effects wait for the screen.
+const MOST_TILES: usize = 512;
+const MOST_EFFECTS: usize = 4096;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// The notice and its dollars: the funds after a lack of money, and the
@@ -37,8 +47,8 @@ pub enum Kind {
     News = 2,
     /// The sound, its plays, the type of the moving object that makes it, and the tile.
     Sound = 3,
-    /// The 14 integers of `effect_packing`. The first is 0 for a demolition
-    /// and 1 for an earthquake.
+    /// The 14 integers of `effect_packing`. The first is the place in
+    /// `EFFECT_TYPES`.
     Effect = 4,
     /// The tile to look at.
     Center = 5,
@@ -93,6 +103,9 @@ pub struct Event {
 pub struct Events {
     waiting: VecDeque<Event>,
     dropped: i64,
+    /// The effects that did not start on the screen yet, one list for each edit
+    /// or call. Earthquakes are not among them: they have no picture.
+    effects: Vec<Vec<effects::Event>>,
 }
 
 impl Events {
@@ -113,6 +126,7 @@ impl Events {
     /// pictures stand on the screen as it was.
     pub fn turn(&mut self, edge: i64, counter_clockwise: bool) {
         self.waiting.retain(|event| event.kind != Kind::Effect);
+        self.effects.clear();
 
         for event in &mut self.waiting {
             if let Some(at) = event.kind.place() {
@@ -120,6 +134,22 @@ impl Events {
                 (event.values[at], event.values[at + 1]) = (point.x, point.y);
             }
         }
+    }
+
+    /// Keep the pictures of an effect list for the screen.
+    pub fn show(&mut self, values: &[Value]) {
+        let mut list = effects::events_of(values);
+        list.retain(|effect| effect.kind != EARTHQUAKE);
+        let list = spread(list);
+
+        if !list.is_empty() && self.effects.iter().map(Vec::len).sum::<usize>() < MOST_EFFECTS {
+            self.effects.push(list);
+        }
+    }
+
+    /// Give the effect lists that did not start yet, and forget them.
+    pub fn take_effects(&mut self) -> Vec<Vec<effects::Event>> {
+        std::mem::take(&mut self.effects)
     }
 
     pub fn iter(&self) -> impl Iterator<Item = &Event> {
@@ -174,10 +204,13 @@ impl Events {
             self.sound(day, sound);
         }
 
+        self.show(&result.effect_events);
+
         if let Some(effects) = effect_packing::pack(&result.effect_events) {
             for effect in effects.values.chunks_exact(effect_packing::STRIDE) {
                 let mut values = effect.to_vec();
-                values[0] = i64::from(effects.types[effect[0] as usize] == "earthquake");
+                let name = &effects.types[effect[0] as usize];
+                values[0] = EFFECT_TYPES.iter().position(|known| known == name).unwrap_or(0) as i64;
                 self.push(Kind::Effect, day, values);
             }
         }
@@ -261,6 +294,27 @@ impl Events {
 
         numbers
     }
+}
+
+/// The effects of an even spread of at most `MOST_TILES` tiles, as `sample` of
+/// `effect_sampling`. Effects with a type stay.
+fn spread(list: Vec<effects::Event>) -> Vec<effects::Event> {
+    if list.len() <= MOST_TILES {
+        return list;
+    }
+
+    let mut seen = HashSet::new();
+    let tiles: Vec<(i64, i64)> = list
+        .iter()
+        .filter(|effect| effect.kind.is_empty() && seen.insert(effect.point))
+        .map(|effect| effect.point)
+        .collect();
+    let stride = tiles.len().div_ceil(MOST_TILES).max(1);
+    let kept: HashSet<(i64, i64)> = tiles.into_iter().step_by(stride).collect();
+
+    list.into_iter()
+        .filter(|effect| !effect.kind.is_empty() || kept.contains(&effect.point))
+        .collect()
 }
 
 /// The number of a question that the clock waits for. 4, the end of a game,

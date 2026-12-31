@@ -77,6 +77,7 @@ interface Exports extends WebAssembly.Exports {
   rs_view_close(view: number): void;
   rs_underground(underground: number): number;
   rs_view_sync(view: number, region: number, phase: number, vehicles: number): number;
+  rs_view_effects(view: number, region: number, now: number): number;
   rs_regions_ptr(): number;
   rs_regions_len(): number;
   rs_view_animated(view: number, region: number, x: number, y: number, width: number, height: number): number;
@@ -142,7 +143,7 @@ const EVENTS = {
   1: ['notice', 'id', 'amount'],
   2: ['news', 'story', 'argument', 'x', 'y'],
   3: ['sound', 'id', 'plays', 'thing', 'x', 'y'],
-  4: ['effect', 'earthquake', 'x', 'y', 'sprite', 'offsetX', 'offsetY', 'flip', 'frame', 'altitude', 'frames', 'frameMs', 'distance', 'depthX', 'depthY'],
+  4: ['effect', 'type', 'x', 'y', 'sprite', 'offsetX', 'offsetY', 'flip', 'frame', 'altitude', 'frames', 'frameMs', 'distance', 'depthX', 'depthY'],
   5: ['center', 'x', 'y'],
   6: ['newspaper', 'paper'],
   7: ['gameOver', 'reason', 'funds', 'sound'],
@@ -160,6 +161,9 @@ type EventOf<Row> = Row extends readonly [infer Kind, ...infer Names extends str
   : never;
 /** What happened in the city. `kind` tells which values it has. */
 export type CityEvent = { [Key in keyof Events]: EventOf<Events[Key]> }[keyof Events];
+
+/** The `type` of an effect event. All but an earthquake have pictures, which `effects` shows. */
+export const EffectType = { dust: 0, earthquake: 1, launchFire: 2, launch: 3 } as const;
 
 export const GameOver = { bankruptcy: 1, won: 2, lost: 3 } as const;
 
@@ -988,6 +992,17 @@ export class Engine {
    * each region of `region` pixels to paint again. `phase` is a clock in tenths of a second. */
   syncView(view: View, region: number, phase = 0, vehicles = true): [number, number][] {
     this.call(() => this.wasm.rs_view_sync(view, region, phase, Number(vehicles)));
+    return this.regions();
+  }
+
+  /** Show the dust, smoke and launches as they are at `now`, in milliseconds. New ones start
+   * then, in every open view. Gives the regions of an open view to paint again, as `syncView`. */
+  effects(view: View, region: number, now: number): [number, number][] {
+    this.call(() => this.wasm.rs_view_effects(view, region, now));
+    return this.regions();
+  }
+
+  private regions(): [number, number][] {
     const count = this.wasm.rs_regions_len();
     const values = new Int32Array(this.wasm.memory.buffer, this.wasm.rs_regions_ptr(), count * 2);
     return Array.from({ length: count }, (_, at) => [values[at * 2]!, values[at * 2 + 1]!]);

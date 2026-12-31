@@ -13,7 +13,8 @@ use sc2k_sim::sim::ids::building_tile_ids::DEVELOPED_FIRST;
 use sc2k_sim::sim::ids::sc2tile_flags::WATER;
 use sc2k_sim::sim::ids::terrain_tile_ids::{SHAPE_MASK, SURFACE_WATER_FIRST};
 use sc2k_view::art::CityArt;
-use sc2k_view::geometry::{divisor, view_size};
+use sc2k_view::effects::{Effects, Event};
+use sc2k_view::geometry::{HALF_HEIGHT, TOP_MARGIN, divisor, view_size};
 use sc2k_view::moving::{marker_cells, moving_draws, things_of};
 use sc2k_view::snapshot::painter_city;
 use sc2k_view::sync::sync;
@@ -53,6 +54,13 @@ pub struct Screen {
     /// The filter changed since the last sync.
     refilter: bool,
     compositor: Compositor,
+    /// The planes, ships, monsters, fires and the like of the last sync.
+    things: HashMap<usize, Vec<Draw>>,
+    /// The dust, smoke and launches that play, and their draws now.
+    effects: Effects,
+    effect_draws: HashMap<usize, Vec<Draw>>,
+    /// The height of the tallest sprite of the art.
+    tallest: i32,
     /// What changes from frame to frame, or `None` when the draws changed since.
     animated: Option<Vec<Rect>>,
 }
@@ -75,6 +83,7 @@ impl Screen {
         }
 
         let mut screen = Self {
+            tallest: builder.sprite_limit.1,
             builder,
             view,
             width,
@@ -87,6 +96,9 @@ impl Screen {
             unfiltered: None,
             refilter: false,
             compositor: Compositor::default(),
+            things: HashMap::new(),
+            effects: Effects::default(),
+            effect_draws: HashMap::new(),
             animated: None,
         };
         screen.show(city, art, underground)?;
@@ -94,7 +106,8 @@ impl Screen {
         Ok(screen)
     }
 
-    /// Show the ground, or what lies under it, with the maps of `city` now.
+    /// Show the ground, or what lies under it, with the maps of `city` now. The
+    /// effects end.
     pub fn show(&mut self, city: &City, art: &CityArt, underground: bool) -> Result<(), String> {
         let altitude_bytes = &mut self.altitude_bytes;
         let unfiltered = &mut self.unfiltered;
@@ -116,6 +129,9 @@ impl Screen {
             cells.collect()
         });
         self.beds = underground.then(|| beds(&self.builder.city));
+        self.effects = Effects::default();
+        self.effect_draws.clear();
+        self.builder.sprite_limit.1 = self.tallest;
         self.place_moving(city, art, 0, true);
         self.drawn = (0..self.builder.city.altitude.len())
             .map(|cell| self.tile(cell))
@@ -251,7 +267,7 @@ impl Screen {
         }
 
         let edge = self.builder.city.edge;
-        let mut look = vec![false; self.drawn.len()];
+        let mut look = self.place_moving(city, art, phase, vehicles);
 
         // a tile also shows its neighbors
         for cell in changed {
@@ -259,18 +275,103 @@ impl Screen {
 
             for nx in (x - 1).max(0)..=(x + 1).min(edge - 1) {
                 for ny in (y - 1).max(0)..=(y + 1).min(edge - 1) {
-                    look[(nx * edge + ny) as usize] = true;
+                    look.push((nx * edge + ny) as usize);
                 }
             }
         }
 
-        for cell in self.place_moving(city, art, phase, vehicles) {
-            look[cell] = true;
+        let rects = self.look_again(look)?;
+
+        if !rects.is_empty() {
+            self.animated = None;
         }
 
+        Ok(rects)
+    }
+
+    /// Start lists of effects at `now_msec`. Nothing shows in the underground view.
+    pub fn start_effects(&mut self, lists: &[Vec<Event>], art: &CityArt, now_msec: f64) {
+        if self.beds.is_some() {
+            return;
+        }
+
+        for list in lists {
+            self.effects
+                .show(list, now_msec, &self.builder.city, &art.views[self.view], self.view);
+        }
+    }
+
+    /// Show the effects as they are at `now_msec`. Gives the rectangles whose
+    /// pixels changed.
+    pub fn play_effects(&mut self, now_msec: f64) -> Result<Vec<Rect>, String> {
+        if self.effects.is_empty() && self.effect_draws.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut draws = self.effects.draws(now_msec);
+
+        for cell in draws.values_mut() {
+            cell.retain(|draw| self.builder.sprites.get(draw.sprite, draw.flip).is_ok());
+        }
+
+        let pictures =
+            |draws: Option<&Vec<Draw>>| -> Vec<(u64, Rect)> { draws.into_iter().flatten().map(|draw| (draw.image, draw.rect)).collect() };
+        let changed: Vec<usize> = self
+            .effect_draws
+            .keys()
+            .chain(draws.keys())
+            .copied()
+            .filter(|cell| pictures(self.effect_draws.get(cell)) != pictures(draws.get(cell)))
+            .collect();
+
+        if changed.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        self.effect_draws = draws;
+        self.reach();
+        self.builder.update_moving(self.moving());
+
+        self.look_again(changed)
+    }
+
+    /// The painter looks for a tile only as far below a region as its tallest
+    /// sprite is high. A launch flies higher.
+    fn reach(&mut self) {
+        let (edge, part) = (self.builder.city.edge, divisor(self.view));
+        let highest = self
+            .effect_draws
+            .iter()
+            .flat_map(|(cell, draws)| {
+                let diagonal = *cell as i32 / edge + *cell as i32 % edge;
+
+                draws
+                    .iter()
+                    .map(move |draw| (TOP_MARGIN + diagonal * HALF_HEIGHT) / part - draw.rect.y)
+            })
+            .fold(self.tallest, i32::max);
+        self.builder.sprite_limit.1 = highest;
+    }
+
+    /// The moving objects and the effects over them.
+    fn moving(&self) -> HashMap<usize, Vec<Draw>> {
+        let mut moving = self.things.clone();
+
+        for (cell, draws) in &self.effect_draws {
+            moving.entry(*cell).or_default().extend(draws.iter().cloned());
+        }
+
+        moving
+    }
+
+    /// Compare the draws of `cells` with those before. Gives the rectangles of
+    /// the draws that differ.
+    fn look_again(&mut self, mut cells: Vec<usize>) -> Result<Vec<Rect>, String> {
+        cells.sort_unstable();
+        cells.dedup();
         let mut rects = Vec::new();
 
-        for cell in (0..look.len()).filter(|cell| look[*cell]) {
+        for cell in cells {
             let now = self.tile(cell)?;
             let before = std::mem::replace(&mut self.drawn[cell], now);
             let now = &self.drawn[cell];
@@ -295,14 +396,10 @@ impl Screen {
             rects.extend(differing.map(|draw| draw.rect));
         }
 
-        if !rects.is_empty() {
-            self.animated = None;
-        }
-
         Ok(rects)
     }
 
-    /// Replace the moving draws. Gives the tiles that had or have one. Nothing
+    /// Replace the moving objects. Gives the tiles that had or have one. Nothing
     /// moves in the underground view.
     fn place_moving(&mut self, city: &City, art: &CityArt, phase: i64, vehicles: bool) -> Vec<usize> {
         let mut moving = if self.beds.is_some() {
@@ -325,6 +422,8 @@ impl Screen {
             draws.retain(|draw| self.builder.sprites.get(draw.sprite, draw.flip).is_ok());
         }
 
+        self.things = moving;
+        let moving = self.moving();
         let cells = self.builder.moving.keys().chain(moving.keys()).copied().collect();
         self.builder.update_moving(moving);
 

@@ -1111,6 +1111,36 @@ pub extern "C" fn rs_view_sync(view: usize, region: i32, phase: f64, vehicles: i
     })
 }
 
+/// Show the dust, smoke and launches as they are at `now_msec` in an open
+/// graphics size. Those that happened since the last call start now, in every
+/// open size. `now_msec` is any clock that does not run backward.
+/// `rs_regions_ptr` gives the regions to paint again, as after `rs_view_sync`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rs_view_effects(view: usize, region: i32, now_msec: f64) -> i32 {
+    run(|state| {
+        if region < 1 {
+            return Err("The region size must be positive".into());
+        }
+
+        let started = state.game()?.events.take_effects();
+
+        if !started.is_empty() {
+            let art = state.art.as_ref().ok_or("No graphics are loaded")?;
+
+            for screen in state.screens.iter_mut().flatten() {
+                screen.start_effects(&started, art, now_msec);
+            }
+        }
+
+        let screen = state.screen(view)?;
+        let rects = screen.play_effects(now_msec)?;
+        let size = (screen.width, screen.height);
+        state.regions = screen::regions(&rects, region, size);
+
+        Ok(())
+    })
+}
+
 /// The columns and rows of the last `rs_view_sync`: two i32 values for each region.
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_regions_ptr() -> *const i32 {

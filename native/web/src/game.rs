@@ -372,7 +372,8 @@ impl Game {
 
     /// Make an edit. A request whose plan is not ready changes nothing.
     pub fn build(&mut self, request: &Request) -> Result<Plan, String> {
-        let (plan, connection) = tools::build(&mut self.session, request)?;
+        let (plan, connection, effects) = tools::build(&mut self.session, request)?;
+        self.events.show(&effects);
 
         if plan.state == State::Ready {
             self.last_build = Some(LastBuild {

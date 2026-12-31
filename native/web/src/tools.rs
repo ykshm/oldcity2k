@@ -1365,13 +1365,14 @@ pub fn reason_of(error: &str) -> Reason {
 /// The neighbor connection that an edit built: the engine counts them.
 pub type Connection = Option<&'static str>;
 
-/// Make the edit of the request. A request whose plan is not ready changes nothing.
-pub fn build(session: &mut Session, request: &Request) -> Result<(Plan, Connection), String> {
+/// Make the edit of the request, and give its effects, the dust and smoke, too.
+/// A request whose plan is not ready changes nothing.
+pub fn build(session: &mut Session, request: &Request) -> Result<(Plan, Connection, Vec<Value>), String> {
     let mut plan = plan(session, request)?;
     plan.residents = 0;
 
     if plan.state != State::Ready {
-        return Ok((plan, None));
+        return Ok((plan, None, Vec::new()));
     }
 
     let shape = shape_of(request.tool).ok_or("This tool is not offered")?;
@@ -1385,7 +1386,7 @@ pub fn build(session: &mut Session, request: &Request) -> Result<(Plan, Connecti
     {
         saved.restore(session);
 
-        return Ok((Plan::refused(Reason::Internal, session), None));
+        return Ok((Plan::refused(Reason::Internal, session), None, Vec::new()));
     }
 
     let result = &outcome.result;
@@ -1406,15 +1407,17 @@ pub fn build(session: &mut Session, request: &Request) -> Result<(Plan, Connecti
             plan.sounds = events(result);
         }
 
-        return Ok((plan, None));
+        return Ok((plan, None, Vec::new()));
     }
+
+    let effects = outcome.effects;
 
     if int(result, "easter_events", 0) > 0 {
         plan.notice = Reason::Protest;
     }
 
     if !boolean(result, "connection_built") {
-        return Ok((plan, None));
+        return Ok((plan, None, effects));
     }
 
     let kind = if int(result, "mode", -1) == MODE_ROAD {
@@ -1424,5 +1427,5 @@ pub fn build(session: &mut Session, request: &Request) -> Result<(Plan, Connecti
     };
     session.with_engine(|engine| engine.change_connection_count(kind, 1));
 
-    Ok((plan, Some(kind)))
+    Ok((plan, Some(kind), effects))
 }
