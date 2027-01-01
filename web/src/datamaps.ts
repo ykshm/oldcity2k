@@ -28,6 +28,8 @@ const [HALF_WIDTH, HALF_HEIGHT] = [16, 8];
 /** The picture is at most this part of the height of the window wide, so that a low one still shows the buttons. */
 const MOST_WIDTH = 0.5;
 const MOST_DENSITY = 3;
+/** So many pixels may stay free so that each tile has whole ones. */
+const WASTE = 16;
 
 type Swatch = [color: string, name: string];
 interface Look {
@@ -172,10 +174,26 @@ export const mapsPage: InfoPage = {
     flat.width = flat.height = edge;
 
     const draw = (): void => paint(canvas, flat, engine, chosen, lookOf(chosen));
+    const density = Math.min(window.devicePixelRatio || 1, MOST_DENSITY);
+    /** The player can make the window larger: the picture fills the room in it. */
+    const fit = (): void => {
+      const room = place.room(picture);
+      if (!room) return draw();
+      const whole = edge * 2;
+      let width = Math.max(whole / density, Math.min(room.width, room.height * 2)) * density;
+      // whole pixels for each tile, if that is near
+      if (width % whole < WASTE * density) width -= width % whole;
+      canvas.width = Math.ceil(width / whole) * whole;
+      canvas.height = canvas.width / 2;
+      canvas.style.width = `${width / density}px`;
+      known = '';
+      draw();
+      follow();
+    };
     const choose = (kind: DataMap): void => {
       chosen = kind;
       legend.replaceChildren(...legendOf(lookOf(kind)));
-      draw();
+      fit();
     };
     const kinds = chips(MAP_PAGE.kind, MAP_GROUPS, chosen as number, (kind) => choose(kind as DataMap));
     body.append(picture, kinds, legend);
@@ -230,14 +248,14 @@ export const mapsPage: InfoPage = {
 
     legend.replaceChildren(...legendOf(lookOf(chosen)));
     // the sheet takes its height from the picture, so that comes first
-    const density = Math.min(window.devicePixelRatio || 1, MOST_DENSITY);
     const room = Math.min(document.querySelector('#sheet-body')!.clientWidth - 32, window.innerHeight * MOST_WIDTH);
     // whole pixels for each tile
     canvas.width = Math.max(1, Math.floor((room * density) / (edge * 2))) * edge * 2;
     canvas.height = canvas.width / 2;
     canvas.style.width = `${canvas.width / density}px`;
     draw();
-    place.show(INFO_TITLES.maps, body, { beside: true, refresh: draw, tick: follow });
-    follow();
+    place.show(INFO_TITLES.maps, body, { beside: true, refresh: draw, tick: follow, resized: fit });
+    if (place.room(picture)) fit();
+    else follow();
   },
 };

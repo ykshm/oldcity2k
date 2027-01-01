@@ -26,6 +26,7 @@ import { WEATHER } from './small-texts';
 import { tip, Tips } from './tips';
 import { bars, MOST_DEMAND, type Interface } from './ui';
 import type { Views } from './views';
+import type { Windows } from './windows';
 import { CHOICES, missingText, outputText, planText, priceText, reasonText } from './words';
 
 /** What the bars cover, in CSS pixels. desk.css has the same numbers. */
@@ -48,6 +49,7 @@ export interface DeskParts {
   builder: Builder;
   ui: Interface;
   info: Info;
+  windows: Windows;
   menu: Menu;
   alert: Alert;
   views: Views;
@@ -124,6 +126,7 @@ export class Desk {
     [tag.id, tag.hidden] = ['tag', true];
     this.made = [this.makeMenus(), this.makeColumn(), this.makeStatus(), tag];
     this.game.append(...this.made);
+    this.parts.windows.begin();
     this.parts.editor.place(this.landColumn);
     ui.desk = () => COVERED;
     builder.direct = true;
@@ -149,12 +152,13 @@ export class Desk {
       { signal },
     );
     // a button that the mouse pressed must not take the keys
-    document.addEventListener('click', ({ detail }) => detail > 0 && document.activeElement instanceof HTMLButtonElement && document.activeElement.blur(), { signal });
+    document.addEventListener('click', ({ detail }) => detail > 0 && document.activeElement?.matches('button, input[type=range]') && (document.activeElement as HTMLElement).blur(), { signal });
   }
 
   end(): void {
-    const { ui, builder, clock, editor } = this.parts;
+    const { ui, builder, clock, editor, windows } = this.parts;
     this.on = false;
+    windows.end();
     this.mode = null;
     this.closePop();
     this.stop.abort();
@@ -514,8 +518,8 @@ export class Desk {
   }
 
   togglePage(id: InfoPage['id']): void {
-    const { info, ui } = this.parts;
-    if (info.current === id) ui.closeSheet();
+    const { info, windows } = this.parts;
+    if (windows.has(id)) windows.close(id);
     else info.page(id);
   }
 
@@ -561,6 +565,7 @@ export class Desk {
     if (ui.sheetOpen && !ui.asks && !ui.isPage) return ui.closeSheet();
     if (this.drop()) return;
     if (ui.sheetOpen && !ui.asks) return ui.closeSheet();
+    if (!ui.asks && !this.parts.editor.open && this.parts.windows.closeFront()) return;
     if (builder.plan && this.parts.editor.open) builder.cancel();
   }
 
@@ -617,10 +622,11 @@ export class Desk {
 
   /** Runs in each frame. */
   update(now: number): void {
-    const { clock, camera, engine, editor, builder, cities, views, info } = this.parts;
+    const { clock, camera, engine, editor, builder, cities, views, info, windows, ui } = this.parts;
     const { status } = clock;
     const { live } = this;
     clock.waits = info.stops;
+    windows.dim(ui.asks);
 
     write(live.city!, cities.current?.name ?? '');
     write(live.people!, `人口 ${status.population.toLocaleString('en-US')}`);
@@ -635,7 +641,7 @@ export class Desk {
       if (typeof group !== 'string' && group.tools[0]!.tool < 0) cell.classList.toggle('off', status.disaster === 0);
     }
     press(live.center!, this.mode === 'center');
-    press(live.mapWindow!, info.current === 'maps');
+    press(live.mapWindow!, windows.has('maps'));
     [...live.layers!.children].forEach((cell, at) => press(cell as HTMLElement, builder.underground === (at === 1)));
     this.speeds.forEach((cell, at) => press(cell, status.speed === Speed.pause + at));
     views.rows.forEach(({ on, hidden }, at) => {

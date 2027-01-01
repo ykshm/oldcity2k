@@ -7,6 +7,7 @@ import { BUDGET, BUDGET_NAMES, INFO_TITLES, MONTHS_PAGE } from './info-texts';
 import type { InfoPage, InfoPlace } from './info';
 import { switchRow } from './newcity';
 import { signed, sums, table, writeMoney } from './parts';
+import { isDesk } from './screen';
 import { Heard } from './sound';
 
 const TAXES: BudgetItemName[] = ['homesTax', 'commerceTax', 'industryTax'];
@@ -76,10 +77,11 @@ export function openBudget(place: InfoPlace, decide?: Decide, kept?: Draft): voi
   body.append(head.body, element('p', 'note', MONTHS_PAGE.hint));
   /** Back to this page, where the player left it. */
   const back = (): (() => void) => {
-    const { scrollTop } = body.parentElement!;
+    const holder = body.parentElement!;
+    const { scrollTop } = holder;
     return () => {
       again();
-      document.querySelector('#sheet-body')!.scrollTop = scrollTop;
+      holder.scrollTop = scrollTop;
     };
   };
 
@@ -182,6 +184,8 @@ export function openBudget(place: InfoPlace, decide?: Decide, kept?: Draft): voi
   /** Show the budget as it would be with the rates of the draft. */
   function update(): void {
     const budget = engine.budget(draft.rates);
+    // the player builds while the window is open: an item gets its first costs, or loses them
+    if (isDesk() && !decide && body.parentElement && [...SERVICES, ...NETWORK].some((name) => (budget.items[name].base === 0) !== unused.includes(name))) return back()();
     const changed = ratesOf(engine.budget()).some((rate, at) => rate !== draft.rates[at]);
     const year = estimateYear(place, budget);
     [BUDGET.funds, ...(year ? [BUDGET.settledYearEnd, BUDGET.yearToDateOf(year - 1), BUDGET.estimateOf(year)] : [BUDGET.settled, BUDGET.yearToDate, BUDGET.estimate])].forEach((label, at) => write(head.labels[at]!, label));

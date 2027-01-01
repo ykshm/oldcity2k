@@ -10,7 +10,6 @@ import { TUNNEL } from './desk-texts';
 import { Alert } from './disasters';
 import { Dock } from './dock';
 import { EffectType, Engine, Speed, turnedPlace, type CityEvent, type Place, type Status, type Tool, type View } from './engine';
-import { button, element } from './dom';
 import { chooseFile, cityName, exportFile, fileError, readFile } from './files';
 import { guardPresses, hold } from './guard';
 import { Info } from './info';
@@ -27,6 +26,7 @@ import { Mouse } from './mouse';
 import { News, PROTEST } from './news';
 import { Overlay } from './overlay';
 import { Pictures } from './pictures';
+import { Queries, queryParts, readQuery } from './queries';
 import { openQuestion } from './questions';
 import { chooseScreen, followScreen, isDesk, onScreenChange } from './screen';
 import { applyFont, change, onFontChange, setting, type Screen } from './settings';
@@ -34,10 +34,11 @@ import { Shake } from './shake';
 import { Signs } from './signs';
 import { Heard, Sound } from './sound';
 import { FOUND, NAMES, SAID, SAMPLE_NAME, SAVING, START } from './texts';
-import { choiceList, landUseBody, queryBody, toolCards, tunnelBody } from './toolbox';
-import { Interface } from './ui';
+import { choiceList, landUseBody, toolCards, tunnelBody } from './toolbox';
+import { INFO, Interface } from './ui';
 import { Views } from './views';
-import { CITY_HALL, LAND_PAGE, placeName, reasonText } from './words';
+import { Windows } from './windows';
+import { LAND_PAGE, reasonText } from './words';
 
 /** A tile is 64 x 32 CSS pixels: large enough for a finger. */
 const FIRST_ZOOM = 2;
@@ -155,6 +156,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   const changedCity = (): void => {
     clock.refresh();
     cities.request();
+    info.changed();
     // show it in the next frame
     [pending, syncedAt] = [true, -SYNC_MS];
   };
@@ -229,21 +231,23 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     framed = place;
     overlay.ask(place && engine.tileCorners(place.x, place.y));
   };
+  const windows: Windows = new Windows(
+    () => ui.closeBoard(),
+    // the frame goes with the front one
+    () => frameTile(queries.front),
+  );
+  const queries: Queries = new Queries(engine, pictures, windows, { rename: (place) => nameFacility(place), team: (place) => nameTeam(place) });
   /** What is on a tile. */
   const showQuery = (place: Place, silent = false): void => {
-    const query = engine.query(place.x, place.y);
-    if (!silent) sound.play(query.sounds);
-    const [name, stadium] = [engine.facilityName(place.x, place.y), engine.stadium(place.x, place.y)];
+    const facts = readQuery(engine, place);
+    if (!silent) sound.play(facts.query.sounds);
+    if (isDesk()) {
+      const [x, y] = middleOf(place);
+      return queries.open(place, camera.toScreen(x, y));
+    }
     // the frame knows where the tile is after a turn
-    const aside = name ? button('ghost', NAMES.rename, '', () => framed && nameFacility(framed)) : undefined;
-    const action = stadium?.waits
-      ? button('primary', NAMES.chooseTeam, '', () => framed && nameTeam(framed))
-      : query.facility && query.building === CITY_HALL
-        ? button('ghost', LAND_PAGE.title, '', () => showLandUse())
-        : undefined;
-    const foot = action && element('div', 'pair one');
-    foot?.append(action!);
-    ui.openSheet(QUERY, placeName(query), queryBody(query, pictures, name, stadium), { aside, foot });
+    const { title, body, aside, foot } = queryParts(facts, pictures, { rename: () => framed && nameFacility(framed), team: () => framed && nameTeam(framed), landUse: () => showLandUse() });
+    ui.openSheet(QUERY, title, body, { aside, foot });
     frameTile(place);
   };
   /** The table of the city hall. It keeps the key of the query, so that the frame stays around the hall. */
@@ -291,7 +295,8 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   const nameFacility = (place: Place): void => {
     const known = engine.facilityName(place.x, place.y);
     if (!known) return ui.toast(NAMES.gone);
-    const back = (): void => showQuery(place, true);
+    // the window of the query stays open below the form
+    const back = (): void => (isDesk() ? ui.closeSheet() : showQuery(place, true));
     showForm(
       textForm({
         title: NAMES.rename,
@@ -329,7 +334,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     const place = { x, y };
     moveTo(engine.tileCorners(x, y));
     frameTile(place);
-    setTimeout(() => framed === place && frameTile(null), FRAME_MS);
+    setTimeout(() => framed === place && frameTile(queries.front), FRAME_MS);
   };
 
   // ---- the turn of the map ----
@@ -373,7 +378,9 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     // nothing of the old direction stays
     map.forget();
     signs.read();
-    if (framed) Object.assign(framed, place(framed));
+    const front = queries.front;
+    queries.turned(place);
+    if (framed && framed !== front) Object.assign(framed, place(framed));
     frameTile(framed);
     builder.turned(place);
     if (ui.sheetOpen === CHOICE) ui.closeSheet();
@@ -383,6 +390,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     }
     changedCity();
     info.month();
+    windows.refresh();
   };
   const useTool = (tool: Tool): void => {
     ui.closeSheet();
@@ -454,7 +462,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     busy: () => builder.busy || menu.starting,
     changed: () => cities.request(),
   });
-  const info = new Info(ui, {
+  const info: Info = new Info(ui, windows, {
     engine,
     news,
     status: () => clock.status,
@@ -543,6 +551,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       shake.stop();
       builder.pick(null);
       ui.closeSheet();
+      windows.closeAll();
       ui.toast('');
       news.open(entries);
       ([0, 1, 2] as View[]).forEach((view) => engine.openView(view));
@@ -630,6 +639,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   };
   const createCity = (): void => {
     ui.closeSheet();
+    windows.closeAll();
     founding.show();
   };
   const turns = {
@@ -733,6 +743,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     builder,
     ui,
     info,
+    windows,
     menu,
     alert,
     views,
@@ -774,8 +785,15 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   const followChange = (): void => {
     ui.closeBoard();
     views.close();
-    if (isDesk()) desk.begin();
-    else desk.end();
+    // a page or a query moves from the sheet into a window
+    const page = info.current;
+    const asked = ui.sheetOpen === QUERY ? framed : null;
+    if (isDesk()) {
+      if (ui.sheetOpen === INFO || asked) ui.closeSheet();
+      desk.begin();
+      if (page) info.page(page);
+      else if (asked) showQuery(asked, true);
+    } else desk.end();
     menu.screenChanged();
     editor.screenChanged();
     ui.measure();
@@ -791,6 +809,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     signs.forget();
     map.refresh();
     ui.measure();
+    windows.refit();
   });
   if (setting('font') === 'pixel') applyFont();
 
@@ -877,7 +896,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       else if (!desk.on) dock.update(clock.status.funds, alert.units);
       if (desk.on) desk.update(now);
       overlay.draw();
-      info.tick();
+      info.tick(now);
       if (interval) meter.frame(interval, performance.now() - begin);
       showNumbers(now);
     } catch (error) {

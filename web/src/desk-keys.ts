@@ -75,7 +75,9 @@ export class Keys {
     this.fast = event.shiftKey;
     if (event.isComposing || !desk.playing) return;
     if (code === 'Escape') return desk.escape();
-    if (target instanceof Element && target.matches('input, textarea, select')) return;
+    if (target instanceof Element && target.matches('input:not([type=range]), textarea, select')) return;
+    // a slider takes only the keys that move it
+    if (target instanceof Element && target.matches('input') && /^(Arrow|Page|Home|End)/.test(code)) return;
     if (desk.popKey(event)) return event.preventDefault();
     if (event.ctrlKey || event.metaKey) {
       if (code !== 'KeyZ' || event.shiftKey || event.altKey) return;

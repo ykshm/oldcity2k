@@ -17,6 +17,8 @@ const GRAPH_DAY = 21;
 /** The graph, in CSS pixels. In a low window its whole height must fit above the tools. */
 const [TOP, BELOW, RIGHT] = [10, 26, 10];
 const [HIGH, LOW, LOW_WINDOW] = [176, 156, 620];
+/** In a window that the player can make larger it takes the room that is left, and at least this. */
+const LEAST = 110;
 const SVG = 'http://www.w3.org/2000/svg';
 
 /** What the player looked at last. */
@@ -103,7 +105,8 @@ export const graphsPage: InfoPage = {
 
       // ---- the picture ----
       const width = card.clientWidth - 24;
-      const height = window.innerHeight < LOW_WINDOW ? LOW : HIGH;
+      const room = place.room(plot);
+      const height = room ? Math.max(LEAST, room.height) : window.innerHeight < LOW_WINDOW ? LOW : HIGH;
       plot.setAttribute('viewBox', `0 0 ${width} ${height}`);
       plot.setAttribute('width', String(width));
       plot.setAttribute('height', String(height));
@@ -173,7 +176,7 @@ export const graphsPage: InfoPage = {
       ends.body,
       note,
     );
-    place.show(INFO_TITLES.graphs, body, { refresh: update });
+    place.show(INFO_TITLES.graphs, body, { refresh: update, resized: update });
     update();
   },
 };

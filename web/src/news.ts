@@ -213,18 +213,34 @@ export const newsPage: InfoPage = {
   icon: 'news',
   open: (place) => {
     const body = element('div', 'stack');
-    const { entries } = place.news;
-    if (entries.length === 0) body.append(element('p', 'note', TOLD.empty));
-    else {
-      const list = element('ul', 'rows news');
-      for (const entry of [...entries].reverse()) {
-        const { year, month, text } = entry;
-        const row = element('li', '', `<span><small>${year}年${month}月</small><b>${text}</b></span>`);
-        if (entry.x >= 0) row.append(button('ghost', SHOW_PLACE, '', () => place.look(entry.x, entry.y)));
-        list.append(row);
+    const [empty, list, note] = [element('p', 'note', TOLD.empty), element('ul', 'rows news'), element('p', 'note', TOLD.note)];
+    const rows = new Map<NewsEntry, HTMLElement>();
+    const rowOf = (entry: NewsEntry): HTMLElement => {
+      const { year, month, text } = entry;
+      const row = element('li', '', `<span><small>${year}年${month}月</small><b>${text}</b></span>`);
+      if (entry.x >= 0) row.append(button('ghost', SHOW_PLACE, '', () => place.look(entry.x, entry.y)));
+      return row;
+    };
+    let known: NewsEntry[] | null = null;
+    /** Add what is new. The other rows stay, with the press on them. */
+    const update = (): void => {
+      const { entries } = place.news;
+      if (entries === known) return;
+      known = entries;
+      for (const entry of entries) {
+        if (rows.has(entry)) continue;
+        rows.set(entry, rowOf(entry));
+        list.prepend(rows.get(entry)!);
       }
-      body.append(list, element('p', 'note', TOLD.note));
-    }
-    place.show(INFO_TITLES.news, body);
+      for (const [entry, row] of rows) {
+        if (entries.includes(entry)) continue;
+        row.remove();
+        rows.delete(entry);
+      }
+      if (entries.length === 0) body.replaceChildren(empty);
+      else if (!list.parentElement) body.replaceChildren(list, note);
+    };
+    update();
+    place.show(INFO_TITLES.news, body, isDesk() ? { refresh: update } : {});
   },
 };

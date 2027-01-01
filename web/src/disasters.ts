@@ -57,6 +57,8 @@ export const disastersPage: InfoPage = {
 
     const update = (): void => {
       const { ended, disaster } = place.status();
+      // the menu of the screen for a mouse has the same switch
+      allow.setAttribute('aria-checked', String(engine.emergency().disastersOff === 0));
       const stops = ended !== 0 || disaster !== 0;
       write(note, ended ? DISASTER_PAGE.ended : disaster ? DISASTER_PAGE.running : '');
       note.hidden = !stops;

@@ -28,7 +28,7 @@ const RECENT = 3;
 
 export function menus(desk: Desk): [string, () => Entry[]][] {
   const { parts } = desk;
-  const { clock, menu, info, ui, views, builder, engine, news } = parts;
+  const { clock, menu, info, windows, ui, views, builder, engine, news } = parts;
   const shown = (run: () => void) => (): void => desk.unlessAsked(run);
   const page = (id: string): Row => {
     const found = INFO_PAGES.find((known) => known.id === id)!;
@@ -66,7 +66,7 @@ export function menus(desk: Desk): [string, () => Entry[]][] {
           label: DESK.automatic,
           on: clock.status.automaticBudget !== 0,
           // the page of the budget, or the question of the year, has the same switch
-          disabled: info.current === 'budget' || ui.asks,
+          disabled: windows.has('budget') || ui.asks,
           run: () => {
             engine.setBudget(ratesOf(engine.budget()), clock.status.automaticBudget === 0);
             parts.changed();
@@ -114,7 +114,10 @@ export function menus(desk: Desk): [string, () => Entry[]][] {
         ...PAGE_ORDER.map((id) => (id === '-' ? id : page(id))),
         '-',
         { label: DESK.list, run: shown(() => info.open()) },
-        { label: DESK.closeWindow, key: 'Esc', disabled: !ui.sheetOpen || ui.asks, run: () => ui.closeSheet() },
+        '-',
+        ...(windows.list.length ? [DESK.openWindows, ...windows.list.map(({ key, title }, at) => ({ label: title, radio: true, on: at === 0, run: shown(() => windows.front(key)) })), '-' as const] : []),
+        { label: DESK.closeWindow, key: 'Esc', disabled: !windows.list.length || ui.asks, run: () => void windows.closeFront() },
+        { label: DESK.closeAll, disabled: !windows.list.length || ui.asks, run: () => windows.closeAll() },
       ],
     ],
     [

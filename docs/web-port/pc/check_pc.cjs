@@ -2,186 +2,15 @@
 // keyboard. Refer to ../pc.md.
 //
 // node check_pc.cjs <web/dist> <output folder for the screenshots>
-const { chromium } = require('playwright');
 const fs = require('node:fs');
-const http = require('node:http');
 const path = require('node:path');
+const { begin, GROUPS, near, wait } = require('./page.cjs');
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.png': 'image/png', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const [dist, output] = process.argv.slice(2);
-fs.mkdirSync(output, { recursive: true });
-const server = http.createServer((request, response) => {
-  const url = new URL(request.url, 'http://localhost').pathname;
-  const file = path.join(dist, url === '/' ? 'index.html' : path.normalize(url));
-  if (!fs.existsSync(file)) return response.writeHead(404).end();
-  response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file));
-});
-const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
-const near = (one, other, most) => Math.abs(one - other) <= most;
-const GROUPS = [
-  ['撤去', [0, 1, 2, 3, 4]],
-  ['自然', [12, 13]],
-  ['出動', [-1, -2, -3]],
-  ['電気', [36, 38, 39, 40, 41, 42, 43, 44, 45, 46]],
-  ['水道', [48, 49, 50, 51, 52]],
-  ['特別', [60, 61, 62, 63, 65, 66, 67, 68]],
-  ['道路', [72, 73, 74, 75, 76]],
-  ['鉄道', [84, 85, 86, 87, 88]],
-  ['港', [96, 97]],
-  ['住宅', [108, 109]],
-  ['商業', [120, 121]],
-  ['工業', [132, 133]],
-  ['教育', [144, 145, 146, 147]],
-  ['公共', [156, 157, 158, 159]],
-  ['公園', [168, 169, 170, 171, 172]],
-];
 const PAGES = ['予算', '条例', '公債', '人口', '産業', 'グラフ', '地図', '隣の街'];
 
 (async () => {
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}/`;
-  const browser = await chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });
-  const problems = [];
-  let where = '';
-  const check = (ok, text) => {
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${where} ${text}`);
-    if (!ok) problems.push(`${where} ${text}`);
-  };
-
-  const openPage = async (size, settings = {}, options = {}) => {
-    const context = await browser.newContext({ viewport: size, acceptDownloads: true, ...options });
-    await context.addInitScript((settings) => localStorage.getItem('oldcity2k') || localStorage.setItem('oldcity2k', JSON.stringify(settings)), settings);
-    const page = await context.newPage();
-    page.setDefaultTimeout(15000);
-    page.on('console', (message) => problems.push(`${where} console ${message.type()}: ${message.text()}`));
-    page.on('pageerror', (error) => problems.push(`${where} page error: ${error.message}`));
-    page.on('response', (response) => response.status() >= 400 && problems.push(`${where} HTTP ${response.status()} ${response.url()}`));
-    await page.goto(base);
-    await page.waitForFunction(() => document.documentElement.dataset.state === 'ready', null, { timeout: 60000 });
-    const own = {
-      page,
-      context,
-      frames: () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))))),
-      key: async (key) => {
-        await page.keyboard.press(key);
-        await own.frames();
-      },
-      run: (code, value) => page.evaluate(code, value),
-      box: (selector) => page.locator(selector).first().boundingBox(),
-      text: (selector) => page.locator(selector).first().innerText(),
-      shows: (selector) => page.locator(selector).first().isVisible(),
-      title: () => page.evaluate(() => (document.querySelector('#sheet').classList.contains('open') ? document.querySelector('#sheet h2').textContent : '')),
-      funds: () => page.evaluate(() => window.oldcity2k.engine.status().funds),
-      tool: () => page.evaluate(() => window.oldcity2k.builder.tool?.tool ?? null),
-      toast: () => page.evaluate(() => (document.querySelector('#toast').classList.contains('on') ? document.querySelector('#toast').textContent : '')),
-      eye: () => page.evaluate(() => [window.oldcity2k.camera.x, window.oldcity2k.camera.y, window.oldcity2k.camera.zoom]),
-      still: () => page.waitForFunction(() => !window.oldcity2k.camera.moving),
-      /** The cost that the board beside the mouse shows. */
-      tag: async () => {
-        await own.frames();
-        return page.evaluate(() => {
-          const tag = document.querySelector('#tag');
-          const { left, top } = tag.getBoundingClientRect();
-          return tag.hidden ? null : { text: tag.innerText, cost: Number(/\$([\d,]+)/.exec(tag.innerText)?.[1].replaceAll(',', '') ?? NaN), no: tag.classList.contains('no'), left, top };
-        });
-      },
-      pick: async (tool) => {
-        const [name] = GROUPS.find(([, tools]) => tools.includes(tool));
-        await page.getByRole('button', { name: new RegExp(`^${{ 撤去: '撤去・整地', 出動: '緊急出動', 特別: '特別な建物', 公園: '公園・娯楽' }[name] ?? name}の一覧$`) }).click();
-        await page.locator(`.fly [data-tool="${tool}"]`).click();
-        await own.frames();
-      },
-      /** Put tiles in the middle of the map, and give their middles on the screen. */
-      show: async (tiles) => {
-        await page.evaluate((tiles) => {
-          const { engine, camera } = window.oldcity2k;
-          const middles = tiles.map(([x, y]) => engine.tileCorners(x, y).reduce((sum, corner) => [sum[0] + corner[0] / 4, sum[1] + corner[1] / 4], [0, 0]));
-          camera.stop();
-          camera.zoomAt(1, camera.middleX, camera.middleY);
-          camera.goTo((middles[0][0] + middles.at(-1)[0]) / 2, (middles[0][1] + middles.at(-1)[1]) / 2);
-        }, tiles);
-        await own.still();
-        await own.frames();
-        return page.evaluate(
-          (tiles) =>
-            tiles.map(([x, y]) => {
-              const { engine, camera } = window.oldcity2k;
-              const middle = engine.tileCorners(x, y).reduce((sum, corner) => [sum[0] + corner[0] / 4, sum[1] + corner[1] / 4], [0, 0]);
-              return camera.toScreen(...middle);
-            }),
-          tiles,
-        );
-      },
-      pull: async ([from, to], release = true) => {
-        await page.mouse.move(...from);
-        await page.mouse.down();
-        await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
-        await page.mouse.move(...to);
-        const tag = await own.tag();
-        if (release) await page.mouse.up();
-        await own.frames();
-        return tag;
-      },
-      menu: async (menu, entry) => {
-        await page.locator('.menu-name', { hasText: menu }).click();
-        await page.locator('.menu-list button').filter({ has: page.locator('span', { hasText: new RegExp(`^${entry}$`) }) }).click();
-        await own.frames();
-      },
-      shot: async (name) => {
-        await page.waitForFunction(() => window.oldcity2k.map.complete, null, { timeout: 20000 });
-        await wait(250);
-        await page.screenshot({ path: path.join(output, `pc-${name}.png`) });
-      },
-    };
-    return own;
-  };
-  const sample = async (own) => {
-    await own.page.getByRole('button', { name: '見本の都市で始める' }).click();
-    await own.page.waitForFunction(() => window.oldcity2k.cities.current);
-    await own.run(() => window.oldcity2k.engine.allowDisasters(false));
-    await own.key('Space');
-    await wait(300);
-  };
-  /** Free flat land, and the places for a bridge and a tunnel. */
-  const places = (own) =>
-    own.run(() => {
-      const { engine } = window.oldcity2k;
-      const edge = engine.status().edge;
-      const tile = (x, y) => ({ x, y });
-      const ready = (tool, one, other) => {
-        const plan = engine.plan(tool, one, other, {});
-        return plan.state === 0 || plan.reason === 0 ? plan : null;
-      };
-      const found = { road: null, zone: null, house: null, bridge: null, tunnel: null, state: engine.plan(72, tile(0, 0), tile(0, 0), {}).state };
-      const flat = (x, y, size) => {
-        const all = [];
-        for (let dx = 0; dx < size; dx++) for (let dy = 0; dy < size; dy++) all.push(engine.query(x + dx, y + dy));
-        return all.every(({ building, ground, zone, altitude }) => building === 0 && ground === 1 && zone === 0 && altitude === all[0].altitude);
-      };
-      for (let x = 8; x < edge - 16; x += 2)
-        for (let y = 8; y < edge - 16; y += 2) {
-          if (found.road && found.zone && found.house) break;
-          if (!flat(x, y, 8)) continue;
-          const key = !found.road ? 'road' : !found.zone ? 'zone' : 'house';
-          if (Object.values(found).every((known) => !Array.isArray(known) || Math.hypot(known[0] - x, known[1] - y) > 9)) found[key] = [x, y];
-        }
-      for (let x = 4; x < edge - 20 && !(found.bridge && found.tunnel); x++)
-        for (let y = 4; y < edge - 20; y++) {
-          if (!found.tunnel) {
-            const plan = engine.plan(74, tile(x, y), tile(x, y), {});
-            const last = plan.tiles.at(-1);
-            if (plan.reason === 0 && plan.cost > 0 && engine.tileAt(...engine.tileCorners(x, y).reduce((sum, corner) => [sum[0] + corner[0] / 4, sum[1] + corner[1] / 4], [0, 0]))?.x === x) found.tunnel = [x, y, plan.cost, last.x, last.y];
-          }
-          if (!found.bridge && engine.query(x, y).ground === 1 && engine.query(x + 1, y).ground > 1)
-            for (let far = 3; far < 14; far++) {
-              if (engine.query(x + far, y).ground !== 1) continue;
-              const plan = engine.plan(72, tile(x, y), tile(x + far, y), {});
-              if (plan.question === 1) found.bridge = [x, y, x + far, y];
-              break;
-            }
-        }
-      return found;
-    });
+  const { state, problems, check, openPage, sample, places, finish } = await begin(dist, output);
 
   try {
     for (const [size, font] of [
@@ -189,7 +18,7 @@ const PAGES = ['予算', '条例', '公債', '人口', '産業', 'グラフ', '�
       [{ width: 1920, height: 1080 }, 'pixel'],
     ]) {
       const name = `${size.width}x${size.height}`;
-      where = name;
+      state.where = name;
       const own = await openPage(size, { font });
       const { page, key, run, box, text, title, funds, tool, tag, pull, show, pick, menu, shot, frames, toast, eye, still } = own;
       const first = size.width === 1280;
@@ -599,39 +428,39 @@ const PAGES = ['予算', '条例', '公債', '人口', '産業', 'グラフ', '�
       for (const entry of PAGES) {
         await menu('窓', entry);
         const shown = await title();
-        const { x, y, width, height } = await box('#sheet');
-        check(shown === entry, `the menu 窓: ${entry}`);
-        check(x === 192 && y === 44 && width >= 420 && width <= 520 && y + height <= size.height - 44 + 1, `its window is over the map (${width} by ${Math.round(height)})`);
-        const wide = await run(() => document.querySelector('#sheet-body').scrollWidth - document.querySelector('#sheet-body').clientWidth);
+        const { x, y, width, height } = await box('.window');
+        check(shown === entry && !(await own.shows('#sheet.open')), `the menu 窓: ${entry}`);
+        check(x === 192 && y === 44 && width >= 420 && width <= 540 && y + height <= size.height - 32, `its window is over the map (${width} by ${Math.round(height)})`);
+        const wide = await run(() => document.querySelector('.window-body').scrollWidth - document.querySelector('.window-body').clientWidth);
         check(wide <= 0, `nothing of ${entry} is cut (${wide})`);
         if (entry === '予算' || entry === '条例') {
           await key('3');
           const date = await run(() => window.oldcity2k.engine.status().ageInDays);
           await wait(500);
-          check((await run(() => window.oldcity2k.engine.status().ageInDays)) === date && (await text('#sheet .stops')).includes('止まります'), `the time stands while ${entry} is open`);
+          check((await run(() => window.oldcity2k.engine.status().ageInDays)) === date && (await text('.window .stops')).includes('止まります'), `the time stands while ${entry} is open`);
           await key('Space');
         }
         if (['予算', 'グラフ', '地図'].includes(entry) && (first || entry === '地図')) await shot(`${name}-page-${PAGES.indexOf(entry)}`);
         if (entry === '人口') await key('Escape');
-        else if (entry === '公債') await menu('窓', '窓を閉じる');
-        else await page.locator('#sheet-close').click();
+        else if (entry === '公債') await menu('窓', 'いちばん前の窓を閉じる');
+        else await page.locator('.window-close').click();
         await frames();
         check((await title()) === '', 'and closes');
       }
       await menu('窓', '情報の一覧');
-      check((await title()) === '情報' && (await page.locator('#sheet .menu-entry').count()) === 10, 'the list of the pages');
-      for (const entry of await page.locator('#sheet .menu-entry').allInnerTexts()) {
-        await page.locator('#sheet .menu-entry', { hasText: entry.trim() }).click();
+      check((await title()) === '情報' && (await page.locator('.window .menu-entry').count()) === 10, 'the list of the pages');
+      for (const entry of await page.locator('.window .menu-entry').allInnerTexts()) {
+        await page.locator('.window .menu-entry', { hasText: entry.trim() }).click();
         await frames();
-        check((await title()) === entry.trim() || (await title()) !== '情報', `the list opens ${await title()}`);
-        await page.locator('#sheet-back').click();
+        check((await title()) === entry.trim() && (await own.windows()).length === 2, `the list opens ${await title()} in another window`);
+        await key('Escape');
       }
       await key('Escape');
       await menu('知らせ', '知らせの一覧');
       check((await title()) === '知らせ', 'the menu 知らせ');
-      await page.locator('#sheet-close').click();
+      await page.locator('.window-close').click();
       await menu('ヘルプ', 'キーとマウス');
-      check((await title()) === 'キーとマウス' && (await page.locator('.keys dt').count()) === 28, 'the list of the keys and the mouse');
+      check((await title()) === 'キーとマウス' && (await page.locator('.keys dt').count()) === 30, 'the list of the keys and the mouse');
       if (first) await shot(`${name}-keys`);
       await menu('ヘルプ', 'ライセンス');
       check((await title()) === 'ライセンス' && /Daniel Gimmer/.test(await text('#sheet-body')), 'the licenses');
@@ -652,12 +481,13 @@ const PAGES = ['予算', '条例', '公債', '人口', '産業', 'グラフ', '�
 
       // ---- the small boards ----
       await menu('窓', '条例');
-      const sign = page.locator('#sheet .corner').nth(3);
+      const sign = page.locator('.window .corner').nth(3);
+      await sign.scrollIntoViewIfNeeded();
       const signBox = await sign.boundingBox();
       await sign.click();
       await frames();
       const small = await box('#board');
-      check(small.width < 340 && small.x > signBox.x && small.x - signBox.x < 60 && near(small.y, signBox.y, 40), 'the small board lies beside the press');
+      check(small.width < 340 && small.x > signBox.x && small.x - signBox.x < 60 && near(small.y, signBox.y, 40), `the small board lies beside the press (${Math.round(small.x - signBox.x)}, ${Math.round(small.y - signBox.y)})`);
       if (first) await shot(`${name}-board`);
       await page.mouse.click(size.width - 60, size.height - 120);
       await frames();
@@ -706,7 +536,8 @@ const PAGES = ['予算', '条例', '公債', '人口', '産業', 'グラフ', '�
       await key('4');
       await page.waitForFunction(() => window.oldcity2k.engine.status().question !== 0, null, { timeout: 60000 });
       await frames();
-      check((await title()) !== 'グラフ' && !(await own.shows('#sheet-close')), `a question takes the place of a page: ${await title()}`);
+      check((await title()) !== 'グラフ' && !(await own.shows('#sheet-close')), `a question lies over a page: ${await title()}`);
+      check((await own.windows()).join() === 'グラフ' && (await run(() => document.querySelector('.window .window-close').closest('[inert]') !== null)), 'and the page takes no press');
       await key('Escape');
       await key('b');
       check((await toast()).includes('先に'), 'its answer comes first');
@@ -823,7 +654,7 @@ const PAGES = ['予算', '条例', '公債', '人口', '産業', 'グラフ', '�
     }
 
     // ---- a finger ----
-    where = 'touch';
+    state.where = 'touch';
     const tablet = await openPage({ width: 1280, height: 800 }, {}, { isMobile: true, hasTouch: true });
     check((await tablet.run(() => document.documentElement.dataset.screen)) === undefined, 'a wide screen for fingers keeps the screen for a phone');
     await tablet.page.getByRole('button', { name: '見本の都市で始める' }).tap();
@@ -856,11 +687,7 @@ const PAGES = ['予算', '条例', '公債', '人口', '産業', 'グラフ', '�
     check((await tablet.title()) === '警察署', 'a finger asks');
     await tablet.context.close();
   } catch (error) {
-    problems.push(`${where} ${error.stack}`);
+    problems.push(`${state.where} ${error.stack}`);
   }
-  await browser.close();
-  server.close();
-  problems.forEach((problem) => console.log(`PROBLEM ${problem}`));
-  console.log(problems.length ? 'FAIL' : 'PASS');
-  process.exitCode = problems.length ? 1 : 0;
+  await finish();
 })();
