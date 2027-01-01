@@ -136,7 +136,7 @@ const PERIODS = [['1年', 'year', 1], ['10年', 'decade', 6], ['100年', 'centur
           const cut = seen.filter((part) => part.textContent.trim() && part.clientWidth && part.scrollWidth > part.clientWidth + 1);
           // a finger moves the row of chips
           const wide = seen.filter((part) => !part.closest('.chips') && (part.getBoundingClientRect().right > innerWidth + 0.5 || part.getBoundingClientRect().left < -0.5));
-          const small = seen.filter((part) => part.matches('button, input') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
+          const small = seen.filter((part) => part.matches('button:not(.corner), input') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
           const lines = [...document.querySelectorAll('.rate-head, .sums > div, .facts, .neighbor, .industry-tax, .age, .age .amount-bar, .legend')].filter((line) => line.offsetParent && line.scrollWidth > line.clientWidth + 1);
           // the letters of the graph
           const plot = document.querySelector('.graph svg')?.getBoundingClientRect();

@@ -1,12 +1,13 @@
-// The board that explains a tool or an ordinance: its numbers from the engine, and the
-// lines of help-texts.ts or ordinance-texts.ts. The cards of the tools, the terrain editor
-// and the page of the ordinances open it.
+// The board that explains a tool, an ordinance or an industry: its numbers from the engine, and the
+// lines of help-texts.ts, ordinance-texts.ts or industry-texts.ts. The cards of the tools, the
+// terrain editor and the pages of the ordinances and the industries open it.
 import { cardOf, SIGN } from './catalog';
 import { button, element, money, write } from './dom';
-import { Shape, type LandToolFacts, type Tool } from './engine';
+import { Shape, type Industries, type LandToolFacts, type Tool } from './engine';
 import { LAND_HELP, TOOL_HELP } from './help-texts';
 import { icon } from './icons';
-import { ordinanceName } from './info-texts';
+import { INDUSTRY_PAGE, ordinanceName, UNITS_OF_VALUES } from './info-texts';
+import { INDUSTRIES_HELP, INDUSTRY_HELP, POLLUTING } from './industry-texts';
 import { DENSITIES, LAND, LAND_TOOLS } from './land-texts';
 import { FIRST_COST, ORDINANCE_HELP } from './ordinance-texts';
 import { missingText, outputText, priceText } from './words';
@@ -88,6 +89,32 @@ export function ordinanceHelp(ordinance: number): { board: HelpBoard; update(ite
     update: ({ enabled, yearly }) => {
       write(amount!, money(Math.abs(yearly)));
       write(now!, HELP.turned(enabled));
+    },
+  };
+}
+
+/** The share of some people in the whole, as the page of the industries writes it. */
+export const shareText = (part: number, whole: number): string => UNITS_OF_VALUES.percent((whole ? (part / whole) * 100 : 0).toFixed(1));
+
+/** An industry, or with null what the taxes of the industries do. `update` writes its numbers again. */
+export function industryHelp(industry: number | null): { board: HelpBoard; update(now: Industries): void } {
+  const page = INDUSTRY_PAGE;
+  const list = values((industry === null ? [page.whole, page.polluting, page.largest] : [page.share, page.demand, page.tax]).map((label) => [label, '']));
+  const places = list.querySelectorAll('dd');
+  return {
+    board: {
+      title: industry === null ? page.taxes : page.names[industry]!,
+      top: [list],
+      text: linesOf(industry === null ? INDUSTRIES_HELP : INDUSTRY_HELP[industry]),
+    },
+    update: ({ taxRate, items }) => {
+      const shares = items.map(({ share }) => share);
+      const whole = shares.reduce((sum, share) => sum + share, 0);
+      const own = industry === null ? null : items[industry]!;
+      const texts = own
+        ? [shareText(own.share, whole), String(own.demand), UNITS_OF_VALUES.percent(String(own.tax))]
+        : [UNITS_OF_VALUES.percent(String(taxRate)), shareText(POLLUTING.reduce((sum, at) => sum + shares[at]!, 0), whole), shareText(Math.max(...shares), whole)];
+      texts.forEach((text, at) => write(places[at]!, text));
     },
   };
 }

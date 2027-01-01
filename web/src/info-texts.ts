@@ -388,6 +388,11 @@ export const INDUSTRY_PAGE = {
   empty: 'まだ工業がありません',
   demand: '国の需要',
   tax: '税',
+  // the boards that explain the page and the industries
+  taxes: '産業の税',
+  share: '割合',
+  polluting: '公害の4産業',
+  largest: '一番多い割合',
   /** In the order of the engine. */
   names: ['鉄鋼・鉱業', '繊維', '石油・化学', '食品', '建設', '自動車', '航空宇宙', '金融', 'メディア', '電子機器', '観光'],
 };

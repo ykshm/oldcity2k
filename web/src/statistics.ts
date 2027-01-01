@@ -1,5 +1,6 @@
 // The pages of the population, the industries and the neighbors.
 import { button, element, write } from './dom';
+import { helpSign, industryHelp, shareText } from './help';
 import { icon } from './icons';
 import { INDUSTRY_PAGE, INFO_TITLES, NEIGHBOR_PAGE, POPULATION_PAGE, UNITS_OF_VALUES } from './info-texts';
 import type { InfoPage } from './info';
@@ -90,12 +91,21 @@ export const industriesPage: InfoPage = {
     const card = element('div', 'rates');
     const { list, values } = facts([INDUSTRY_PAGE.whole]);
     const empty = element('p', 'note', INDUSTRY_PAGE.empty);
+    /** Writes the numbers of the board that was opened last. */
+    let explained = (): void => {};
+    const sign = (name: string, industry: number | null): HTMLElement =>
+      helpSign(name, () => {
+        const help = industryHelp(industry);
+        explained = () => help.update(engine.industries());
+        explained();
+        place.explain(help.board);
+      });
     const rows = INDUSTRY_PAGE.names.map((name, industry) => {
       const row = element('div', 'rate industry');
       row.dataset.industry = String(industry);
       const head = element('div', 'rate-head', `<b>${name}</b>`);
       const share = element('span', 'amount');
-      head.append(share);
+      head.append(sign(name, industry), share);
       const { track, fill } = bar();
       const line = element('div', 'industry-tax');
       const demand = element('span', 'demand');
@@ -112,7 +122,9 @@ export const industriesPage: InfoPage = {
       card.append(row);
       return { share, fill, demand, tax, less, more };
     });
-    body.append(list, empty, card, element('p', 'note', INDUSTRY_PAGE.note));
+    const note = element('div', 'sign-note');
+    note.append(element('p', 'note', INDUSTRY_PAGE.note), sign(INDUSTRY_PAGE.taxes, null));
+    body.append(list, empty, card, note);
 
     const update = (): void => {
       const { taxRate, items } = engine.industries();
@@ -121,14 +133,14 @@ export const industriesPage: InfoPage = {
       empty.hidden = whole > 0;
       items.forEach(({ share, tax, demand }, at) => {
         const row = rows[at]!;
-        const part = whole ? share / whole : 0;
-        row.fill.style.setProperty('--v', String(part));
-        write(row.share, UNITS_OF_VALUES.percent((part * 100).toFixed(1)));
+        row.fill.style.setProperty('--v', String(whole ? share / whole : 0));
+        write(row.share, shareText(share, whole));
         write(row.demand, `${INDUSTRY_PAGE.demand} ${demand}`);
         write(row.tax, UNITS_OF_VALUES.percent(String(tax)));
         row.less.disabled = tax <= 0;
         row.more.disabled = tax >= HIGHEST_INDUSTRY_TAX;
       });
+      explained();
     };
     place.show(INFO_TITLES.industries, body, { refresh: update });
     update();
