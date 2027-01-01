@@ -61,6 +61,7 @@ impl Game {
 
     /// A game of a session that just opened.
     pub fn new(mut session: Session) -> Self {
+        session.city.fixes = crate::FIXES;
         // the original checks what the city needs when it opens
         session.with_engine(|engine| engine.refresh_city_status());
 

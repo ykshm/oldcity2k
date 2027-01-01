@@ -777,6 +777,9 @@ struct Trial {
 /// Run a request and put the session back. `funds` replaces the funds.
 fn attempt(session: &mut Session, request: &Request, shape: Shape, funds: Option<i64>) -> Trial {
     let saved = Saved::take(session);
+    // the plan shows every tree as gone and does not tell which one a protest
+    // keeps: that is a draw of the edit, and it costs the same
+    session.city.fixes.protest_keeps_tree = false;
 
     if let Some(funds) = funds {
         session.city.set_funds(funds);
@@ -934,7 +937,7 @@ fn plan_building(plan: &mut Plan, city: &City, request: &Request, tile: i64) {
     }
 
     if NUISANCES.contains(&tile) {
-        plan.residents = residents_near(city, request.finish, area).min(NUISANCE_ODDS);
+        plan.residents = residents_near(city, site.position, area).min(NUISANCE_ODDS);
     }
 }
 
@@ -959,11 +962,12 @@ fn building_reason(city: &City, point: Vec2i, tile: i64) -> Reason {
     }
 }
 
-fn residents_near(city: &City, selected: Vec2i, area: i64) -> i64 {
+/// As the building command counts them with `Fixes::nuisance_reach_from_site`.
+fn residents_near(city: &City, origin: Vec2i, area: i64) -> i64 {
     let span = |at: i64| (at - NUISANCE_REACH).max(0)..(at + area + NUISANCE_REACH).min(city.map_size);
 
-    span(selected.x)
-        .flat_map(|x| span(selected.y).map(move |y| (x, y)))
+    span(origin.x)
+        .flat_map(|x| span(origin.y).map(move |y| (x, y)))
         .filter(|(x, y)| [zone::LIGHT_RESIDENTIAL, zone::DENSE_RESIDENTIAL].contains(&city.zone_id(*x, *y)))
         .count() as i64
 }
@@ -1514,6 +1518,10 @@ pub fn build(session: &mut Session, request: &Request) -> Result<(Plan, Connecti
 
     if int(result, "easter_events", 0) > 0 {
         plan.notice = Reason::Protest;
+
+        for tile in &mut plan.tiles {
+            tile.value = session.city.building_id(tile.point.x, tile.point.y);
+        }
     }
 
     if !boolean(result, "connection_built") {

@@ -55,6 +55,21 @@ pub const CHUNK_IDS: [&str; 27] = [
     "XFIR", "XPOP", "XROG", "XGRP", "SCEN", "TEXT", "PICT", "TMPL", "XEXP", "XUPG",
 ];
 
+/// Repairs of defects that the desktop and Android versions keep. Each one is
+/// off at first. The web version turns them on; the city file never holds them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Fixes {
+    /// A forest protest keeps its tree, as in the original.
+    pub protest_keeps_tree: bool,
+    /// The residents near a nuisance building count from its site, not from
+    /// the chosen tile, so every side has the same reach.
+    pub nuisance_reach_from_site: bool,
+    /// An underground demolition that changes nothing is free.
+    pub free_idle_underground: bool,
+    /// A launch pays for each launch arcology, also for those without a record.
+    pub launch_pays_each_arcology: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct City {
     pub map_size: i64,
@@ -91,6 +106,9 @@ pub struct City {
     /// Region campaigns supply actual paired transport connections. None keeps
     /// the original single-city neighbor simulation.
     pub region_connections: Option<[i64; 2]>,
+    /// Runtime only. It is here and not in EngineState, because the tools do
+    /// not get the engine state.
+    pub fixes: Fixes,
 }
 
 impl City {

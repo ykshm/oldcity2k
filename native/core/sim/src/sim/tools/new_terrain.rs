@@ -141,6 +141,7 @@ pub fn generate(city: &mut City, landform: &Landform, random: &mut SimRandom) ->
         let mut maps = Maps {
             map_edge,
             expanded: false,
+            fixes: Default::default(),
             altitude: &mut altitude,
             buildings: &mut buildings,
             terrain: &mut terrain,

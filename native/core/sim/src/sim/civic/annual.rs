@@ -530,9 +530,20 @@ impl Annual<'_, '_> {
     /// launch_step, so the player can see each arcology go.
     fn launch_arcologies(&mut self, city: &mut City) {
         self.notice_ids.push(NOTICE_ARCOLOGY_LAUNCH_START);
+        let waiting = launch_sites(city).len() as i64;
 
         if !self.inputs.stage_launch {
             self.demolish_launch_arcologies(city);
+        }
+
+        // A city has at most 140 records for more than 300 arcologies, and the
+        // port pays by record. The notice of the payment reads this count.
+        if city.fixes.launch_pays_each_arcology {
+            self.launch_arcology_records = if self.inputs.stage_launch {
+                waiting
+            } else {
+                self.launched_structures
+            };
         }
 
         let funds = read_i32_be(&city.misc.data, misc_layout::FUNDS);
@@ -1223,6 +1234,66 @@ mod tests {
             let origin = Vec2i::new(edge - 3, edge - 3);
             overlay::write(&mut city.xtxt.data, origin.x * edge + origin.y, overlay::facility_id(record));
             assert_eq!(find_microsim_location(&city.xtxt.data, record, edge), origin);
+        }
+    }
+
+    /// 320 launch arcologies, of which 140 have a record, as many as a city can hold.
+    #[test]
+    fn a_launch_pays_each_arcology_only_with_the_fix() {
+        const SITES: i64 = 320;
+
+        for (fixed, staged, paid) in [(false, false, 140), (false, true, 140), (true, false, SITES), (true, true, SITES)] {
+            let mut city = empty_city(128);
+            city.fixes.launch_pays_each_arcology = fixed;
+
+            for site in 0..SITES {
+                let origin = Vec2i::new(site / 32 * 4, site % 32 * 4);
+
+                for x in origin.x..origin.x + 4 {
+                    for y in origin.y..origin.y + 4 {
+                        city.xbld.data[(x * 128 + y) as usize] = tiles::LAUNCH_ARCOLOGY as u8;
+                    }
+                }
+
+                crate::sim::tools::set_corners(&mut city.xzon.data, origin, 4, 0, 128);
+            }
+
+            city.set_misc_u32(misc_layout::TILE_COUNTS + tiles::LAUNCH_ARCOLOGY * 4, SITES * 16);
+
+            for record in 10..150 {
+                let offset = record * sc2microsim_layout::RECORD_SIZE;
+                city.xmic.data[offset as usize] = tiles::LAUNCH_ARCOLOGY as u8;
+                write_u16_be(&mut city.xmic.data, offset + 2, 65);
+                write_u16_be(&mut city.xmic.data, offset + 4, 60000);
+            }
+
+            let (random, lfsr) = (&mut SimRandom::new(1), &mut SimLfsrRandom::new(1));
+            let mut inputs = AnnualInputs {
+                bus_passengers: 0,
+                rail_passengers: 0,
+                subway_passengers: 0,
+                random: Some(random),
+                lfsr: Some(lfsr),
+                game: None,
+                power_usage_percent: 0,
+                water_usage_percent: 0,
+                australian_locale: false,
+                mayor_approval: 50,
+                stage_launch: staged,
+            };
+            let result = run(&mut city, &mut inputs);
+            assert!(result.arcology_launched, "fixed {fixed}, staged {staged}");
+            assert_eq!(result.launched_structures, if staged { 0 } else { SITES });
+            assert_eq!(result.launch_arcology_records, paid);
+            assert_eq!(city.funds(), paid * 100000);
+
+            if staged {
+                let step = launch_step(&mut city, &mut SimRandom::new(1), Vec::new(), 0, SITES);
+                assert_eq!((step.launched_structures, step.remaining_structures), (SITES, 0));
+                assert_eq!(city.funds(), paid * 100000, "the payment comes one time");
+            }
+
+            assert!(!city.xbld.data.contains(&(tiles::LAUNCH_ARCOLOGY as u8)));
         }
     }
 }

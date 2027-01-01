@@ -258,6 +258,16 @@ fn demolish_underground_point(maps: &mut Maps, point: Vec2i, random: &mut SimRan
         return PointResult::default();
     }
 
+    // A building keeps its PIPED flag, so without this each demolition under it
+    // costs money and changes nothing.
+    if maps.fixes.free_idle_underground
+        && underground_tile == under::EMPTY
+        && tunnel_level != 1
+        && maps.buildings[i] as i64 >= tiles::DEVELOPED_FIRST
+    {
+        return PointResult::default();
+    }
+
     if (maps.buildings[i] as i64) < tiles::DEVELOPED_FIRST {
         maps.flags[i] &= !(flag_bits::PIPED as u8);
     }
@@ -295,5 +305,83 @@ fn demolish_underground_point(maps: &mut Maps, point: Vec2i, random: &mut SimRan
         indices,
         effect_events,
         ..Default::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::city::Fixes;
+    use crate::sim::testing::{empty_city, sequence_random};
+
+    const AT: Vec2i = Vec2i::new(20, 20);
+    const ARGS: ToolArgs = ToolArgs {
+        group: 0,
+        subtool: 0,
+        cost: 1,
+        free_mode: false,
+    };
+
+    fn city(tile: i64, fixes: Fixes) -> City {
+        let mut city = empty_city(128);
+        let index = city.index_of(AT.x, AT.y) as usize;
+        city.xbld.data[index] = tile as u8;
+        city.set_funds(10);
+        city.fixes = fixes;
+        city
+    }
+
+    /// The first draw of 20 is a protest. The others are for the dust.
+    #[test]
+    fn a_protest_keeps_its_tree_only_with_the_fix() {
+        for keeps in [false, true] {
+            let fixes = Fixes {
+                protest_keeps_tree: keeps,
+                ..Fixes::default()
+            };
+            let mut city = city(tiles::TREE_FIRST, fixes);
+            let result = apply(&mut city, &ARGS, &[AT], &mut sequence_random(&[20, 0, 0]), false, false);
+
+            assert!(result.base.ok);
+            assert_eq!((result.easter_events, result.news_items.len(), result.base.cost), (1, 1, 1));
+            assert_eq!(city.funds(), 9);
+            assert_eq!(city.building_id(AT.x, AT.y), if keeps { tiles::TREE_FIRST } else { tiles::EMPTY });
+            assert_eq!(result.base.effect_events.len(), usize::from(!keeps));
+            assert_eq!(result.base.tile_indices.0.len(), usize::from(!keeps));
+
+            // without a protest the tree goes
+            let mut city = self::city(tiles::TREE_FIRST, fixes);
+            let result = apply(&mut city, &ARGS, &[AT], &mut sequence_random(&[1, 0, 0]), false, false);
+            assert_eq!(
+                (result.easter_events, city.building_id(AT.x, AT.y), city.funds()),
+                (0, tiles::EMPTY, 9)
+            );
+        }
+    }
+
+    /// The PIPED flag of a building stays, so nothing changes under it.
+    #[test]
+    fn an_idle_underground_demolition_is_free_only_with_the_fix() {
+        for free in [false, true] {
+            let fixes = Fixes {
+                free_idle_underground: free,
+                ..Fixes::default()
+            };
+            let mut city = city(tiles::DEVELOPED_FIRST, fixes);
+            let index = city.index_of(AT.x, AT.y) as usize;
+            city.xbit.data[index] = flag_bits::PIPED as u8;
+            let before = [city.xbld.data.clone(), city.xund.data.clone(), city.xbit.data.clone()];
+            let random = &mut sequence_random(&[1]);
+            let result = apply(&mut city, &ARGS, &[AT], random, true, false);
+
+            assert_eq!((result.base.ok, city.funds()), if free { (false, 10) } else { (true, 9) });
+            assert!(before == [city.xbld.data.clone(), city.xund.data.clone(), city.xbit.data.clone()]);
+
+            // a subway under the building still costs money and goes
+            city.xund.data[index] = under::SUBWAY_FIRST as u8;
+            city.set_funds(10);
+            assert!(apply(&mut city, &ARGS, &[AT], random, true, false).base.ok);
+            assert_eq!((city.underground_id(AT.x, AT.y), city.funds()), (under::EMPTY, 9));
+        }
     }
 }

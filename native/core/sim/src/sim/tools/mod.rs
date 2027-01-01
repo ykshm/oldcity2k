@@ -19,7 +19,7 @@ pub mod sounds;
 pub mod terrain;
 pub mod underground;
 
-use super::city::City;
+use super::city::{City, Fixes};
 use super::geom::Vec2i;
 use super::ids::sc2zone_layout as zone;
 use super::moving::spawner::VehicleCaps;
@@ -28,6 +28,8 @@ use super::moving::spawner::VehicleCaps;
 pub struct Maps<'a> {
     pub map_edge: i64,
     pub expanded: bool,
+    /// City.fixes.
+    pub fixes: Fixes,
     pub altitude: &'a mut [u8],
     pub buildings: &'a mut [u8],
     pub terrain: &'a mut [u8],
@@ -52,6 +54,7 @@ impl City {
         Maps {
             map_edge: self.map_size,
             expanded: crate::sim::expanded::enabled(self),
+            fixes: self.fixes,
             altitude: &mut self.altm.data,
             buildings: &mut self.xbld.data,
             terrain: &mut self.xter.data,
@@ -86,6 +89,7 @@ impl City {
         let vehicle_caps = VehicleCaps::for_city(self);
         let City {
             map_size,
+            fixes,
             altm,
             xbld,
             xter,
@@ -108,6 +112,7 @@ impl City {
             maps: Maps {
                 map_edge: *map_size,
                 expanded,
+                fixes: *fixes,
                 altitude: &mut altm.data,
                 buildings: &mut xbld.data,
                 terrain: &mut xter.data,

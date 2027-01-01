@@ -104,6 +104,7 @@ impl City {
         let vehicle_caps = crate::sim::moving::spawner::VehicleCaps::for_city(self);
         let City {
             map_size,
+            fixes,
             altm,
             xbld,
             xter,
@@ -126,6 +127,7 @@ impl City {
             maps: Maps {
                 map_edge: *map_size,
                 expanded,
+                fixes: *fixes,
                 altitude: &mut altm.data,
                 buildings: &mut xbld.data,
                 terrain: &mut xter.data,

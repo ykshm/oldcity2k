@@ -160,11 +160,11 @@ pub fn preview_error(city: &City, cost: i64, placement: &Placement, point: Vec2i
     site_error(city, site, placement.tile)
 }
 
-fn count_nearby_residential(zones: &[u8], selected: Vec2i, area: i64, map_edge: i64) -> i64 {
+fn count_nearby_residential(zones: &[u8], origin: Vec2i, area: i64, map_edge: i64) -> i64 {
     let mut count = 0;
 
-    for x in (selected.x - NUISANCE_REACH).max(0)..(selected.x + area + NUISANCE_REACH).min(map_edge) {
-        for y in (selected.y - NUISANCE_REACH).max(0)..(selected.y + area + NUISANCE_REACH).min(map_edge) {
+    for x in (origin.x - NUISANCE_REACH).max(0)..(origin.x + area + NUISANCE_REACH).min(map_edge) {
+        for y in (origin.y - NUISANCE_REACH).max(0)..(origin.y + area + NUISANCE_REACH).min(map_edge) {
             let zone_type = zones[(x * map_edge + y) as usize] as i64 & zone::TYPE_MASK;
 
             if zone_type == zone::LIGHT_RESIDENTIAL || zone_type == zone::DENSE_RESIDENTIAL {
@@ -209,7 +209,14 @@ pub fn apply(
     let random_before = random.state;
 
     if NUISANCE_TILES.contains(&tile) {
-        let residential = count_nearby_residential(&city.xzon.data, selected, area, edge);
+        // A site of 4×4 tiles begins one tile before the chosen one: 7 tiles
+        // count on two sides and 9 on the others, unless the fix is on.
+        let origin = if city.fixes.nuisance_reach_from_site {
+            site.position
+        } else {
+            selected
+        };
+        let residential = count_nearby_residential(&city.xzon.data, origin, area, edge);
 
         if lfsr.next_mod(NUISANCE_ODDS) < residential {
             let mut objection = BuildingResult::rejected("residents rejected this site", cost);
@@ -387,3 +394,62 @@ fn update_budget(misc: &mut [u8], tile: i64, args: &ToolArgs, funds: i64) {
 /// CityToolIds.Group.REWARDS and CityToolIds.Rewards.ARCOLOGIES.
 const REWARDS_GROUP: i64 = 5;
 const ARCOLOGIES_SUBTOOL: i64 = 4;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sim::city::Fixes;
+    use crate::sim::testing::{empty_city, sequence_lfsr};
+
+    /// Whether one home refuses a building at (40, 40), when its draw is the least.
+    fn refused(tile: i64, area: i64, home: Vec2i, from_site: bool) -> bool {
+        let mut city = empty_city(128);
+        let index = city.index_of(home.x, home.y) as usize;
+        city.xzon.data[index] = zone::LIGHT_RESIDENTIAL as u8;
+        city.fixes = Fixes {
+            nuisance_reach_from_site: from_site,
+            ..Fixes::default()
+        };
+        let args = ToolArgs {
+            group: 0,
+            subtool: 0,
+            cost: 0,
+            free_mode: false,
+        };
+        let placement = Placement {
+            tile,
+            area,
+            available: true,
+            australian_locale: false,
+        };
+        let (lfsr, random) = (&mut sequence_lfsr(&[0]), &mut SimRandom::new(1));
+
+        apply(&mut city, &args, &placement, Vec2i::new(40, 40), lfsr, random).resident_objection
+    }
+
+    #[test]
+    fn a_nuisance_reaches_as_far_on_every_side_only_with_the_fix() {
+        for (tile, area, from_site, reaches) in [
+            (tiles::PRISON, 4, false, [7, 9]),
+            (tiles::PRISON, 4, true, [8, 8]),
+            (tiles::WATER_TREATMENT, 2, false, [8, 8]),
+            (tiles::WATER_TREATMENT, 2, true, [8, 8]),
+        ] {
+            let site = footprint(Vec2i::new(40, 40), area);
+            let (first, last) = (site.position.x, site.end().x - 1);
+
+            for (reach, [near, far]) in [
+                (reaches[0], [first - reaches[0], first - reaches[0] - 1]),
+                (reaches[1], [last + reaches[1], last + reaches[1] + 1]),
+            ] {
+                for home in [Vec2i::new(near, 40), Vec2i::new(40, near)] {
+                    assert!(refused(tile, area, home, from_site), "{tile} {from_site} {reach} {home:?}");
+                }
+
+                for home in [Vec2i::new(far, 40), Vec2i::new(40, far)] {
+                    assert!(!refused(tile, area, home, from_site), "{tile} {from_site} {reach} {home:?}");
+                }
+            }
+        }
+    }
+}

@@ -335,6 +335,16 @@ pub fn demolish_point(
     if tile < tiles::SMALL_PARK {
         // A forest protest (0x00443270). The original keeps the tree; the port demolishes it.
         let forest_protest = !scurk_mode && tile >= tiles::TREE_FIRST && random.next_u15() % 20 == 0;
+
+        // Before 383dfbb0 the port kept the tree as well: charged, without dust.
+        if forest_protest && maps.fixes.protest_keeps_tree {
+            return PointResult {
+                changed: true,
+                easter_event: true,
+                ..Default::default()
+            };
+        }
+
         let mut network_effects = Vec::new();
 
         if tile >= tiles::TREE_FIRST && emit_effects {

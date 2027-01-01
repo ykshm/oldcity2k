@@ -11,6 +11,8 @@
 //! of a new city, `founding` makes new ones, `bundle` reads the packed files of the web build, and `exports` holds
 //! the C functions that TypeScript calls.
 
+use sc2k_sim::sim::city::Fixes;
+
 pub mod bundle;
 pub mod compositor;
 pub mod connections;
@@ -36,6 +38,15 @@ pub mod tools;
 
 #[cfg(target_arch = "wasm32")]
 mod exports;
+
+/// The defects of the simulation that only the web version repairs. Refer to
+/// docs/web-port/fixes-core.md.
+pub const FIXES: Fixes = Fixes {
+    protest_keeps_tree: true,
+    nuisance_reach_from_site: true,
+    free_idle_underground: true,
+    launch_pays_each_arcology: true,
+};
 
 /// The simulation city of the bytes of a city file.
 pub fn open_city(bytes: &[u8]) -> Result<sc2k_sim::sim::city::City, String> {

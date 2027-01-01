@@ -69,10 +69,11 @@
 
 | 文 | 出どころ |
 |---|---|
-| 建物、道路、線路、電線、木、がれきを壊します | tools/demolish.rs:294-307, 335-345, 402-419 |
-| 建物は、1マスを選ぶと1棟全体が壊れます。費用は1回分です | tools/demolish.rs:383-419、tools/commands/demolish.rs:138-139 |
-| 滑走路、桟橋、橋、トンネルは、1マスを選ぶと、つながった全体が壊れます | tools/demolish.rs:286-300, 520-572, 619-725, 766-865, 867-956 |
-| 建物の跡の平らなマスは、がれきになります | tools/demolish.rs:408-410 |
+| 建物、道路、線路、電線、木、がれきを壊します | tools/demolish.rs:294-307, 335-355, 412-429 |
+| 建物は、1マスを選ぶと1棟全体が壊れます。費用は1回分です | tools/demolish.rs:393-429、tools/commands/demolish.rs:138-139 |
+| 木は1マスにつき5%の確率で、抗議が起きて残ります。費用はかかります | tools/demolish.rs:335-346(20回に1回)、tools/commands/demolish.rs:138-139。fixes-core.md の1 |
+| 滑走路、桟橋、橋、トンネルは、1マスを選ぶと、つながった全体が壊れます | tools/demolish.rs:286-300, 530-582, 629-735, 776-875, 877-966 |
+| 建物の跡の平らなマスは、がれきになります | tools/demolish.rs:418-420 |
 | 地下の表示では、水道管と地下鉄を壊します | tools/commands/demolish.rs:123-124 |
 | 海ではない水面を壊すと、陸に戻ります | tools/demolish.rs:312-333 |
 | 軍の土地と、放射能で汚染された土地は壊せません | tools/demolish.rs:282-284 |
@@ -346,7 +347,7 @@
 | 文 | 出どころ |
 |---|---|
 | 電気を、縦横に隣り合うマスへ送ります | infrastructure/power.rs:182-194 |
-| 建物も、隣り合うマスへ電気を送ります。公園と記念像は送りません | infrastructure/power.rs:182-194、tools/commands/building/mod.rs:50, 267-271, 302-303 |
+| 建物も、隣り合うマスへ電気を送ります。公園と記念像は送りません | infrastructure/power.rs:182-194、tools/commands/building/mod.rs:50, 274-278, 309-310 |
 | 道路と線路とは、まっすぐな所で直角に交わります | tools/commands/network/rules.rs:126-134, 204-212 |
 | 水の上は、岸から岸まで渡せます | tools/commands/network/bridge.rs:15, 22, 25, 176-199 |
 | 斜面では、上り下りの向きにだけ通せます | tools/commands/network/rules.rs:17-34, 152-154 |
@@ -358,8 +359,8 @@
 |---|---|
 | 建物704マス分の電気を作ります | infrastructure/power.rs:56, 176-179(1マス分は44。4×4マスで16倍) |
 | 公害を出します。1マスの値は50です | data_maps/mod.rs:73 |
-| 周り7〜9マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-224(4×4マスは、選んだマスの1つ前から始まる) |
-| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:585, 602-651 |
+| 周り8マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-231(敷地から数える。fixes-core.md の2) |
+| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:596, 613-662 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 始めから使えます | tools/availability.rs:14-22 |
 
@@ -379,8 +380,8 @@
 |---|---|
 | 建物768マス分の電気を作ります | infrastructure/power.rs:46, 176-179(1マス分は48。4×4マスで16倍) |
 | 公害を出します。1マスの値は25です | data_maps/mod.rs:71 |
-| 周り7〜9マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-224(4×4マスは、選んだマスの1つ前から始まる) |
-| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:585, 602-651 |
+| 周り8マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-231(敷地から数える。fixes-core.md の2) |
+| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:596, 613-662 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 始めから使えます | tools/availability.rs:14-22 |
 
@@ -390,8 +391,8 @@
 |---|---|
 | 建物176マス分の電気を作ります | infrastructure/power.rs:45, 176-179(1マス分は11。4×4マスで16倍) |
 | 公害を出します。1マスの値は10です | data_maps/mod.rs:70 |
-| 周り7〜9マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-224(4×4マスは、選んだマスの1つ前から始まる) |
-| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:585, 602-651 |
+| 周り8マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-231(敷地から数える。fixes-core.md の2) |
+| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:596, 613-662 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 新しい都市で発明される年は、1940年から1959年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
 
@@ -401,8 +402,8 @@
 |---|---|
 | 建物1,776マス分の電気を作ります | infrastructure/power.rs:47, 176-179(1マス分は111。4×4マスで16倍) |
 | 公害を出します。1マスの値は2です | data_maps/mod.rs:72 |
-| 周り7〜9マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-224(4×4マスは、選んだマスの1つ前から始まる) |
-| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:585, 602-651 |
+| 周り8マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-231(敷地から数える。fixes-core.md の2) |
+| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:596, 613-662 |
 | 災害「炉心溶融」が起きることがあります | disasters/weather.rs:341-342, 382-386 |
 | 条例「核施設の禁止」がある間は建てられません | tools/availability.rs:87-89 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
@@ -424,7 +425,7 @@
 |---|---|
 | 建物80〜224マス分の電気を作ります。雨が多い天気では少なくなります | infrastructure/power.rs:48-53, 176-179(1マス分は5〜14。4×4マスで16倍) |
 | 公害は出しません | data_maps/mod.rs:59-92(表に無い建物は0) |
-| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:585, 602-651 |
+| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:596, 613-662 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 新しい都市で発明される年は、1980年から1999年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
 
@@ -434,7 +435,7 @@
 |---|---|
 | 建物5,680マス分の電気を作ります | infrastructure/power.rs:54, 176-179(1マス分は355。4×4マスで16倍) |
 | 公害は出しません | data_maps/mod.rs:59-92(表に無い建物は0) |
-| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:585, 602-651 |
+| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:596, 613-662 |
 | 災害「マイクロ波の事故」が起きることがあります | disasters/weather.rs:341-342, 387-391 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 新しい都市で発明される年は、2020年から2039年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
@@ -445,7 +446,7 @@
 |---|---|
 | 建物8,880マス分の電気を作ります | infrastructure/power.rs:55, 176-179(1マス分は555。4×4マスで16倍) |
 | 公害を出します。1マスの値は2です | data_maps/mod.rs:72 |
-| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:585, 602-651 |
+| 50年を過ぎると壊れます。「自然に起きる災害」が切で資金が足りるときは、同じ費用を払って使い続けます | civic/annual.rs:596, 613-662 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 新しい都市で発明される年は、2050年から2069年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
 
@@ -455,7 +456,7 @@
 |---|---|
 | 地下に置きます。建物の下も通せます | tools/commands/network/rules.rs:156-186 |
 | 水を、縦横に隣り合う水道管へ送ります | infrastructure/water.rs:172-184 |
-| 建物と公園も、隣り合うマスへ水を送ります | infrastructure/water.rs:172-184、tools/commands/building/mod.rs:50, 267-271 |
+| 建物と公園も、隣り合うマスへ水を送ります | infrastructure/water.rs:172-184、tools/commands/building/mod.rs:50, 274-278 |
 | 水が届いたマスは、周りの地価を上げます。1マスの値は4です | data_maps/coarse.rs:274-277, 325-344 |
 | まっすぐな地下鉄とは、直角に交わります | tools/commands/network/rules.rs:166-185 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
@@ -468,7 +469,7 @@
 | 周り3×3マスの淡水1マスにつき、建物10マス分の水をくみます | infrastructure/water.rs:261-263, 286-301 |
 | 雨が多いほど、海面が高いほど、水が増えます | infrastructure/water.rs:59 |
 | 電気が無いと、水をくみません | infrastructure/water.rs:262 |
-| 真下に水道管が1マス付きます | tools/commands/building/mod.rs:304-305、tools/underground.rs:147-169 |
+| 真下に水道管が1マス付きます | tools/commands/building/mod.rs:311-312、tools/underground.rs:147-169 |
 | 公害を出します。1マスの値は2です | data_maps/mod.rs:76 |
 | 平らな土地に置けます。水、建物、道路、線路の上には置けません | tools/commands/building/mod.rs:106-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
@@ -492,7 +493,7 @@
 | 1つで、水が届いた建物2,000マス分を処理します | infrastructure/water.rs:119-130 |
 | 市内の処理の量が足りている間、公害が減ります | infrastructure/water.rs:130、data_maps/mod.rs:139-153 |
 | 公害を出します。1マスの値は10です | data_maps/mod.rs:84 |
-| 周り8マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 163-177, 211-224 |
+| 周り8マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 163-177, 211-231 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
 | 新しい都市で発明される年は、1925年から1944年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
@@ -545,9 +546,9 @@
 | 文 | 出どころ |
 |---|---|
 | 1つ以上あり、混み具合が79%以下の間、市内の警察署の強さが1.2倍になります | civic/annual.rs:502-507、data_maps/mod.rs:162 |
-| 1つに入る受刑者は、およそ10,000人までです | civic/annual.rs:974-976 |
+| 1つに入る受刑者は、およそ10,000人までです | civic/annual.rs:985-987 |
 | 公害を出します。1マスの値は10です | data_maps/mod.rs:75 |
-| 周り7〜9マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-224(4×4マスは、選んだマスの1つ前から始まる) |
+| 周り8マスの住宅の区画1マスにつき0.5%の確率で、住民に反対されて置けません | tools/commands/building/mod.rs:30-43, 72-82, 163-177, 211-231(敷地から数える。fixes-core.md の2) |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
 
@@ -573,8 +574,8 @@
 
 | 文 | 出どころ |
 |---|---|
-| 本と来館者の数は、学校の予算の割合で変わります | civic/annual.rs:788-802 |
-| 評価は、人口に対する図書館の数と、学校の予算の割合で決まります | civic/annual.rs:804-806 |
+| 本と来館者の数は、学校の予算の割合で変わります | civic/annual.rs:799-813 |
+| 評価は、人口に対する図書館の数と、学校の予算の割合で決まります | civic/annual.rs:815-817 |
 | 学校と大学が受け入れる人数は変わりません | civic/education.rs:104-115(増えるのは拡張機能の段階を上げたときだけで、このWeb版には無い) |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
@@ -583,7 +584,7 @@
 
 | 文 | 出どころ |
 |---|---|
-| 来場者と展示物の数は、大学の予算の割合で変わります | civic/annual.rs:708-714 |
+| 来場者と展示物の数は、大学の予算の割合で変わります | civic/annual.rs:719-725 |
 | 学校と大学が受け入れる人数は変わりません | civic/education.rs:104-115(増えるのは拡張機能の段階を上げたときだけで、このWeb版には無い) |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
@@ -593,7 +594,7 @@
 | 文 | 出どころ |
 |---|---|
 | 周りの住宅と商業の地価を上げます。1マスの値は20で、木と同じです | data_maps/coarse.rs:262-263, 325-328, 343-344 |
-| 電気を隣のマスへ送りません | tools/commands/building/mod.rs:267-271, 302-303、infrastructure/power.rs:182-194 |
+| 電気を隣のマスへ送りません | tools/commands/building/mod.rs:274-278, 309-310、infrastructure/power.rs:182-194 |
 | 平らな土地に置けます。水、建物、道路、線路の上には置けません | tools/commands/building/mod.rs:106-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
 
@@ -603,7 +604,7 @@
 |---|---|
 | 周りの住宅と商業の地価を上げます。1マスの値は40で、小さな公園は20です | data_maps/coarse.rs:260-263, 325-328, 343-344 |
 | 需要の計算に使う住宅の人口の上限が、1つにつき4,500人上がります | growth/demand.rs:162, 167-174(9マス÷3×150×10) |
-| 電気を隣のマスへ送りません | tools/commands/building/mod.rs:267-271, 302-303、infrastructure/power.rs:182-194 |
+| 電気を隣のマスへ送りません | tools/commands/building/mod.rs:274-278, 309-310、infrastructure/power.rs:182-194 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
 
@@ -640,7 +641,7 @@
 | 文 | 出どころ |
 |---|---|
 | 人口が2,000人を超えると建てられます | civic/milestones.rs:11, 70-84 |
-| 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:379-382、tools/demolish.rs:425-428 |
+| 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:386-389、tools/demolish.rs:435-438 |
 | 問い合わせに、市長の支持率が出ます。値は、問い合わせるたびと、災害の終わりなどに計算し直します | native/web/src/game.rs の query、report、count_approval、native/core/game/src/engine.rs:344-345, 505-518、engine/month.rs:14, 51、reports/news.rs:316-320 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
@@ -650,7 +651,7 @@
 | 文 | 出どころ |
 |---|---|
 | 人口が10,000人を超えると建てられます | civic/milestones.rs:11, 70-84 |
-| 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:379-382、tools/demolish.rs:425-428 |
+| 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:386-389、tools/demolish.rs:435-438 |
 | 問い合わせから、土地利用の割合を見られます | web/src/main.ts:219-230、native/web/src/statistics.rs:30 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
@@ -660,8 +661,8 @@
 | 文 | 出どころ |
 |---|---|
 | 人口が30,000人を超えると建てられます | civic/milestones.rs:11, 70-84 |
-| 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:379-382、tools/demolish.rs:425-428 |
-| 電気を隣のマスへ送りません | tools/commands/building/mod.rs:267-271, 302-303、infrastructure/power.rs:182-194 |
+| 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:386-389、tools/demolish.rs:435-438 |
+| 電気を隣のマスへ送りません | tools/commands/building/mod.rs:274-278, 309-310、infrastructure/power.rs:182-194 |
 | 平らな土地に置けます。水、建物、道路、線路の上には置けません | tools/commands/building/mod.rs:106-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
 
@@ -670,8 +671,8 @@
 | 文 | 出どころ |
 |---|---|
 | 人口が90,000人を超えると建てられます | civic/milestones.rs:11, 70-89 |
-| 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:379-382、tools/demolish.rs:425-428 |
-| 来客の数は、人口の8分の1に0〜1,023人を足した値です。年に1回変わります | civic/annual.rs:843-844 |
+| 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:386-389、tools/demolish.rs:435-438 |
+| 来客の数は、人口の8分の1に0〜1,023人を足した値です。年に1回変わります | civic/annual.rs:854-855 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
 
@@ -679,10 +680,10 @@
 
 | 文 | 出どころ |
 |---|---|
-| 定員は55,000人です | tools/commands/building/facilities.rs:299-308、civic/annual.rs:690-696 |
+| 定員は55,000人です | tools/commands/building/facilities.rs:299-308、civic/annual.rs:701-707 |
 | 人口が120,000人を超え、居住塔が1種類でも発明されると使えます | civic/milestones.rs:11, 70-79、tools/availability.rs:65-69, 101-103, 146-147 |
 | 新しい都市で発明される年は、1990年から2009年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
-| 住民が増える速さは、地価が高いほど上がり、犯罪、公害、税率が高いほど下がります | growth/maintenance.rs:224-228、civic/annual.rs:692-696 |
+| 住民が増える速さは、地価が高いほど上がり、犯罪、公害、税率が高いほど下がります | growth/maintenance.rs:224-228、civic/annual.rs:703-707 |
 | 電気が無いとき、水が無いときは、状態の評価がそれぞれ半分になります | growth/maintenance.rs:230-236 |
 | 公害を出します。1マスの値は25です | data_maps/mod.rs:86 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
@@ -691,10 +692,10 @@
 
 | 文 | 出どころ |
 |---|---|
-| 定員は30,000人です | tools/commands/building/facilities.rs:299-308、civic/annual.rs:690-696 |
+| 定員は30,000人です | tools/commands/building/facilities.rs:299-308、civic/annual.rs:701-707 |
 | 人口が120,000人を超え、居住塔が2種類発明されると使えます | civic/milestones.rs:11, 70-79、tools/availability.rs:65-69, 101-103, 146-147 |
 | 新しい都市で発明される年は、2040年から2059年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
-| 住民が増える速さは、地価が高いほど上がり、犯罪、公害、税率が高いほど下がります | growth/maintenance.rs:224-228、civic/annual.rs:692-696 |
+| 住民が増える速さは、地価が高いほど上がり、犯罪、公害、税率が高いほど下がります | growth/maintenance.rs:224-228、civic/annual.rs:703-707 |
 | 電気が無いとき、水が無いときは、状態の評価がそれぞれ半分になります | growth/maintenance.rs:230-236 |
 | 公害を出します。1マスの値は10です | data_maps/mod.rs:87 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
@@ -703,10 +704,10 @@
 
 | 文 | 出どころ |
 |---|---|
-| 定員は45,000人です | tools/commands/building/facilities.rs:299-308、civic/annual.rs:690-696 |
+| 定員は45,000人です | tools/commands/building/facilities.rs:299-308、civic/annual.rs:701-707 |
 | 人口が120,000人を超え、居住塔が3種類発明されると使えます | civic/milestones.rs:11, 70-79、tools/availability.rs:65-69, 101-103, 146-147 |
 | 新しい都市で発明される年は、2090年から2109年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
-| 住民が増える速さは、地価が高いほど上がり、犯罪、公害、税率が高いほど下がります | growth/maintenance.rs:224-228、civic/annual.rs:692-696 |
+| 住民が増える速さは、地価が高いほど上がり、犯罪、公害、税率が高いほど下がります | growth/maintenance.rs:224-228、civic/annual.rs:703-707 |
 | 電気が無いとき、水が無いときは、状態の評価がそれぞれ半分になります | growth/maintenance.rs:230-236 |
 | 公害を出します。1マスの値は12です | data_maps/mod.rs:88 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
@@ -715,14 +716,14 @@
 
 | 文 | 出どころ |
 |---|---|
-| 定員は65,000人です | tools/commands/building/facilities.rs:299-308、civic/annual.rs:690-696 |
+| 定員は65,000人です | tools/commands/building/facilities.rs:299-308、civic/annual.rs:701-707 |
 | 人口が120,000人を超え、居住塔が4種類発明されると使えます | civic/milestones.rs:11, 70-79、tools/availability.rs:65-69, 101-103, 146-147 |
 | 新しい都市で発明される年は、2140年から2159年の間で決まります | new_city/setup.rs:19-22, 165-176、growth/aftermath.rs:357-381、tools/availability.rs:20-37 |
-| 住民が増える速さは、地価が高いほど上がり、犯罪、公害、税率が高いほど下がります | growth/maintenance.rs:224-228、civic/annual.rs:692-696 |
+| 住民が増える速さは、地価が高いほど上がり、犯罪、公害、税率が高いほど下がります | growth/maintenance.rs:224-228、civic/annual.rs:703-707 |
 | 電気が無いとき、水が無いときは、状態の評価がそれぞれ半分になります | growth/maintenance.rs:230-236 |
 | 公害を出します。1マスの値は15です | data_maps/mod.rs:89 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
-| 300棟を超え、市内の居住塔の住民が600万人を超えると、打ち上げ型はすべて無くなります。1棟につき$100,000が、多くて140棟分入ります | civic/annual.rs:518-576, 701-702、tools/commands/building/facilities.rs:18, 181-202(1棟に1つ記録が要る。記録は150で、10番から使う) |
+| 300棟を超え、市内の居住塔の住民が600万人を超えると、打ち上げ型はすべて無くなります。1棟につき$100,000が入ります | civic/annual.rs:518-587, 1180-1206(無くなる棟の数で払う。fixes-core.md の4) |
 
 #### 看板(-10)
 
@@ -803,11 +804,11 @@
 
 | 文 | 出どころ |
 |---|---|
-| 押したマスから、最大128マス続く川を作ります | tools/commands/landscape/editor.rs:32-33, 91-93、tools/new_terrain.rs:556-613 |
-| 川は、同じ高さか、低い方へだけ進みます | tools/new_terrain.rs:584-598 |
-| 海か、地図の端に着くと終わります | tools/new_terrain.rs:579-593 |
-| 段差のある所は滝になります | tools/new_terrain.rs:511-539 |
-| 曲がり方は毎回変わります | tools/new_terrain.rs:607-611 |
+| 押したマスから、最大128マス続く川を作ります | tools/commands/landscape/editor.rs:32-33, 91-93、tools/new_terrain.rs:557-614 |
+| 川は、同じ高さか、低い方へだけ進みます | tools/new_terrain.rs:585-599 |
+| 海か、地図の端に着くと終わります | tools/new_terrain.rs:580-594 |
+| 段差のある所は滝になります | tools/new_terrain.rs:512-540 |
+| 曲がり方は毎回変わります | tools/new_terrain.rs:608-612 |
 
 #### 木(地形 12)
 

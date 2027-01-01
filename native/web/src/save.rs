@@ -117,7 +117,9 @@ pub fn restore(session: &mut Session, units: &mut Units, names: &mut Names, city
     }
 
     // opening a file scans the power and the water of the city; the saved city had its own
+    let fixes = session.city.fixes;
     session.city = city_from_document(&session.document);
+    session.city.fixes = fixes;
     let mut words = Words {
         values: body[2..].iter().map(|word| *word as i64).collect(),
         reads: true,
