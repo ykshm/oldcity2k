@@ -15,10 +15,11 @@ use sc2k_game::values::{ints, items};
 use sc2k_sim::sim::city::City;
 use sc2k_sim::sim::economy::{BANKRUPTCY_LIMIT, budget};
 use sc2k_sim::sim::geom::{Rect2i, Vec2i};
-use sc2k_sim::sim::ids::building_tile_ids::DEVELOPED_FIRST;
+use sc2k_sim::sim::ids::building_tile_ids::{DEVELOPED_FIRST, MAYOR_HOUSE};
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, DAYS_PER_YEAR};
 use sc2k_sim::sim::ids::sc2misc_layout;
 use sc2k_sim::sim::overlay;
+use sc2k_sim::sim::tools::query::microsim;
 use sc2k_sim::sim::tools::rotation::rotate_point;
 use sc2k_sim::sim::value::ToValue;
 use sc2k_view::snapshot::painter_city;
@@ -26,8 +27,6 @@ use std::path::PathBuf;
 
 /// The edge of the window of `Game::center`, in tiles.
 const CENTER_WINDOW: i32 = 15;
-/// The facility layer of the mayor's house: its query counts the approval anew.
-const MAYOR_HOUSE_FACILITY: i64 = 111;
 /// The status messages of the original: 15 needs, one that is not used, and 3 storms.
 const FIRST_ADVICE: i64 = 265;
 const LAST_ADVICE: i64 = 283;
@@ -415,12 +414,25 @@ impl Game {
         undone
     }
 
-    /// What a query of a tile shows.
-    pub fn query(&mut self, point: Vec2i) -> Result<Vec<f64>, String> {
+    /// True when the facility of a tile is a mayor's house. Its record can be
+    /// any: the Godot version tests for facility 111, which is record 60 only.
+    fn is_mayor_house(&self, point: Vec2i) -> bool {
         let city = &self.session.city;
         let index = city.index_of(point.x, point.y);
 
-        if index >= 0 && overlay::facility_at(&city.xtxt.data, index) == MAYOR_HOUSE_FACILITY {
+        if index < 0 {
+            return false;
+        }
+
+        let id = overlay::facility_at(&city.xtxt.data, index);
+
+        overlay::is_facility(id) && microsim(city, overlay::facility_record(id)).is_some_and(|facility| facility.tile_id == MAYOR_HOUSE)
+    }
+
+    /// What a query of a tile shows. The query of a mayor's house counts the
+    /// approval anew.
+    pub fn query(&mut self, point: Vec2i) -> Result<Vec<f64>, String> {
+        if self.is_mayor_house(point) {
             let result = self.session.with_engine(|engine| engine.recalculate_mayor_house()).to_value();
             let day = self.session.city.age_in_days();
 
