@@ -81,9 +81,11 @@ const PULL = '「終」を引く';
 
 /** The cost on a card and beside the name. */
 export function priceText(tool: Tool): string {
-  if (tool.cost === 0) return '無料';
+  // the engine lists $250 for the connection of rail and subway, but takes nothing
+  if (tool.cost === 0 || tool.tool === Known.railToSubway) return '無料';
   if (tool.tool === Known.highway) return `${money(tool.cost)}/区間`;
-  return tool.shape === Shape.point ? money(tool.cost) : `${money(tool.cost)}/マス`;
+  // one press digs a tunnel of many tiles, and each of them costs
+  return tool.shape === Shape.point && tool.tool !== Known.tunnel ? money(tool.cost) : `${money(tool.cost)}/マス`;
 }
 
 /** The most that a power plant gives. */

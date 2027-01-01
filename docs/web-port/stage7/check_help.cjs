@@ -153,7 +153,7 @@ const CATEGORIES = ['土地', '区画', '交通', '電気水道', '施設'];
     /** The numbers that the page must show, straight from the engine. */
     const expected = ({ tool, shape, size, cost, output }) => {
       const money = `$${cost.toLocaleString('en-US')}`;
-      const rows = { 費用: cost === 0 ? '無料' : tool === 73 ? `${money}/区間` : shape === 0 ? money : `${money}/マス`, 大きさ: `${size === 1 ? '1マス' : `${size}×${size}マス`}${shape === 0 ? '' : 'ごと'}` };
+      const rows = { 費用: cost === 0 || tool === 88 ? '無料' : tool === 73 ? `${money}/区間` : shape === 0 && tool !== 74 ? money : `${money}/マス`, 大きさ: `${size === 1 ? '1マス' : `${size}×${size}マス`}${shape === 0 ? '' : 'ごと'}` };
       if (output) rows['最大出力'] = `${output.toLocaleString('en-US')}MW`;
       return rows;
     };
