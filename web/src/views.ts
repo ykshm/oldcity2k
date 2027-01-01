@@ -91,6 +91,18 @@ export class Views {
     this.opener.setAttribute('aria-expanded', String(shown));
   }
 
+  /** The switches, for the other places of the page that show them: what it is, its name, and whether it is on. */
+  get rows(): { part: number | 'signs'; name: string; on: boolean; hidden: boolean }[] {
+    return [...VIEWS.parts.map(([part, name]) => ({ part, name })), { part: 'signs' as const, name: VIEWS.signs }].map(({ part, name }) => {
+      const row = part === 'signs' ? this.signs : this.parts.get(part)!;
+      return { part, name, on: row.getAttribute('aria-checked') === 'true', hidden: row.hidden === true };
+    });
+  }
+
+  turn(part: number | 'signs'): void {
+    (part === 'signs' ? this.signs : this.parts.get(part)!).click();
+  }
+
   private update(): void {
     this.parts.forEach((row, part) => row.setAttribute('aria-checked', String((setting('hidden') & part) !== 0)));
     this.signs.setAttribute('aria-checked', String(setting('signs')));

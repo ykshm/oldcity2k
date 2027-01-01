@@ -8,6 +8,7 @@ export const UPSTREAM = 'https://github.com/Realm667/Reticulating-Splines';
 
 export const START = {
   about: '縦持ちで遊ぶ、街づくりのゲーム(製作中)',
+  aboutDesk: '街づくりのゲーム(製作中)',
   unrelated: 'Electronic Arts、Maxis とは関係がありません。原作のデータは使っていません。',
   create: '新しい都市を作る',
   sample: '見本の都市で始める',
@@ -146,6 +147,12 @@ export const DIFFICULTY_NOTES: Record<Difficulty, string> = {
 
 export const SETTINGS = {
   title: '設定',
+  screen: '画面',
+  screens: [
+    ['auto', '自動'],
+    ['phone', 'スマホ向け'],
+    ['desk', 'PC向け'],
+  ] as const,
   font: '文字の形',
   fonts: [
     ['smooth', 'なめらか'],

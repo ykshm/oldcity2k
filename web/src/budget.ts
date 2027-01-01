@@ -61,7 +61,7 @@ export function openMonths(place: InfoPlace, name: BudgetItemName, back: () => v
   update();
 }
 
-const ratesOf = (budget: Budget): number[] => BUDGET_ITEMS.map((name) => budget.items[name].rate);
+export const ratesOf = (budget: Budget): number[] => BUDGET_ITEMS.map((name) => budget.items[name].rate);
 
 export function openBudget(place: InfoPlace, decide?: Decide, kept?: Draft): void {
   const { engine } = place;

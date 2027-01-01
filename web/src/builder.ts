@@ -34,6 +34,8 @@ export interface Events {
   sign(place: Place): void;
   /** Send a unit against the disaster. True when it went. */
   send(unit: Unit, place: Place): boolean;
+  /** With a mouse: the plan waits for a choice of the player, and then for `accept`. */
+  asks(): void;
 }
 
 export class Builder {
@@ -54,6 +56,16 @@ export class Builder {
   private targets: Targets | null = null;
   private held: { part: Part | 'ab'; first: boolean; start: Point; finger: Point; moved: boolean } | null = null;
   private stuck: Place | null = null;
+  /** The mouse pulls a plan: where it began. */
+  private stroke: Place | null = null;
+  /** Where the mouse is, and the tile under it. */
+  private pointer: Point | null = null;
+  over: Place | null = null;
+  /** The plan waits for an answer of the player: the mouse does not move it. */
+  waits = false;
+  /** What the mouse planned last: while it stays there, a building that just came shows no new plan. */
+  private aimed = '';
+  private rested = '';
   /** The tiles changed and the plan did not follow yet. */
   private waiting = false;
   private plannedAt = 0;
@@ -78,19 +90,21 @@ export class Builder {
     return this.a.x === this.b.x && this.a.y === this.b.y;
   }
 
-  /** A finger is on a handle. */
+  /** A finger is on a handle, or the mouse pulls. */
   get busy(): boolean {
-    return this.held !== null;
+    return this.held !== null || this.stroke !== null;
   }
 
   get point(): boolean {
     return this.tool?.shape === Shape.point;
   }
 
-  pick(tool: Tool | null): void {
+  /** `stay` leaves the ground or the underground as it is. */
+  pick(tool: Tool | null, stay = false): void {
     this.tool = tool;
     this.clear();
-    this.showUnderground(tool?.underground === 1);
+    this.aimed = this.rested = '';
+    if (!stay) this.showUnderground(tool?.underground === 1);
   }
 
   /** Forget the tiles. The tool stays. */
@@ -100,6 +114,7 @@ export class Builder {
 
   /** The map turned: every tile has another place. The plan stays on the same land. */
   turned(place: (before: Place) => Place): void {
+    this.aimed = this.rested = '';
     // a plan for the whole map has no tile to move
     if (!this.targets) return this.again();
     // the first tile of a square is another one of its corners then
@@ -123,6 +138,7 @@ export class Builder {
 
   /** The land shows another surface, or the plan needs other numbers: plan the same tiles again. */
   again(): void {
+    this.rested = '';
     if (!this.plan) return;
     if (this.targets) this.aim();
     this.compute();
@@ -173,8 +189,122 @@ export class Builder {
     if (!moved && first) this.tap(x, y);
   }
 
+  // ---- the mouse: a pull plans, and its end builds ----
+
+  /** The screen for a mouse has no handles. */
+  set direct(direct: boolean) {
+    this.handles.off = direct;
+    this.handles.revision++;
+    [this.pointer, this.over] = [null, null];
+    this.pick(null);
+  }
+
+  /** The mouse moved over the map, or left it. */
+  hover(at: Point | null): void {
+    this.pointer = at;
+  }
+
+  /** The mouse went down. False when there is no land. */
+  press(x: number, y: number): boolean {
+    if (!this.tool || this.tool.shape === WHOLE_MAP) return false;
+    this.pointer = [x, y];
+    const place = this.locate(...this.camera.toCity(x, y));
+    if (!place) return false;
+    this.waits = false;
+    const start = (this.stroke = this.target(place));
+    this.select(start, start);
+    return true;
+  }
+
+  /** The mouse went up: do what the plan shows. */
+  release(x: number, y: number): void {
+    if (!this.stroke) return;
+    this.pointer = [x, y];
+    this.pullStroke();
+    this.stroke = null;
+    this.compute();
+    this.settle(true);
+  }
+
+  /** The player takes the pull back. */
+  abort(): void {
+    if (!this.stroke) return;
+    this.stroke = null;
+    this.clear();
+    this.rested = this.aimed;
+  }
+
+  /** The player chose: build. */
+  accept(): void {
+    this.waits = false;
+    this.settle(false);
+  }
+
+  /** Use a tool on one tile, and put it away. */
+  once(tool: Tool, place: Place): void {
+    this.tool = tool;
+    this.select(place, place);
+    this.settle(false);
+    this.pick(null, true);
+  }
+
+  private settle(asks: boolean): void {
+    const { plan, tool } = this;
+    if (!plan || !tool) return;
+    const own = this.planner === this.engine;
+    if (plan.state === PlanState.question || (asks && own && tool.tool === Known.tunnel && plan.state === PlanState.ready)) {
+      this.waits = true;
+      return this.events.asks();
+    }
+    if (plan.state === PlanState.refused) {
+      this.events.heard(plan.sounds, tool);
+      this.events.say(reasonText(plan.reason, tool.tool));
+    } else {
+      // a sign keeps its tile while the player writes
+      this.waits = tool.tool === SIGN;
+      this.confirm();
+      if (this.waits) return;
+    }
+    if (this.plan) this.clear();
+    this.rested = this.aimed;
+  }
+
+  /** What a place means for the tool: the first tile of a building, or the tile. */
+  private target(place: Point): Place {
+    return this.point ? this.origin(place) : this.whole({ x: Math.floor(place[0]), y: Math.floor(place[1]) });
+  }
+
+  private pullStroke(): void {
+    const place = this.locate(...this.camera.toCity(...this.pointer!), 'b');
+    if (!place) return;
+    const to = this.target(place);
+    this.move(this.point ? to : this.stroke!, to);
+  }
+
+  private followMouse(): void {
+    const { pointer, tool } = this;
+    const at = pointer && this.camera.toCity(...pointer);
+    this.over = at && this.engine.tileAt(...at);
+    if (this.stroke) return this.pullStroke();
+    if (!tool || !this.point || this.waits) return;
+    const place = at && this.locate(...at);
+    const to = place && this.target(place);
+    const aimed = to ? `${to.x} ${to.y} ${this.underground}` : '';
+    if (this.aimed === aimed && this.plan) return;
+    this.aimed = aimed;
+    if (this.rested && this.rested === aimed) return;
+    this.rested = '';
+    if (to) this.place(to, to);
+    else if (this.plan) this.clear();
+  }
+
   /** Once for each frame: the plan follows the finger, and the map moves at the edge. */
   tick(delta: number, now: number): void {
+    if (this.handles.off) {
+      this.followMouse();
+      if (this.waiting && now - this.plannedAt >= this.planTime * PLAN_SHARE) this.compute();
+      return;
+    }
     if (!this.held) return;
     this.scroll(delta);
     if (this.held.moved) this.follow();
@@ -300,7 +430,7 @@ export class Builder {
   }
 
   private clear(): void {
-    [this.plan, this.targets, this.held, this.answers, this.waiting, this.limited] = [null, null, null, {}, false, false];
+    [this.plan, this.targets, this.held, this.answers, this.waiting, this.limited, this.waits] = [null, null, null, {}, false, false, false];
     this.handles.drop();
     this.version++;
     this.events.changed();

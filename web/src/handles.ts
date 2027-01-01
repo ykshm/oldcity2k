@@ -99,6 +99,8 @@ export class Handles {
   /** The part of the screen that no bar covers, and the parts on the map that a knob keeps clear of. */
   free: Area = { left: 0, top: 0, right: 1, bottom: 1 };
   blocks: Area[] = [];
+  /** There are no handles on the screen for a mouse. */
+  off = false;
   /** Changes when a handle moves without the camera. */
   revision = 0;
   private last: Partial<Record<Part, number>> = {};
@@ -159,7 +161,7 @@ export class Handles {
 
   /** The knobs on the screen. A target outside the free map has none. */
   layout(): Knob[] {
-    const targets = this.targets();
+    const targets = this.off ? null : this.targets();
     if (!targets) {
       this.last = {};
       return [];
@@ -234,7 +236,7 @@ export class Handles {
 
   draw(context: CanvasRenderingContext2D): void {
     const targets = this.targets();
-    if (!targets) return;
+    if (!targets || this.off) return;
     const { held } = this;
     const two = targets.parts.length > 1;
     if (two && !targets.single) this.outline(context, targets, held?.part === 'b' ? 'a' : 'b', false);

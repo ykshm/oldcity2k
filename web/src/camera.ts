@@ -18,10 +18,26 @@ const FLICK_START = 0.15;
 const FLICK_END = 0.02;
 const NEAR = 1e-6;
 
+/** How much of each side of the screen something covers, in CSS pixels. */
+export interface Covered {
+  top: number;
+  bottom: number;
+  left?: number;
+  right?: number;
+}
+
 interface Place {
   x: number;
   y: number;
   zoom: number;
+}
+
+/** A point of the city that stays at a point of the screen while the zoom changes. */
+interface Anchor {
+  cityX: number;
+  cityY: number;
+  x: number;
+  y: number;
 }
 
 export class Camera implements Place {
@@ -35,7 +51,8 @@ export class Camera implements Place {
   /** The point of the screen that shows (x, y): the middle of the uncovered map. */
   middleX = 0;
   middleY = 0;
-  /** The part of the height that nothing covers. */
+  /** The part of the width and of the height that nothing covers. */
+  shownWidth = 1;
   shownHeight = 1;
   /** Fingers or a glide are changing the zoom. */
   pinching = false;
@@ -44,7 +61,7 @@ export class Camera implements Place {
   /** Each change adds one. */
   revision = 0;
 
-  private glide: { from: Place; to: Place; time: number; length: number } | null = null;
+  private glide: { from: Place; to: Place; time: number; length: number; anchor?: Anchor } | null = null;
   private flick: { x: number; y: number } | null = null;
   private center = { x: 0, y: 0 };
   private reach = { x: 1, y: 1 };
@@ -78,26 +95,27 @@ export class Camera implements Place {
     return this.pinching || this.glide !== null;
   }
 
-  resize(width: number, height: number, density: number, covered: { top: number; bottom: number }): void {
-    const shownHeight = height - covered.top - covered.bottom;
-    Object.assign(this, { width, height, density, shownHeight, middleX: width / 2, middleY: covered.top + shownHeight / 2 });
+  resize(width: number, height: number, density: number, { top, bottom, left = 0, right = 0 }: Covered): void {
+    const [shownWidth, shownHeight] = [width - left - right, height - top - bottom];
+    Object.assign(this, { width, height, density, shownWidth, shownHeight, middleX: left + shownWidth / 2, middleY: top + shownHeight / 2 });
     this.clamp();
   }
 
   /** Something covers more or less of the same screen: what was in the middle glides to the new middle. */
-  cover(covered: { top: number; bottom: number }): void {
-    const { y, middleY } = this;
+  cover(covered: Covered): void {
+    const { x, y, middleX, middleY } = this;
     this.stop();
     this.resize(this.width, this.height, this.density, covered);
-    if (this.middleY === middleY) return;
+    if (this.middleX === middleX && this.middleY === middleY) return;
     const to = { x: this.x, y: this.y, zoom: this.zoom };
+    this.x = x + (this.middleX - middleX) / this.zoom;
     this.y = y + (this.middleY - middleY) / this.zoom;
     this.glideTo(to, GLIDE_MS);
   }
 
   /** The lowest zoom: it shows the whole city, if possible with whole pixels. */
   get minimum(): number {
-    const fit = Math.min(LIMITS[0], this.width / (this.reach.x * 2), (this.middleY * 2) / (this.reach.y * 2));
+    const fit = Math.min(LIMITS[0], this.shownWidth / (this.reach.x * 2), (this.middleY * 2) / (this.reach.y * 2));
     const whole = Math.floor(fit * DIVISOR[0] * this.density + NEAR) / (DIVISOR[0] * this.density);
     return whole >= fit * 0.8 ? whole : fit * 0.96;
   }
@@ -146,14 +164,22 @@ export class Camera implements Place {
     this.clamp();
   }
 
-  /** One step of the zoom buttons. */
-  step(direction: 1 | -1): boolean {
+  /** One step of the zoom buttons, or of the wheel: then the point of the city at `at` stays there. */
+  step(direction: 1 | -1, at?: readonly [number, number]): boolean {
     const from = this.glide?.to.zoom ?? this.zoom;
     const stops = [this.minimum, ...STOPS.filter((stop) => stop > this.minimum * 1.2).map((stop) => this.crisp(stop))];
     const next = direction > 0 ? stops.find((stop) => stop > from * 1.05) : stops.reverse().find((stop) => stop < from / 1.05);
     if (next === undefined) return false;
     this.flick = null;
-    this.glideTo(this.around(next, this.middleX, this.middleY), GLIDE_MS);
+    if (!at) this.glideTo(this.around(next, this.middleX, this.middleY), GLIDE_MS);
+    else {
+      const [x, y] = at;
+      const before = this.glide?.anchor;
+      // the next steps of the wheel keep the same point
+      const [cityX, cityY] = before && before.x === x && before.y === y ? [before.cityX, before.cityY] : this.toCity(x, y);
+      const anchor = { cityX, cityY, x, y };
+      this.glideTo(this.anchored(next, anchor), GLIDE_MS, anchor);
+    }
     return true;
   }
 
@@ -198,6 +224,7 @@ export class Camera implements Place {
       this.x = from.x + (to.x - from.x) * eased;
       this.y = from.y + (to.y - from.y) * eased;
       this.zoom = part === 1 ? to.zoom : from.zoom + (to.zoom - from.zoom) * eased;
+      if (this.glide.anchor) Object.assign(this, this.anchored(this.zoom, this.glide.anchor));
       if (part === 1) this.glide = null;
       this.clamp();
     }
@@ -205,22 +232,27 @@ export class Camera implements Place {
 
   private around(zoom: number, x: number, y: number): Place {
     const [cityX, cityY] = this.toCity(x, y);
+    return this.anchored(zoom, { cityX, cityY, x, y });
+  }
+
+  /** The place at which a zoom shows an anchor where it is. */
+  private anchored(zoom: number, { cityX, cityY, x, y }: Anchor): Place {
     return { zoom, x: cityX - (x - this.middleX) / zoom, y: cityY - (y - this.middleY) / zoom };
   }
 
-  private glideTo(to: Place, length: number): void {
+  private glideTo(to: Place, length: number, anchor?: Anchor): void {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       Object.assign(this, to);
       this.clamp();
     } else {
-      this.glide = { from: { x: this.x, y: this.y, zoom: this.zoom }, to, time: 0, length };
+      this.glide = { from: { x: this.x, y: this.y, zoom: this.zoom }, to, time: 0, length, ...(anchor && { anchor }) };
     }
   }
 
   /** Keep (x, y) on the diamond of the land, and near its center when most of it shows. */
   private clamp(): void {
     this.zoom = Math.min(MAX_ZOOM, Math.max(this.minimum, this.zoom));
-    const shown = this.width / this.zoom / (this.reach.x * 2);
+    const shown = this.shownWidth / this.zoom / (this.reach.x * 2);
     const part = Math.min(1, Math.max(0.1, 1.15 - shown));
     const [x, y] = [(this.x - this.center.x) / this.reach.x, (this.y - this.center.y) / this.reach.y];
     const limit = (value: number): number => Math.min(part, Math.max(-part, value));

@@ -4,7 +4,8 @@ import type { Cities } from './cities';
 import { button, element, find, money } from './dom';
 import { icon, type IconName } from './icons';
 import { prepareInput, segments, switchRow } from './newcity';
-import { change, setting } from './settings';
+import { isDesk } from './screen';
+import { change, setting, type Screen } from './settings';
 import type { CityFacts, CityRecord } from './store';
 import { FILE_ERRORS, LICENSES, LIST, MENU, NAME, removal, SAVING, SETTINGS, SITE, START } from './texts';
 import type { Interface, SheetOptions } from './ui';
@@ -24,6 +25,7 @@ export interface MenuActions {
   importFile(): void;
   turnSound(on: boolean): void;
   turnAnimation(on: boolean): void;
+  turnScreen(screen: Screen): void;
 }
 
 const when = ({ year, month }: Pick<CityFacts, 'year' | 'month'>): string => `${year}年${month}月`;
@@ -55,7 +57,7 @@ export class Menu {
 
   /** The way back from a page: to the menu, or none on the first screen. */
   private get home(): SheetOptions {
-    return this.start.hidden ? { back: () => this.open() } : {};
+    return this.start.hidden && !isDesk() ? { back: () => this.open() } : {};
   }
 
   // ---- the first screen ----
@@ -63,7 +65,7 @@ export class Menu {
   async showStart(message = ''): Promise<void> {
     const count = await this.cities.store.list().then((list) => list.length, () => 0);
     const entry = (name: string, label: string, run: () => void): HTMLButtonElement => button(name, label, '', run);
-    const words = element('div', 'start-words', `<h1>${SITE}</h1><p>${START.about}</p>`);
+    const words = element('div', 'start-words', `<h1>${SITE}</h1><p>${isDesk() ? START.aboutDesk : START.about}</p>`);
     const card = element('div', 'start-card');
     if (message) card.append(element('p', 'start-message', message));
     const kept = count > 0 ? [entry('primary', START.saved, () => void this.list())] : [];
@@ -81,6 +83,12 @@ export class Menu {
     };
     this.start.hidden = false;
     find('#game').classList.add('outside');
+  }
+
+  /** The page has the other screen now. */
+  screenChanged(): void {
+    const about = this.start.querySelector('.start-words p');
+    if (about) about.textContent = isDesk() ? START.aboutDesk : START.about;
   }
 
   hideStart(): void {
@@ -125,9 +133,11 @@ export class Menu {
     this.show(MENU.title, body);
   }
 
-  private rename(): void {
+  rename(): void {
     const { current } = this.cities;
     if (!current) return;
+    // the screen for a mouse has no list of the menu to go back to
+    const leave = isDesk() ? () => this.ui.closeSheet() : () => this.open();
     const form = element('form', 'stack');
     const input = element('input');
     prepareInput(input, NAME.label, '');
@@ -135,15 +145,17 @@ export class Menu {
     const row = element('div', 'pair');
     const save = button('primary', NAME.save, '', () => undefined);
     save.type = 'submit';
-    row.append(button('ghost', NAME.cancel, '', () => this.open()), save);
+    row.append(button('ghost', NAME.cancel, '', leave), save);
     form.append(input, row);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       this.cities.rename(input.value);
       input.blur();
-      this.open();
+      leave();
     });
-    this.show(MENU.rename, form, { back: () => this.open(), full: true });
+    // the key only puts the keyboard of a phone away
+    input.addEventListener('keydown', (event) => isDesk() && event.key === 'Enter' && !event.isComposing && form.requestSubmit());
+    this.show(MENU.rename, form, { ...this.home, full: true });
     input.focus();
   }
 
@@ -223,6 +235,8 @@ export class Menu {
   settings(): void {
     const body = element('div', 'stack settings');
     body.append(
+      element('h3', '', SETTINGS.screen),
+      segments(SETTINGS.screen, SETTINGS.screens.map(([screen, name]) => [screen, `<b>${name}</b>`]), setting('screen'), (screen) => this.actions.turnScreen(screen)),
       element('h3', '', SETTINGS.font),
       segments(SETTINGS.font, SETTINGS.fonts.map(([font, name]) => [font, `<b>${name}</b>`]), setting('font'), (font) => change('font', font)),
       switchRow(SETTINGS.sound, SETTINGS.soundNote, setting('sound'), (on) => this.actions.turnSound(on)),

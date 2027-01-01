@@ -1,4 +1,5 @@
-/* The look of layout 1 in docs/web-port/design/proto/css. */
+/* The look of layout 1 in docs/web-port/design/proto/css. The screen for a mouse has its own file. */
+@import "./desk.css";
 :root {
   color-scheme: light;
   --ink: #14212E; --ink-2: #425261; --paper: #F5F7F9; --card: #FFFFFF; --line: #CFD8E0;

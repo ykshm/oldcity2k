@@ -83,6 +83,15 @@ export function landHint(tool: LandToolFacts, { fill }: LandChoice): string {
   return tool.widestBrush && fill !== 'area' ? '始点を押す' : '始めの角を押す';
 }
 
+/** The same with a mouse: a pull plans, and its end builds. */
+export function landPullHint(tool: LandToolFacts): string {
+  if (tool.tool === LandTool.stretch) return '押した所が動きます';
+  if (tool.tool === LandTool.stream) return '押した所から川が流れます';
+  if (tool.shape === WHOLE_MAP) return '1回に1段動かします';
+  if (tool.tool === LandTool.level) return '高さの手本にする所から引いて、離すと変わります';
+  return '引いて、離すと変わります';
+}
+
 export interface LandText {
   title: string;
   note: string;

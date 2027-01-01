@@ -115,14 +115,14 @@ export class Alert {
     this.root.append(head, this.riot, units);
   }
 
-  private left(unit: Unit): number {
+  left(unit: Unit): number {
     const { now } = this;
     if (!now) return 0;
     const kind = LETTERS[unit]!;
     return Math.max(0, now[kind] - now[`${kind}Sent`]);
   }
 
-  private choose(unit: Unit): void {
+  choose(unit: Unit): void {
     if (!this.now?.[LETTERS[unit]!]) return this.actions.say(ALERT.none[unit]!);
     this.actions.pick(this.chosen === unit ? null : unitTool(unit));
   }

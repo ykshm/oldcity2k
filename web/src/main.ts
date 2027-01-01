@@ -5,6 +5,8 @@ import { Camera } from './camera';
 import { CATEGORIES, cardOf, Known, signTool } from './catalog';
 import { Cities } from './cities';
 import { Clock } from './clock';
+import { Desk } from './desk';
+import { TUNNEL } from './desk-texts';
 import { Alert } from './disasters';
 import { Dock } from './dock';
 import { EffectType, Engine, Speed, turnedPlace, type CityEvent, type Place, type Status, type Tool, type View } from './engine';
@@ -21,16 +23,18 @@ import { Menu, MENU_KEY } from './menu';
 import { Meter } from './meter';
 import { type Form, NAMES_KEY, teamForm, textForm } from './names';
 import { NewCity } from './newcity';
+import { Mouse } from './mouse';
 import { News, PROTEST } from './news';
 import { Overlay } from './overlay';
 import { Pictures } from './pictures';
 import { openQuestion } from './questions';
-import { applyFont, change, onFontChange, setting } from './settings';
+import { chooseScreen, followScreen, isDesk, onScreenChange } from './screen';
+import { applyFont, change, onFontChange, setting, type Screen } from './settings';
 import { Shake } from './shake';
 import { Signs } from './signs';
 import { Heard, Sound } from './sound';
 import { FOUND, NAMES, SAID, SAMPLE_NAME, SAVING, START } from './texts';
-import { choiceList, landUseBody, queryBody, toolCards } from './toolbox';
+import { choiceList, landUseBody, queryBody, toolCards, tunnelBody } from './toolbox';
 import { Interface } from './ui';
 import { Views } from './views';
 import { CITY_HALL, LAND_PAGE, placeName, reasonText } from './words';
@@ -69,7 +73,7 @@ const SIZE_NAMES = ['小', '中', '大'];
 declare global {
   interface Window {
     /** For the checks in docs/web-port. */
-    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; news: News; sound: Sound; signs: Signs; animation: Animation; editor: TerrainEditor; readonly status: Status };
+    oldcity2k?: { engine: Engine; builder: Builder; camera: Camera; map: CityMap; meter: Meter; cities: Cities; news: News; sound: Sound; signs: Signs; animation: Animation; editor: TerrainEditor; desk: Desk; readonly status: Status };
   }
 }
 
@@ -189,9 +193,23 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
         views.showLayer(underground);
         changedView = true;
       },
+      asks: () => (builder.plan?.question ? choose() : askTunnel()),
     },
   );
-  const overlay = new Overlay(cover, camera, builder, pictures.sprite);
+  const overlay = new Overlay(cover, camera, builder, pictures.sprite, (x, y) => engine.tileCorners(x, y));
+  /** The player gave an answer: the closing of its window takes nothing back. */
+  let answering = false;
+  const answered = (): void => {
+    answering = true;
+    ui.closeSheet();
+    answering = false;
+    builder.accept();
+  };
+  const askTunnel = (): void => {
+    const { body, foot } = tunnelBody(builder.plan!, answered, () => ui.closeSheet());
+    ui.openSheet(CHOICE, TUNNEL.title, body, { foot });
+    ui.placeSheet();
+  };
   const choose = (): void => {
     const { plan } = builder;
     if (!plan || plan.question === 0) return;
@@ -199,9 +217,11 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       builder.answer(answer);
       // a bridge can lead to the edge of the map, which asks again
       if (builder.plan?.question) choose();
+      else if (isDesk()) answered();
       else ui.closeSheet();
     });
     ui.openSheet(CHOICE, title, body);
+    ui.placeSheet();
   };
   /** The tile with a frame around it. */
   let framed: Place | null = null;
@@ -302,7 +322,8 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   const moveTo = (corners: [number, number][]): void => camera.goTo(corners[0]![0], (corners[0]![1] + corners[2]![1]) / 2);
   /** Move the map to a tile, and put a frame around it for a while. */
   const look = (x: number, y: number): void => {
-    ui.closeSheet();
+    // a window beside the map can stay
+    if (!isDesk()) ui.closeSheet();
     camera.stop();
     if (camera.zoom < NEW_ZOOM) camera.zoomAt(NEW_ZOOM, camera.middleX, camera.middleY);
     const place = { x, y };
@@ -396,7 +417,11 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     showUnderground: (underground) => builder.showUnderground(underground),
     info: () => info.open(),
     budget: () => info.page('budget'),
-    sheetClosed: (key) => key === QUERY && frameTile(null),
+    sheetClosed: (key) => {
+      if (key === QUERY) frameTile(null);
+      // the window of a mouse's plan went without an answer
+      if ((key === CHOICE || key === NAMES_KEY) && builder.waits && !answering) builder.cancel();
+    },
     menu: () => (ui.sheetOpen === MENU_KEY ? ui.closeSheet() : menu.open()),
     turn,
   });
@@ -448,7 +473,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
   });
   /** The question that stops the time, as soon as nothing else is open. */
   const showQuestion = (): void => {
-    if (!clock.status.question || (ui.sheetOpen && !ui.beside) || builder.busy || menu.starting) return;
+    if (!clock.status.question || (ui.sheetOpen && !ui.beside && !(isDesk() && ui.isPage)) || builder.busy || menu.starting) return;
     openQuestion(engine, info.place(true), {
       status: () => clock.status,
       answered: () => {
@@ -468,10 +493,22 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       if (views.close()) return false;
       return !ui.typing && (ui.sheetOpen === QUERY || ui.beside || !ui.fold());
     },
-    grab: (x, y) => builder.grab(x, y),
-    pull: (x, y) => builder.pull(x, y),
-    drop: (moved, x, y) => builder.drop(moved, x, y),
+    // on the screen for a mouse a finger does what its left button does
+    grab: (x, y) => (desk.on ? !desk.mode && builder.press(x, y) : builder.grab(x, y)),
+    pull: (x, y) => (desk.on ? desk.hover([x, y]) : builder.pull(x, y)),
+    drop: (moved, x, y) => {
+      if (!desk.on) return builder.drop(moved, x, y);
+      builder.release(x, y);
+      desk.hover(null);
+    },
+    interrupted: (x, y) => {
+      if (!desk.on) return builder.drop(true, x, y);
+      builder.abort();
+      desk.hover(null);
+    },
+    onlyFingers: () => desk.on,
     tap: (x, y) => {
+      if (desk.on) return desk.click(x, y, false);
       // the first tap only closes a sheet beside the map
       if (ui.beside) ui.fold();
       else if (builder.tool) builder.tap(x, y);
@@ -520,7 +557,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       } else {
         const center = fresh ? dryLand(engine) : engine.cityCenter();
         const [top, , bottom] = engine.tileCorners(center.x, center.y);
-        camera.zoomAt(fresh ? NEW_ZOOM : FIRST_ZOOM, 0, 0);
+        camera.zoomAt(fresh || isDesk() ? NEW_ZOOM : FIRST_ZOOM, 0, 0);
         camera.goTo(top![0], (top![1] + bottom![1]) / 2);
       }
       phase = 0;
@@ -584,12 +621,34 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     })().catch(trouble);
   };
 
+  const exportCity = (): void => {
+    if (clock.status.disaster) return ui.toast(SAID.disaster);
+    exportFile(engine.saveCity(), cities.current!.name).then(
+      (done) => done && ui.toast(SAID.exported),
+      () => ui.toast(SAID.exportFailed),
+    );
+  };
+  const createCity = (): void => {
+    ui.closeSheet();
+    founding.show();
+  };
+  const turns = {
+    turnSound: (on: boolean): void => {
+      change('sound', on);
+      sound.turn(on);
+    },
+    turnAnimation: (on: boolean): void => {
+      change('animation', on);
+      animation.turn(on);
+    },
+    turnScreen: (next: Screen): void => {
+      change('screen', next);
+      chooseScreen();
+    },
+  };
   const menu: Menu = new Menu(ui, cities, {
     facts: () => clock.status,
-    create: () => {
-      ui.closeSheet();
-      founding.show();
-    },
+    create: () => createCity(),
     sample: () => {
       loadSample()
         .then((bytes) => cities.begin(bytes, SAMPLE_NAME, Speed.llama))
@@ -619,22 +678,9 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       } else await menu.list();
       ui.toast(SAID.removed(name));
     },
-    exportFile: () => {
-      if (clock.status.disaster) return ui.toast(SAID.disaster);
-      exportFile(engine.saveCity(), cities.current!.name).then(
-        (done) => done && ui.toast(SAID.exported),
-        () => ui.toast(SAID.exportFailed),
-      );
-    },
+    exportFile: () => exportCity(),
     importFile: () => chooseFile(openFile),
-    turnSound: (on) => {
-      change('sound', on);
-      sound.turn(on);
-    },
-    turnAnimation: (on) => {
-      change('animation', on);
-      animation.turn(on);
-    },
+    ...turns,
   });
 
   const founding: NewCity = new NewCity(engine, {
@@ -678,6 +724,64 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     changed: changedCity,
     failed: trouble,
   });
+
+  // ---- the screen for a mouse ----
+
+  const desk: Desk = new Desk({
+    engine,
+    camera,
+    builder,
+    ui,
+    info,
+    menu,
+    alert,
+    views,
+    news,
+    cities,
+    clock,
+    editor,
+    pictures,
+    turn,
+    query: (place) => showQuery(place),
+    look,
+    center: ({ x, y }) => {
+      camera.stop();
+      moveTo(engine.tileCorners(x, y));
+    },
+    create: () => createCity(),
+    exportFile: () => exportCity(),
+    importFile: () => chooseFile(openFile),
+    ...turns,
+    changed: changedCity,
+    covered: () => menu.starting || founding.open,
+  });
+  const mouse = new Mouse(stage, camera, {
+    on: () => desk.on,
+    moves: (event) => {
+      if (desk.keys.space) desk.keys.spent();
+      // a form or a question keeps its plan
+      return desk.keys.space || event.shiftKey || desk.mode !== null || ui.asks || builder.waits;
+    },
+    press: (x, y) => builder.press(x, y),
+    release: (x, y) => builder.release(x, y),
+    abort: () => builder.abort(),
+    hover: (at) => desk.hover(at),
+    click: (x, y, shift) => desk.click(x, y, shift),
+    rightClick: (x, y) => desk.rightClick(x, y),
+    middleClick: (x, y) => desk.middleClick(x, y),
+  });
+  desk.cancelStroke = () => mouse.cancel();
+  const followChange = (): void => {
+    ui.closeBoard();
+    views.close();
+    if (isDesk()) desk.begin();
+    else desk.end();
+    menu.screenChanged();
+    editor.screenChanged();
+    ui.measure();
+  };
+  onScreenChange(followChange);
+  followScreen();
 
   // ---- the frames ----
 
@@ -733,6 +837,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       last = now;
       usual += (delta - usual) / 16;
       camera.tick(delta);
+      if (desk.on) desk.keys.tick(delta);
       builder.tick(delta, now);
       if (clock.advance(delta, now)) pending = true;
       const events = engine.events();
@@ -769,7 +874,8 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
       builder.fundsChanged(clock.status.funds);
       alert.update(clock.status, builder.tool, now);
       if (editor.open) editor.update();
-      else dock.update(clock.status.funds, alert.units);
+      else if (!desk.on) dock.update(clock.status.funds, alert.units);
+      if (desk.on) desk.update(now);
       overlay.draw();
       info.tick();
       if (interval) meter.frame(interval, performance.now() - begin);
@@ -807,6 +913,7 @@ function run(engine: Engine, meter: Meter): { begin(): Promise<void>; show(): vo
     signs,
     animation,
     editor,
+    desk,
     get status() {
       return clock.status;
     },

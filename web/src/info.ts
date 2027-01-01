@@ -14,6 +14,8 @@ import type { HelpBoard } from './help';
 import { icon, type IconName } from './icons';
 import { ADVICE, INFO_TITLES, WANTED } from './info-texts';
 import { newsPage, type News } from './news';
+import { STOPS } from './desk-texts';
+import { isDesk } from './screen';
 import { industriesPage, neighborsPage, populationPage } from './statistics';
 import { INFO, type Interface, type SheetOptions } from './ui';
 import { weatherLine } from './weather';
@@ -79,7 +81,11 @@ export const INFO_PAGES: InfoPage[] = [
 
 export type InfoTools = Pick<InfoPlace, 'engine' | 'news' | 'status' | 'changed' | 'look' | 'center' | 'view' | 'move' | 'play'>;
 
+/** The desktop version stops the time while these are open. */
+const STOPPING: readonly string[] = ['budget', 'ordinances'];
+
 export class Info {
+  private pageId = '';
   private refresh: (() => void) | undefined;
   private follow: (() => void) | undefined;
 
@@ -98,12 +104,13 @@ export class Info {
     const grid = element('div', 'menu-grid');
     grid.append(
       ...INFO_PAGES.map((page) => {
-        const entry = button('menu-entry', `${icon(page.icon, 22)}<span>${page.title}</span>`, '', () => page.open(this.place(false, () => this.open())));
+        const entry = button('menu-entry', `${icon(page.icon, 22)}<span>${page.title}</span>`, '', () => page.open(this.place(false, () => this.open(), page.id)));
         entry.dataset.page = page.id;
         return entry;
       }),
     );
     body.append(grid);
+    this.pageId = '';
     this.refresh = undefined;
     // it changes on a day in the middle of the month
     this.follow = weather.update;
@@ -111,16 +118,18 @@ export class Info {
   }
 
   /** What the pages get. The pages of a question stay until its answer. */
-  place(asks: boolean, before?: () => void): InfoPlace {
+  place(asks: boolean, before?: () => void, id = ''): InfoPlace {
     const { ui } = this;
     return {
       ...this.tools,
       show: (title, body, { back = before, foot, beside, refresh, tick } = {}) => {
-        ui.openSheet(asks ? QUESTION_KEY : INFO, title, body, { back, foot, fixed: asks, roomy: !beside, beside });
+        const aside = isDesk() && !asks && STOPPING.includes(id) ? element('small', 'stops', STOPS) : undefined;
+        ui.openSheet(asks ? QUESTION_KEY : INFO, title, body, { back, foot, fixed: asks, roomy: !beside, beside, aside });
+        this.pageId = id;
         this.refresh = refresh;
         this.follow = tick;
       },
-      go: (id, back) => INFO_PAGES.find((page) => page.id === id)!.open(this.place(asks, back)),
+      go: (id, back) => INFO_PAGES.find((page) => page.id === id)!.open(this.place(asks, back, id)),
       say: (text) => ui.toast(text),
       explain: (board) => ui.openBoard(board),
       close: () => ui.closeSheet(),
@@ -130,6 +139,16 @@ export class Info {
   /** Open a page at once. Its arrow goes to the list. */
   page(id: InfoPage['id']): void {
     this.place(false).go(id, () => this.open());
+  }
+
+  /** The id of the page that shows, or nothing. */
+  get current(): string {
+    return this.ui.sheetOpen === INFO ? this.pageId : '';
+  }
+
+  /** On the screen for a mouse, this page stops the time. */
+  get stops(): boolean {
+    return isDesk() && STOPPING.includes(this.current);
   }
 
   private get shown(): boolean {

@@ -4,6 +4,7 @@ import { button, element, money } from './dom';
 import { Shape, type CityEvent, type Engine, type Status, type Tool } from './engine';
 import { disasterEnded, disasterStarted, INFO_TITLES, MILESTONES, ordinanceName, SHOW_PLACE, TOLD, TOPICS } from './info-texts';
 import type { InfoPage } from './info';
+import { isDesk } from './screen';
 import type { Interface } from './ui';
 import { buildingName } from './words';
 
@@ -99,7 +100,7 @@ export class News {
     this.warn();
     if (events.length > 0) this.read(events);
     const { ui, waiting } = this;
-    if (waiting.length === 0 || ui.toastShown || ui.sheetOpen || this.actions.busy()) return;
+    if (waiting.length === 0 || ui.toastShown || (ui.sheetOpen && !isDesk()) || this.actions.busy()) return;
     const { entry, since } = waiting.shift()!;
     if (now - since > LONGEST_WAIT) return;
     const { text } = entry;

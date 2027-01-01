@@ -56,6 +56,11 @@ const PATHS = {
   tree: '<path d="M12 3l5 7h-3l4 6H6l4-6H7zM12 16v5"/>',
   forest: '<path d="M8 3l4 6h-2l3.500 6h-11L6 9H4zM8 15v5M17 7l3.500 5H19l2.500 5h-5.500M18 17v3"/>',
   star: '<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.200L12 17l-5.6 3 1.2-6.200L3 9.500l6.3-.800z"/>',
+  // for the screen with a mouse
+  school: '<path d="M2 9l10-5 10 5-10 5zM6 11.500V16c3 3 9 3 12 0v-4.500M22 9v6"/>',
+  undo: '<path d="M8 5L3.500 9.500 8 14M4 9.500h10a5.500 5.500 0 0 1 0 11H9"/>',
+  target: '<circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  ask: '<path d="M8 8.500a4 4 0 1 1 6 3.400c-1.300.8-2 1.600-2 3.100M12 19v.1" stroke-width="2.4"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;

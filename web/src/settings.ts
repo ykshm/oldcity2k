@@ -5,8 +5,12 @@
 // new player is `data-default-font` there: that is the only place of it.
 
 export type Font = 'smooth' | 'pixel';
+/** The screen for a phone or the one for a mouse, or the one that fits the window. */
+export type Screen = 'auto' | 'phone' | 'desk';
+const SCREENS: readonly unknown[] = ['auto', 'phone', 'desk'];
 interface Settings {
   font: Font;
+  screen: Screen;
   /** Show the numbers of the meter. */
   meter: boolean;
   /** Play the sounds. */
@@ -27,10 +31,11 @@ const SMOOTH_FONTS = 'system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP",
 const DOTS = 12;
 
 const root = document.documentElement;
-const settings: Settings = { font: root.dataset.defaultFont === 'pixel' ? 'pixel' : 'smooth', meter: false, sound: true, animation: true, hidden: 0, signs: true };
+const settings: Settings = { font: root.dataset.defaultFont === 'pixel' ? 'pixel' : 'smooth', screen: 'auto', meter: false, sound: true, animation: true, hidden: 0, signs: true };
 try {
   const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
   if (kept.font === 'smooth' || kept.font === 'pixel') settings.font = kept.font;
+  if (SCREENS.includes(kept.screen)) settings.screen = kept.screen!;
   if (typeof kept.meter === 'boolean') settings.meter = kept.meter;
   if (typeof kept.sound === 'boolean') settings.sound = kept.sound;
   if (typeof kept.animation === 'boolean') settings.animation = kept.animation;

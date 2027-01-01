@@ -4,6 +4,7 @@ import { CATEGORIES } from './catalog';
 import { button, element, find, money, write } from './dom';
 import { Speed, type Status, type Tool } from './engine';
 import { hold, renew } from './guard';
+import type { Covered } from './camera';
 import type { Area } from './handles';
 import type { HelpBoard } from './help';
 import { icon } from './icons';
@@ -16,7 +17,7 @@ export interface Actions {
   zoom(direction: 1 | -1): void;
   resetMeter(): void;
   /** Called when the bars change their size. */
-  measured(covered: { top: number; bottom: number }): void;
+  measured(covered: Covered): void;
   /** Called when that or something else over the map changes: what is free, and what lies in it. */
   covered(free: Area, blocks: Area[]): void;
   /** The cards of a category of tools. */
@@ -59,16 +60,28 @@ const SPEEDS: [Speed, string][] = [
 ];
 /** The name of the last tab, and the key of its sheet. */
 export const INFO = '情報';
+/** The keys of the sheets that stay beside the work: this, a query, and the list of the keys. */
+const PAGES: readonly string[] = [INFO, 'query', 'keys'];
 /** The demand that fills a bar, as in the desktop version. */
-const MOST_DEMAND = 2000;
+export const MOST_DEMAND = 2000;
 const TOAST_MS = 2600;
+/** Between a press and what opens beside it. */
+const [BOARD_GAP, SHEET_GAP] = [14, 28];
 /** How far down a sheet must go to close. */
 const CLOSE_DISTANCE = 70;
 
-const bars = (level: number): string =>
+export const bars = (level: number): string =>
   `<span class="bars" aria-hidden="true">${SPEEDS.slice(1)
     .map((_, at) => `<i class="${at < level ? 'on' : ''}"></i>`)
     .join('')}</span>`;
+
+/** Put a part of the page beside an area, and keep it in the window. */
+export function putBeside(part: HTMLElement, { left, right, top }: DOMRect, gap: number): void {
+  const [width, height] = [part.offsetWidth, part.offsetHeight];
+  const x = right + gap + width > window.innerWidth - 4 ? left - gap - width : right + gap;
+  part.style.left = `${Math.round(Math.max(4, Math.min(x, window.innerWidth - width - 4)))}px`;
+  part.style.top = `${Math.round(Math.max(4, Math.min(top, window.innerHeight - height - 4)))}px`;
+}
 
 export class Interface {
   meterShown = setting('meter');
@@ -83,15 +96,19 @@ export class Interface {
   private readonly layers: HTMLButtonElement;
   /** What the sheet shows, or nothing when it is closed. */
   private open = '';
+  /** Where the last press was. */
+  private pressed: [number, number] = [0, 0];
   private back: (() => void) | undefined;
   private fixed = false;
   private besideMap = false;
   private typed = false;
   private readonly backButton: HTMLButtonElement;
   measure = (): void => {};
+  /** What the bars of the screen for a mouse cover, while it shows. */
+  desk: (() => Required<Covered>) | null = null;
 
   constructor(private readonly actions: Actions) {
-    this.toggle = button('speed-toggle', '', '止める', () => this.choose(this.speed === Speed.pause ? this.running : Speed.pause));
+    this.toggle = button('speed-toggle', '', '止める', () => this.togglePause());
     this.more = button('speed-more', '', '速さを選ぶ', () => this.showSpeeds(Boolean(this.choices.hidden)));
     find('#speed').append(this.toggle, this.more);
     find('#zoom').append(
@@ -146,6 +163,7 @@ export class Interface {
     find('#meter-reset').addEventListener('click', () => actions.resetMeter());
     find('#meter-copy').addEventListener('click', () => void this.copyMeter());
     this.dragSheet();
+    for (const press of ['pointerdown', 'pointerup'] as const) document.addEventListener(press, ({ clientX, clientY }) => (this.pressed = [clientX, clientY]), true);
     find('#board-close').innerHTML = icon('close', 22);
     for (const name of ['#board-close', '#shade']) find(name).addEventListener('click', () => this.closeBoard());
     const text = find('#board-text');
@@ -161,12 +179,12 @@ export class Interface {
       const alert = box('#alert');
       find('#game').style.setProperty('--alert', `${alert.height ? alert.height + 8 : 0}px`);
       const [whole, bar, tools, dock] = [box('#game'), box('#bar'), box('#tools'), box('#dock')];
-      const covered = { top: bar.bottom - whole.top, bottom: whole.bottom - tools.top + (this.beside ? this.sheet.offsetHeight : 0) };
-      const now = [whole.width, whole.height, covered.top, covered.bottom, devicePixelRatio].join();
+      const covered: Covered = this.desk?.() ?? { top: bar.bottom - whole.top, bottom: whole.bottom - tools.top + (this.beside ? this.sheet.offsetHeight : 0) };
+      const now = [whole.width, whole.height, ...Object.values(covered), devicePixelRatio].join();
       // the dock must not move the map
       if (sizes !== now) actions.measured(covered);
       sizes = now;
-      const low = dock.height ? dock.top : alert.height ? alert.top : tools.top;
+      const low = this.desk ? whole.bottom - covered.bottom : dock.height ? dock.top : alert.height ? alert.top : tools.top;
       const height = `${whole.bottom - low}px`;
       // the message moves with the strips
       if (find('#game').style.getPropertyValue('--low') !== height) hold(find('#toast'));
@@ -187,7 +205,22 @@ export class Interface {
 
   /** The open sheet leaves the map in use. */
   get beside(): boolean {
-    return this.open !== '' && this.besideMap;
+    return this.open !== '' && this.besideMap && !this.desk;
+  }
+
+  /** The open sheet waits for an answer. */
+  get asks(): boolean {
+    return this.open !== '' && this.fixed;
+  }
+
+  /** The open sheet is a page to read beside the work, and no step of it. */
+  get isPage(): boolean {
+    return PAGES.includes(this.open);
+  }
+
+  /** Another tool is chosen: a step of the work before is over, and a page stays. */
+  closeTask(): void {
+    if (!this.fixed && !this.isPage) this.closeSheet();
   }
 
   /** The open sheet has a text field. */
@@ -214,6 +247,7 @@ export class Interface {
 
   /** A finger went to the map: fold what covers it. True when something was open. */
   fold(): boolean {
+    if (this.desk) return false;
     const open = (this.open !== '' && !this.fixed) || !this.choices.hidden;
     this.showSpeeds(false);
     if (!this.fixed) this.closeSheet();
@@ -280,7 +314,12 @@ export class Interface {
     });
   }
 
-  private choose(speed: Speed): void {
+  /** Stop the time, or go on with the last speed. */
+  togglePause(): void {
+    this.choose(this.speed === Speed.pause ? this.running : Speed.pause);
+  }
+
+  choose(speed: Speed): void {
     this.showSpeeds(false);
     this.actions.setSpeed(speed);
   }
@@ -325,6 +364,7 @@ export class Interface {
     this.sheet.classList.toggle('full', full);
     this.sheet.classList.toggle('beside', beside);
     this.sheet.classList.toggle('typing', typing);
+    this.sheet.style.left = this.sheet.style.top = '';
     this.besideMap = beside;
     this.typed = typing;
     const before = this.open;
@@ -352,7 +392,25 @@ export class Interface {
     find('#board-foot').replaceChildren(...(foot ? [foot] : []));
     find('#shade').hidden = find('#board').hidden = false;
     find('#board-text').scrollTop = 0;
-    this.sheet.inert = true;
+    if (this.desk) this.placeBoard();
+    else this.sheet.inert = true;
+  }
+
+  /** With a mouse, the board lies beside the press. */
+  private placeBoard(): void {
+    const board = find('#board');
+    const { activeElement } = document;
+    const from = activeElement?.matches('button:focus-visible') ? activeElement.getBoundingClientRect() : new DOMRect(...this.pressed, 0, 0);
+    putBeside(board, from, BOARD_GAP);
+  }
+
+  get boardOpen(): boolean {
+    return !find('#board').hidden;
+  }
+
+  /** Put a window beside the last press of the mouse. */
+  placeSheet(): void {
+    if (this.desk) putBeside(this.sheet, new DOMRect(...this.pressed, 0, 0), SHEET_GAP);
   }
 
   closeBoard(): void {
@@ -404,7 +462,7 @@ export class Interface {
     let start: number | null = null;
     let distance = 0;
     head.addEventListener('pointerdown', (event) => {
-      if (this.fixed || this.typed || (event.target as Element).closest('button')) return;
+      if (this.desk || this.fixed || this.typed || (event.target as Element).closest('button')) return;
       start = event.clientY;
       distance = 0;
       head.setPointerCapture(event.pointerId);

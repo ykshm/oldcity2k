@@ -6,12 +6,13 @@ import type { Cities } from './cities';
 import type { Clock } from './clock';
 import { button, element, find, firmButton, write } from './dom';
 import { PlanState, WHOLE_MAP, type Engine, type LandOptions, type LandPlan, type LandToolFacts, type Place, type Tool } from './engine';
-import { HELP, landHelp } from './help';
+import { HELP, landHelp, type HelpBoard } from './help';
 import { icon } from './icons';
-import { choiceText, DENSITIES, LAND, LAND_TOOLS, landHint, landText, type LandChoice } from './land-texts';
+import { choiceText, DENSITIES, LAND, LAND_TOOLS, landHint, landPullHint, landText, type LandChoice } from './land-texts';
 import type { Menu } from './menu';
 import { segments, sliderRow, type NewCity } from './newcity';
 import type { Interface } from './ui';
+import { isDesk } from './screen';
 import type { Views } from './views';
 
 const LEAVE = 'land-leave';
@@ -64,6 +65,8 @@ export class TerrainEditor implements Planner {
   private tools: LandToolFacts[] = [];
   private readonly choices = new Map<number, LandChoice>();
   private tool: LandToolFacts | null = null;
+  /** What the strip shows. */
+  words = { title: '', note: '', rest: '', bad: false };
   private seaLevel = 0;
   /** The edits that `undo` did not take back. */
   private edits = 0;
@@ -83,7 +86,7 @@ export class TerrainEditor implements Planner {
     this.undoBox.append(this.undoButton);
     this.list.setAttribute('role', 'group');
     this.list.setAttribute('aria-label', LAND.tools);
-    find('#tools').append(this.list);
+    this.place(find('#tools'));
 
     const words = element('div', 'dock-text');
     words.append(this.title, this.note, this.rest);
@@ -96,6 +99,22 @@ export class TerrainEditor implements Planner {
     this.strip.append(this.options, this.row);
     this.strip.hidden = this.options.hidden = true;
     find('#dock').append(this.strip);
+  }
+
+  /** Put the tools into another part of the page: each screen has its own. */
+  place(part: HTMLElement): void {
+    part.append(this.list);
+  }
+
+  /** The page has the other screen now. */
+  screenChanged(): void {
+    if (this.open) this.pick(this.tool!);
+  }
+
+  /** The board about a tool of the list. */
+  help(part: HTMLElement): HelpBoard | null {
+    const facts = this.tools.find(({ tool }) => String(tool) === part.dataset.land);
+    return facts ? landHelp(facts) : null;
   }
 
   // ---- in and out ----
@@ -125,6 +144,7 @@ export class TerrainEditor implements Planner {
       this.parts.show(null);
       this.pick(this.tools[0]!);
       this.read();
+      ui.measure();
       ui.toast(LAND.unsaved, LONG_TOAST_MS);
     } catch (error) {
       this.parts.failed(error);
@@ -151,6 +171,10 @@ export class TerrainEditor implements Planner {
     this.bar.hidden = this.undoBox.hidden = this.strip.hidden = !editing;
     find('#dock').hidden = !editing;
     this.parts.ui.measure();
+  }
+
+  get canUndo(): boolean {
+    return !this.undoButton.disabled;
   }
 
   private askLeave(): void {
@@ -206,7 +230,7 @@ export class TerrainEditor implements Planner {
     return built;
   }
 
-  private undo(): void {
+  undo(): void {
     const { engine, builder, ui, changed } = this.parts;
     if (builder.busy || !engine.undo()) return;
     this.edits = Math.max(0, this.edits - 1);
@@ -253,6 +277,8 @@ export class TerrainEditor implements Planner {
     builder.pick(own);
     this.showOptions(false);
     this.fillOptions();
+    // the screen for a mouse has the room for them
+    if (isDesk() && this.hasOptions) this.showOptions(true);
     // it needs no place
     if (shape === WHOLE_MAP) builder.selectAll();
   }
@@ -323,8 +349,9 @@ export class TerrainEditor implements Planner {
     const own = this.choices.get(tool.tool)!;
     const whole = tool.shape === WHOLE_MAP;
     const text = plan
-      ? landText(plan, tool, own, builder.single, this.seaLevel)
-      : { title: LAND_TOOLS[tool.tool]![0], note: '', rest: landHint(tool, own), bad: false };
+      ? landText(plan, tool, own, builder.single && !isDesk(), this.seaLevel)
+      : { title: LAND_TOOLS[tool.tool]![0], note: '', rest: isDesk() ? landPullHint(tool) : landHint(tool, own), bad: false };
+    this.words = text;
     find('#dock').classList.toggle('planning', plan !== null);
     this.art.hidden = plan !== null;
     write(this.title, text.title);

@@ -23,6 +23,10 @@ export interface Touches {
   tap(x: number, y: number): void;
   /** One finger begins to move the map. */
   panned(): void;
+  /** A second finger came, or the browser took the finger away from the handle. */
+  interrupted(x: number, y: number): void;
+  /** mouse.ts takes the mouse now. */
+  onlyFingers(): boolean;
 }
 
 export function listen(map: HTMLElement, camera: Camera, touches: Touches): void {
@@ -50,7 +54,7 @@ export function listen(map: HTMLElement, camera: Camera, touches: Touches): void
   };
 
   map.addEventListener('pointerdown', (event) => {
-    if (event.button > 0) return;
+    if (event.button > 0 || (event.pointerType !== 'touch' && touches.onlyFingers())) return;
     map.setPointerCapture(event.pointerId);
     // a third finger does nothing
     if (fingers.size >= 2) return;
@@ -63,7 +67,7 @@ export function listen(map: HTMLElement, camera: Camera, touches: Touches): void
     trail = [];
     movedAt = event.timeStamp;
     if (fingers.size === 2) {
-      if (grip) touches.drop(true, event.offsetX, event.offsetY);
+      if (grip) touches.interrupted(event.offsetX, event.offsetY);
       grip = null;
       beginPinch();
     } else if (touches.grab(event.offsetX, event.offsetY)) grip = { x: event.offsetX, y: event.offsetY, moved: false };
@@ -122,7 +126,8 @@ export function listen(map: HTMLElement, camera: Camera, touches: Touches): void
     }
 
     if (grip) {
-      touches.drop(grip.moved || event.type !== 'pointerup', event.offsetX, event.offsetY);
+      if (event.type === 'pointerup') touches.drop(grip.moved, event.offsetX, event.offsetY);
+      else touches.interrupted(event.offsetX, event.offsetY);
       grip = null;
       return;
     }
@@ -145,6 +150,7 @@ export function listen(map: HTMLElement, camera: Camera, touches: Touches): void
   map.addEventListener(
     'wheel',
     (event) => {
+      if (touches.onlyFingers()) return;
       event.preventDefault();
       camera.stop();
       touches.touched();

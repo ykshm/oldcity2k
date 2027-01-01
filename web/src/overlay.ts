@@ -4,7 +4,7 @@
 import type { Builder } from './builder';
 import type { Camera } from './camera';
 import { Known } from './catalog';
-import { Mark, PlanState, Shape } from './engine';
+import { Mark, PlanState, Shape, type Place } from './engine';
 
 const NO_CHANGE = 10;
 /** The most pixels for each CSS pixel. A third one costs time in each frame of a pull and shows little. */
@@ -35,6 +35,7 @@ export class Overlay {
     private readonly camera: Camera,
     private readonly builder: Builder,
     private readonly picture: (sprite: number) => HTMLCanvasElement,
+    private readonly corners: (x: number, y: number) => [number, number][],
   ) {
     this.context = canvas.getContext('2d')!;
   }
@@ -69,11 +70,11 @@ export class Overlay {
 
   draw(): void {
     const { camera, builder, context } = this;
-    const key = [camera.revision, builder.version, builder.handles.revision, this.changes].join();
+    const key = [camera.revision, builder.version, builder.handles.revision, this.changes, this.hovered?.x, this.hovered?.y].join();
     if (key === this.drawn) return;
     this.drawn = key;
     // an empty canvas over the map costs time too
-    const empty = !builder.plan && !this.asked;
+    const empty = !builder.plan && !this.asked && !this.hovered;
     this.canvas.hidden = empty;
     if (empty) return;
     context.setTransform(1, 0, 0, 1, 0, 0);
@@ -102,6 +103,7 @@ export class Overlay {
       }
     }
     context.setTransform(density, 0, 0, density, shakenX * density, shakenY * density);
+    if (this.hovered) this.over(this.hovered);
     if (this.asked) this.frame(this.asked);
     context.setTransform(density, 0, 0, density, 0, 0);
     builder.handles.draw(context);
@@ -117,6 +119,26 @@ export class Overlay {
       this.context.lineWidth = 1.5 / this.camera.zoom;
       this.context.stroke(path);
     }
+  }
+
+  /** The tile under the mouse, while no plan shows what a press does. */
+  private get hovered(): Place | null {
+    return this.builder.plan ? null : this.builder.over;
+  }
+
+  private over({ x, y }: Place): void {
+    const { context, builder } = this;
+    context.beginPath();
+    for (const [left, top] of this.corners(x, y)) context.lineTo(...this.camera.toScreen(left, top));
+    context.closePath();
+    context.lineJoin = 'round';
+    context.lineWidth = 2;
+    if (builder.tool) {
+      context.fillStyle = 'rgba(255,206,46,.4)';
+      context.fill();
+    }
+    context.strokeStyle = builder.tool ? '#FFCE2E' : 'rgba(255,255,255,.85)';
+    context.stroke();
   }
 
   private frame(corners: [number, number][]): void {

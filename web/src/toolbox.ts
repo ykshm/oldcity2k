@@ -3,6 +3,7 @@ import type { Card, Category } from './catalog';
 import { button, element, money } from './dom';
 import type { FacilityName, LandUse, Plan, Query, Stadium, Tool } from './engine';
 import { helpSign } from './help';
+import { TUNNEL } from './desk-texts';
 import { mark } from './icons';
 import { table } from './parts';
 import { NAMES } from './texts';
@@ -75,6 +76,15 @@ export function choiceList(plan: Plan, funds: number, answer: (value: number) =>
     body.append(row);
   }
   return { title: choice.title, body };
+}
+
+/** A tunnel goes on to the other side of the hill: show how far, before it is dug. */
+export function tunnelBody(plan: Plan, dig: () => void, leave: () => void): { body: HTMLElement; foot: HTMLElement } {
+  const body = element('div', 'stack');
+  body.append(element('p', 'question', TUNNEL.question(plan.tiles.length)), element('dl', 'facts', `<dt>${TUNNEL.cost}</dt><dd>${money(plan.cost)}</dd><dt>${TUNNEL.rest}</dt><dd>${money(plan.funds - plan.cost)}</dd>`));
+  const foot = element('div', 'pair');
+  foot.append(button('ghost', TUNNEL.leave, '', leave), button('primary', TUNNEL.dig, '', dig));
+  return { body, foot };
 }
 
 /** The rows of the name and the team of a facility, and the rest of the query. */

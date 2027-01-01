@@ -1,5 +1,6 @@
 // Keeps a second press from a button that only just came under the finger: a strip
-// or a sheet goes, and another button lies at the same place (docs/web-port/stage7-small.md).
+// or a sheet goes, and another button lies at the same place (docs/web-port/stage7-small.md). It does nothing
+// to the presses of a mouse.
 
 /** A button that comes under the finger after a press takes no other press for this long, in
  * milliseconds: longer than between the two presses of a quick pair. */
@@ -15,6 +16,8 @@ const moved = new Map<Element, number>();
 const held = new Set<Element | null>();
 /** The press that goes on is not for the button under it. */
 let refused = false;
+/** The press comes from a mouse: a pointer that the player sees needs no guard. */
+let mouse = false;
 
 const buttonOf = (event: Event): Element | null => (event.target instanceof Element ? event.target.closest('button') : null);
 
@@ -66,9 +69,12 @@ export function guardPresses(): void {
   document.addEventListener(
     'pointerdown',
     (event) => {
+      mouse = event.pointerType === 'mouse';
+      if (mouse) [last, refused] = [null, false];
       if (event.isPrimary) held.clear();
       const button = buttonOf(event);
       held.add(button);
+      if (mouse) return;
       // a press somewhere else is a new intention
       if (!inLast(event)) last = null;
       refused = button !== null && tooSoon(button, event);
@@ -79,6 +85,7 @@ export function guardPresses(): void {
   document.addEventListener(
     'pointerup',
     (event) => {
+      if (mouse) return;
       const button = buttonOf(event);
       if (button && held.has(button)) {
         // a refused press does not count as one of the new button: the next one waits again
@@ -94,6 +101,7 @@ export function guardPresses(): void {
   document.addEventListener(
     'click',
     (event) => {
+      if (mouse) return;
       const button = buttonOf(event);
       // a click without a pointer comes from the keyboard. One on a button that no finger went
       // to belongs to a button that is gone: some answer already when the finger leaves
