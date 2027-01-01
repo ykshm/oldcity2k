@@ -10,6 +10,7 @@ import { button, element } from './dom';
 import type { Engine, Place, Status } from './engine';
 import { bondsPage, ordinancesPage } from './finance';
 import { graphsPage } from './graphs';
+import type { HelpBoard } from './help';
 import { icon, type IconName } from './icons';
 import { ADVICE, INFO_TITLES, WANTED } from './info-texts';
 import { newsPage, type News } from './news';
@@ -41,6 +42,8 @@ export interface InfoPlace {
   /** The page changed the city: save it, and show it. */
   changed(): void;
   say(text: string): void;
+  /** Open the small board over the page. */
+  explain(board: HelpBoard): void;
   /** Close the sheet, and move the map to a tile. */
   look(x: number, y: number): void;
   /** The tile in the middle of the screen. */
@@ -119,6 +122,7 @@ export class Info {
       },
       go: (id, back) => INFO_PAGES.find((page) => page.id === id)!.open(this.place(asks, back)),
       say: (text) => ui.toast(text),
+      explain: (board) => ui.openBoard(board),
       close: () => ui.closeSheet(),
     };
   }

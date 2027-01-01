@@ -2,6 +2,7 @@
 import { estimateYear, openMonths } from './budget';
 import { button, element, money, write } from './dom';
 import { BondRefusal } from './engine';
+import { helpSign, ordinanceHelp } from './help';
 import { icon } from './icons';
 import { BONDS_PAGE, BUDGET, INFO_TITLES, MONTHS_PAGE, ORDINANCE_GROUPS, ORDINANCES_PAGE } from './info-texts';
 import type { InfoPage, InfoPlace } from './info';
@@ -25,6 +26,8 @@ export const ordinancesPage: InfoPage & { id: 'ordinances' } = {
     const body = element('div', 'stack');
     const head = sums([ORDINANCES_PAGE.yearly, '']);
     const amounts: HTMLElement[] = [];
+    /** Writes the numbers of the board that was opened last. */
+    let explained = (): void => {};
     body.append(head.body);
 
     ORDINANCE_GROUPS.forEach(([title, names], group) => {
@@ -38,7 +41,15 @@ export const ordinancesPage: InfoPage & { id: 'ordinances' } = {
         });
         line.dataset.ordinance = String(ordinance);
         amounts.push(line.querySelector('small')!);
-        card.append(line);
+        const box = element('div', 'sign-row');
+        const sign = helpSign(name, () => {
+          const help = ordinanceHelp(ordinance);
+          explained = () => help.update(engine.ordinances().items[ordinance]!);
+          explained();
+          place.explain(help.board);
+        });
+        box.append(line, sign);
+        card.append(box);
       });
       body.append(element('h3', '', title), card);
     });
@@ -56,6 +67,7 @@ export const ordinancesPage: InfoPage & { id: 'ordinances' } = {
         // the council starts some by itself
         amounts[at]!.closest('button')!.setAttribute('aria-checked', String(item.enabled));
       });
+      explained();
     };
     place.show(INFO_TITLES.ordinances, body, { refresh: update });
     update();

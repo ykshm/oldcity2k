@@ -1,10 +1,14 @@
-// The board that explains a tool: its numbers from the engine, and the lines of
-// help-texts.ts. The cards of the tools and the terrain editor open it.
+// The board that explains a tool or an ordinance: its numbers from the engine, and the
+// lines of help-texts.ts or ordinance-texts.ts. The cards of the tools, the terrain editor
+// and the page of the ordinances open it.
 import { cardOf, SIGN } from './catalog';
-import { button, element } from './dom';
+import { button, element, money, write } from './dom';
 import { Shape, type LandToolFacts, type Tool } from './engine';
 import { LAND_HELP, TOOL_HELP } from './help-texts';
+import { icon } from './icons';
+import { ordinanceName } from './info-texts';
 import { DENSITIES, LAND, LAND_TOOLS } from './land-texts';
+import { FIRST_COST, ORDINANCE_HELP } from './ordinance-texts';
 import { missingText, outputText, priceText } from './words';
 
 export const HELP = {
@@ -17,7 +21,14 @@ export const HELP = {
   missing: '今は使えません',
   widths: '筆の幅',
   free: '無料',
+  income: '年間の収入',
+  spending: '年間の費用',
+  now: '今',
+  turned: (on: boolean): string => (on ? '入' : '切'),
 };
+
+/** The small sign that opens a board. It lies beside the button that it is about: a button holds no other button. */
+export const helpSign = (name: string, open: () => void): HTMLButtonElement => button('corner', icon('about'), HELP.of(name), open);
 
 export interface HelpBoard {
   title: string;
@@ -63,4 +74,20 @@ export function landHelp({ tool, widestBrush, mostLevels, hasDensity }: LandTool
   if (mostLevels) rows.push([LAND.levels, `1〜${mostLevels}段`]);
   if (hasDensity) rows.push([LAND.density, `${DENSITIES[0]}〜${DENSITIES.at(-1)}%`]);
   return { title: LAND_TOOLS[tool]![0], top: [values(rows)], text: linesOf(LAND_HELP[tool]) };
+}
+
+/** An ordinance. `update` writes its numbers again: the months change them while the board is open. */
+export function ordinanceHelp(ordinance: number): { board: HelpBoard; update(item: { enabled: boolean; yearly: number }): void } {
+  const list = values([
+    [ordinance < FIRST_COST ? HELP.income : HELP.spending, ''],
+    [HELP.now, ''],
+  ]);
+  const [amount, now] = list.querySelectorAll('dd');
+  return {
+    board: { title: ordinanceName(ordinance), top: [list], text: linesOf(ORDINANCE_HELP[ordinance]) },
+    update: ({ enabled, yearly }) => {
+      write(amount!, money(Math.abs(yearly)));
+      write(now!, HELP.turned(enabled));
+    },
+  };
 }

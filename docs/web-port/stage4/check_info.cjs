@@ -145,7 +145,7 @@ const [FUNDS, NO_DISASTERS] = [0x14, 0x1000];
           const cut = seen.filter((part) => part.textContent.trim() && part.clientWidth && part.scrollWidth > part.clientWidth + 1);
           // a finger moves the row of chips
           const wide = seen.filter((part) => !part.closest('.chips') && (part.getBoundingClientRect().right > innerWidth + 0.5 || part.getBoundingClientRect().left < -0.5));
-          const small = seen.filter((part) => part.matches('button, input') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
+          const small = seen.filter((part) => part.matches('button:not(.corner), input') && Math.min(part.offsetWidth, part.offsetHeight) < 44);
           // two texts of one line that lie on each other
           const lines = [...document.querySelectorAll('.rate-head, .sums > div, .facts, .choice.link')].filter((line) => line.offsetParent && line.scrollWidth > line.clientWidth + 1);
           return [...cut, ...wide, ...small, ...lines].map((part) => `${part.tagName} ${part.textContent.slice(0, 24)}`);

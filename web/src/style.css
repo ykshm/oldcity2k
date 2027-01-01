@@ -265,10 +265,13 @@ button:focus-visible { outline: 3px solid var(--sign); outline-offset: -3px; }
 /* on a low screen the options and a plan need the place of the lower buttons */
 @media (max-height: 640px) { .choosing :is(#land-undo, #views) { visibility: hidden; } .choosing .land-options .segments small { display: none; } }
 
-/* the sign in the corner of a card, which opens the board about the tool. Its size is only here: the picture, and the part that takes a press */
-.tool-box { --corner-sign: 18px; --corner-press: 32px; }
+/* the sign in the corner of a card or in the line of an ordinance, which opens the board about it. Its size is only here: the picture, and the part that takes a press */
+.tool-box, .sign-row { --corner-sign: 18px; --corner-press: 32px; }
 .tool-box { position: relative; display: grid; min-width: 0; }
 .corner { position: absolute; right: 0; top: 0; width: var(--corner-press); height: var(--corner-press); min-width: 0; min-height: 0; display: grid; place-items: start end; padding: 4px 4px 0 0; color: var(--sign); border-radius: 0 12px 0 0; touch-action: pan-y; } .corner .ic { width: var(--corner-sign); height: var(--corner-sign); } .corner:active { background: var(--sign-soft); }
+/* 22px, half a finger, lie between the sign and the switch, which ends 62px from the right. The line between two rows stays in the button, so that no row grows */
+.sign-row { position: relative; display: grid; min-width: 0; } .sign-row .corner { right: 84px; top: calc(50% - var(--corner-press) / 2); place-items: center; padding: 0; border-radius: 0; }
+.rows > .sign-row { border: 0 !important; } .rows > .sign-row + .sign-row .switch-row { border-top: 1px solid var(--line); }
 .help { display: grid; place-items: center; color: var(--sign); border-radius: 10px; flex: none; } .help:active { background: var(--sign-soft); }
 
 /* the board about a tool, over a sheet or the strip of the terrain editor */

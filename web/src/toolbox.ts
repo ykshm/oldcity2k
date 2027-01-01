@@ -2,8 +2,8 @@
 import type { Card, Category } from './catalog';
 import { button, element, money } from './dom';
 import type { FacilityName, LandUse, Plan, Query, Stadium, Tool } from './engine';
-import { HELP } from './help';
-import { icon, mark } from './icons';
+import { helpSign } from './help';
+import { mark } from './icons';
 import { table } from './parts';
 import { NAMES } from './texts';
 import type { Pictures } from './pictures';
@@ -28,14 +28,13 @@ function toolCard(card: Card, tool: Tool, chosen: boolean, pictures: Pictures, n
   return made;
 }
 
-/** `explain` opens the board about a tool. Its sign lies over the corner of the card, beside it
- * in the tree: a button holds no other button. */
+/** `explain` opens the board about a tool. Its sign lies over the corner of the card. */
 export function toolCards(category: Category, tools: Tool[], chosen: Tool | null, pictures: Pictures, pick: (tool: Tool) => void, say: (text: string) => void, explain: (tool: Tool) => void): HTMLElement {
   const make = (card: Card, name: string | null): HTMLElement[] => {
     const tool = tools.find((known) => known.tool === card.tool);
     if (!tool) return [];
     const box = element('div', 'tool-box');
-    const help = button('corner', icon('about'), HELP.of(card.name), () => explain(tool));
+    const help = helpSign(card.name, () => explain(tool));
     help.dataset.help = String(tool.tool);
     box.append(toolCard(card, tool, chosen?.tool === tool.tool, pictures, name, pick, say), help);
     return [box];
