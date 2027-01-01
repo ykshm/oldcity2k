@@ -4,6 +4,7 @@
 //! the plan and the edit agree. Every value is a number; `docs/web-port/stage3.md`
 //! lists them.
 
+use crate::ground;
 use sc2k_game::edits::{self, Outcome, Selection, UNSELECTED, Undo};
 use sc2k_game::session::Session;
 use sc2k_game::values::{boolean, int, ints, items, set, text};
@@ -61,7 +62,9 @@ const TOOLS: [(Shape, i64, &[i64]); 18] = [
 const HIGHWAY: i64 = 1;
 const TUNNEL: i64 = 2;
 const DEMOLISH: i64 = 0;
+const LEVEL: i64 = 1;
 const DEZONE: i64 = 4;
+const PLACE_WATER: i64 = 1;
 
 /// The buildings that residents can refuse, and how near they must live, as
 /// the building command has them.
@@ -467,10 +470,16 @@ struct Run {
 /// caller puts the session back when the result is not whole.
 fn run(session: &mut Session, request: &Request, shape: Shape) -> Run {
     if shape != Shape::Line || request.stairs {
-        return Run {
-            outcome: edits::apply(session, &request.selection(shape)),
-            whole: true,
+        let selection = request.selection(shape);
+        let outcome = if request.is(group::BULLDOZER, LEVEL) {
+            level(session, selection)
+        } else if request.is(group::LANDSCAPE, PLACE_WATER) {
+            place_water(session, &selection)
+        } else {
+            edits::apply(session, &selection)
         };
+
+        return Run { outcome, whole: true };
     }
 
     let legs = request.legs();
@@ -510,6 +519,97 @@ fn run(session: &mut Session, request: &Request, shape: Shape) -> Run {
     }
 
     Run { outcome: last, whole }
+}
+
+/// Run the level command until the tiles are even, or until it brings them no
+/// closer, as one edit with one undo. One run moves each tile one level.
+fn level(session: &mut Session, mut selection: Selection) -> Outcome {
+    let height = |session: &Session, point: Vec2i| session.city.land_altitude(point.x, point.y);
+    let target = height(session, selection.start);
+    let before = Undo::capture(session);
+    let revisions = (session.revision, session.map_revision);
+    let mut left = ground::uneven(&session.city, &selection.path, target);
+    let mut done: Option<Outcome> = None;
+
+    for _ in 0..ground::MOST_RUNS {
+        // the command levels to the height of the start, which can move with its neighbors
+        if height(session, selection.start) != target {
+            let Some(other) = selection.path.iter().find(|point| height(session, **point) == target) else {
+                break;
+            };
+            selection.start = *other;
+        }
+
+        let mut next = edits::apply(session, &selection);
+
+        if !next.ok {
+            let Some(done) = &mut done else {
+                return next;
+            };
+
+            // the funds ended between two runs
+            if is_short(&next.result) {
+                set(&mut done.result, "skipped_insufficient", Value::Int(1));
+            }
+
+            break;
+        }
+
+        if let Some(first) = done.take() {
+            join_runs(first, &mut next);
+        }
+
+        done = Some(next);
+        let last = std::mem::replace(&mut left, ground::uneven(&session.city, &selection.path, target));
+
+        if left == 0 || left >= last {
+            break;
+        }
+    }
+
+    let done = done.unwrap_or_default();
+    session.undo = before.finish(session, done.kind);
+    (session.revision, session.map_revision) = (revisions.0 + 1, revisions.1 + 1);
+
+    done
+}
+
+/// Add the runs before to the outcome of the last run. Its effects start after theirs.
+fn join_runs(first: Outcome, last: &mut Outcome) {
+    last.cost += first.cost;
+    set(&mut last.result, "cost", Value::Int(last.cost));
+    let mut tiles = ints(&first.result, "tile_indices");
+    let mut seen: HashSet<i32> = tiles.iter().copied().collect();
+    tiles.extend(ints(&last.result, "tile_indices").into_iter().filter(|index| seen.insert(*index)));
+    set(&mut last.result, "tile_indices", Value::Ints32(tiles));
+    let mut sounds = items(&first.result, "sound_events");
+    sounds.extend(items(&last.result, "sound_events"));
+    set(&mut last.result, "sound_events", Value::Array(sounds));
+    last.sounds.extend(first.sounds);
+
+    let frames = first.effects.iter().map(|effect| int(effect, "frame", 0) + 1).max().unwrap_or(0);
+    let mut effects = first.effects;
+
+    for mut effect in std::mem::take(&mut last.effects) {
+        let frame = int(&effect, "frame", 0) + frames;
+        set(&mut effect, "frame", Value::Int(frame));
+        effects.push(effect);
+    }
+
+    last.effects = effects;
+}
+
+/// Place water, which is salt only next to salt water.
+fn place_water(session: &mut Session, selection: &Selection) -> Outcome {
+    let before = Undo::capture(session);
+    let flags = session.city.xbit.data.clone();
+    let outcome = edits::apply(session, selection);
+
+    if outcome.ok && ground::freshen(&mut session.city, &flags) {
+        session.undo = before.finish(session, outcome.kind);
+    }
+
+    outcome
 }
 
 /// One straight part. The last part may leave the map, or cross the water past
@@ -1230,7 +1330,7 @@ fn tile_reason(city: &City, request: &Request, point: Vec2i, zone_tool: bool, te
 
     if terrain_tool {
         let height = city.land_altitude(x, y);
-        let level = request.subtool() == 1 && height == city.land_altitude(request.start.x, request.start.y);
+        let level = request.subtool() == LEVEL && height == city.land_altitude(request.start.x, request.start.y);
 
         return if short || level { otherwise } else { Reason::HeightLimit };
     }

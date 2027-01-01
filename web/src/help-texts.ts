@@ -21,7 +21,7 @@ const growth = (zones: string): string =>
 const GROWTH_HOME = growth('商業、工業');
 const GROWTH_SHOP = growth('住宅、工業');
 const GROWTH_WORK = growth('住宅、商業');
-const WATER_KIND = '海に近い所と海だった所は、海水になることがあります。ほかは淡水です';
+const WATER_KIND = '周り8マスに海水がある所は、海水になることがあります。ほかは淡水です';
 const FALL = '斜面のマスは滝になります';
 const LOW = '1×1マスの建物だけが建ちます。1棟の人数は10人です';
 const HIGH = '1×1から3×3マスまでの建物が建ちます。1棟の人数は10〜360人です';
@@ -65,7 +65,7 @@ export const TOOL_HELP: Record<number, string[]> = {
     '軍の土地と、放射能で汚染された土地は壊せません',
   ],
   // 平らにする
-  1: ['始めに押したマスの高さに近づけます。1回でそろわないときは、もう一度使います', '費用は、1マスを1段動かすごとにかかります', NEIGHBORS, CLEARED, MOST],
+  1: ['選んだマスを、始めに押したマスの高さにそろえます', '費用は、1マスを1段動かすごとにかかります', NEIGHBORS, CLEARED, MOST],
   // 土地を上げる
   2: [
     '1マスを選ぶと、そのマスを1段上げます',
@@ -304,7 +304,7 @@ export const TOOL_HELP: Record<number, string[]> = {
     FREE,
   ],
   // 市長の家
-  60: ['人口が2,000人を超えると建てられます', REWARD, '問い合わせに、市長の支持率が出ます', SITE, FREE],
+  60: ['人口が2,000人を超えると建てられます', REWARD, '問い合わせに、市長の支持率が出ます。値は、問い合わせるたびと、災害の終わりなどに計算し直します', SITE, FREE],
   // 市役所
   61: ['人口が10,000人を超えると建てられます', REWARD, '問い合わせから、土地利用の割合を見られます', SITE, FREE],
   // 記念像
@@ -360,7 +360,7 @@ export const LAND_HELP: Record<number, string[]> = {
   // 引き伸ばす
   [LandTool.stretch]: ['選んだ1マスを、決めた段数だけ一度に上げるか下げます', '周りのマスも動いて、斜面になります', '高さの限界に届くと、そこで止まります', TREES_GO],
   // 平らにする
-  [LandTool.level]: ['始めに押したマスの高さに近づけます。1回でそろわないときは、もう一度使います', NEIGHBORS, TREES_GO],
+  [LandTool.level]: ['選んだマスを、始めに押したマスの高さにそろえます', NEIGHBORS, TREES_GO],
   // 海面を上げる
   [LandTool.raiseSea]: ['地図全体の海面を1段上げます', '新しい海面より低い土地は、水になります', '水になったマスの木は無くなります', '海面が届かない高さの川と水面は、そのまま残ります'],
   // 海面を下げる

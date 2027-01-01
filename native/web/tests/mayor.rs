@@ -1,11 +1,14 @@
-//! The approval of the mayor, as the query of a mayor's house shows it. Refer
-//! to `docs/web-port/stage7-mayor.md`.
+//! The approval of the mayor, as the query of a mayor's house shows it, and as
+//! the newspaper counts it. Refer to `docs/web-port/stage7-mayor.md` and
+//! `docs/web-port/fixes-web.md`.
 
 use sc2k_sim::sim::civic::mayor;
 use sc2k_sim::sim::geom::Vec2i;
 use sc2k_sim::sim::ids::building_tile_ids::MAYOR_HOUSE;
+use sc2k_sim::sim::ids::sc2graph_layout as graph;
 use sc2k_sim::sim::ids::sc2misc_layout as misc;
 use sc2k_sim::sim::overlay;
+use sc2k_web::events::Kind;
 use sc2k_web::files;
 use sc2k_web::founding::{Draft, Terrain};
 use sc2k_web::game::Game;
@@ -200,4 +203,89 @@ fn another_building_in_record_60_does_not_count() {
     assert!(game.can_undo() && game.session.randoms.random.state == before);
     game.query(house.0).unwrap();
     assert!(!game.can_undo());
+}
+
+fn approval(game: &Game) -> i64 {
+    game.session.engine.day.mayor_approval
+}
+
+/// The days of the events of a kind, which the game then forgets.
+fn days_of(game: &mut Game, kind: Kind) -> Vec<i64> {
+    let days = game
+        .events
+        .iter()
+        .filter(|event| event.kind == kind)
+        .map(|event| event.day)
+        .collect();
+    game.events.take();
+
+    days
+}
+
+/// A subscribed paper opens in April and August, and each opening counts anew.
+#[test]
+fn a_subscribed_newspaper_counts_the_approval() {
+    for subscribed in [false, true] {
+        let mut game = fixture();
+        let city = &mut game.session.city;
+        city.set_misc_u32(misc::NO_DISASTERS, 1);
+        city.set_misc_u32(misc::NEWSPAPER_SUBSCRIPTION, i64::from(subscribed));
+        let mut now = 0.0;
+        let (mut papers, mut seen) = (Vec::new(), vec![approval(&game)]);
+
+        for _ in 0..DAYS_PER_YEAR {
+            run_days(&mut game, &mut now, 1);
+            let opened = days_of(&mut game, Kind::Newspaper);
+
+            if !opened.is_empty() {
+                seen.push(approval(&game));
+            }
+
+            assert_eq!(seen.last(), Some(&approval(&game)), "only a paper counts");
+            papers.extend(opened);
+        }
+
+        println!("papers on {papers:?}, approval {seen:?}");
+        assert_eq!(papers.len(), if subscribed { 2 } else { 0 });
+        assert!(seen[1..].iter().all(|approval| (1..=100).contains(approval)));
+    }
+}
+
+/// The end of a disaster opens a paper in each city. A rise to 80 percent has a notice.
+#[test]
+fn the_newspaper_after_a_disaster_tells_of_a_high_approval() {
+    const FLOOD: i64 = 2;
+    const LAND_VALUE: i64 = 6;
+    const PARADE: i64 = mayor::PARADE_NOTICE as i64;
+
+    for content in [false, true] {
+        let mut game = fixture();
+        assert!(game.start_disaster(FLOOD, Vec2i::new(64, 64)).unwrap());
+
+        if content {
+            // no other reason counts against so high a value, and no day passes in a disaster
+            let at = (LAND_VALUE * graph::VALUES_PER_SERIES * graph::VALUE_SIZE) as usize;
+            game.session.city.xgrp.data[at..at + 4].copy_from_slice(&20_000_u32.to_be_bytes());
+        }
+
+        let mut now = 0.0;
+
+        for _ in 0..10_000 {
+            if game.events.iter().any(|event| event.kind == Kind::DisasterEnd) {
+                break;
+            }
+
+            assert_eq!(approval(&game), 0);
+            now += TICK;
+            game.advance(TICK, now).unwrap();
+        }
+
+        let told = game
+            .events
+            .iter()
+            .any(|event| event.kind == Kind::Notice && event.values == [PARADE, 0]);
+        println!("approval {}", approval(&game));
+        assert!(approval(&game) > 0 && told == content && (approval(&game) >= 80) == content);
+        assert_eq!(days_of(&mut game, Kind::Newspaper).len(), 1);
+    }
 }

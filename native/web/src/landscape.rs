@@ -4,6 +4,7 @@
 //! tools and the numbers.
 
 use crate::game::Game;
+use crate::ground;
 use crate::tools::{Mark, Plan, Question, Reason, Shape, State, Tile, line};
 use sc2k_game::edits::Undo;
 use sc2k_sim::sim::city::City;
@@ -184,7 +185,8 @@ fn brush(width: i64, round: bool) -> Vec<Vec2i> {
 fn change(city: &mut City, random: &mut SimRandom, request: &Request, selected: &[Vec2i]) -> Option<Vec<i64>> {
     let arguments = request.arguments();
     let result: EditBase = match request.tool {
-        RAISE | LOWER | LEVEL => {
+        LEVEL => return level(city, random, &arguments, request.start, selected),
+        RAISE | LOWER => {
             let path = TerrainPath {
                 start: request.start,
                 points: selected,
@@ -193,7 +195,16 @@ fn change(city: &mut City, random: &mut SimRandom, request: &Request, selected: 
 
             landscape::terrain::apply(city, &arguments, &path, Some(random)).base
         }
-        PLACE_TREES | PLACE_WATER | PLACE_FOREST => landscape::apply(city, &arguments, selected, random, Some(request.density)).base,
+        PLACE_TREES | PLACE_WATER | PLACE_FOREST => {
+            let before = city.xbit.data.clone();
+            let result = landscape::apply(city, &arguments, selected, random, Some(request.density)).base;
+
+            if request.tool == PLACE_WATER && result.ok {
+                ground::freshen(city, &before);
+            }
+
+            result
+        }
         _ => {
             let point = selected.first().copied().unwrap_or(Vec2i::ZERO);
 
@@ -201,12 +212,40 @@ fn change(city: &mut City, random: &mut SimRandom, request: &Request, selected: 
         }
     };
 
-    if !result.ok {
-        return None;
+    result.ok.then(|| heard(&arguments, result.sound_events))
+}
+
+/// Run the level command until the tiles are even, or until it brings them no closer.
+fn level(city: &mut City, random: &mut SimRandom, arguments: &ToolArgs, start: Vec2i, selected: &[Vec2i]) -> Option<Vec<i64>> {
+    let target = city.land_altitude(start.x, start.y);
+    let path = TerrainPath {
+        start,
+        points: selected,
+        target_override: target,
+    };
+    let mut left = ground::uneven(city, selected, target);
+    let mut sounds = None;
+
+    for _ in 0..ground::MOST_RUNS {
+        let result = landscape::terrain::apply(city, arguments, &path, Some(random)).base;
+
+        if !result.ok {
+            break;
+        }
+
+        sounds.get_or_insert_with(Vec::new).extend(result.sound_events);
+        let last = std::mem::replace(&mut left, ground::uneven(city, selected, target));
+
+        if left == 0 || left >= last {
+            break;
+        }
     }
 
-    let mut heard = result.sound_events;
+    sounds.map(|sounds| heard(arguments, sounds))
+}
 
+/// The sounds of an edit, each one time. `heard` are those of the command.
+fn heard(arguments: &ToolArgs, mut heard: Vec<i64>) -> Vec<i64> {
     if arguments.group == group::BULLDOZER {
         heard.push(sounds::TRACTOR);
     } else {
@@ -216,7 +255,7 @@ fn change(city: &mut City, random: &mut SimRandom, request: &Request, selected: 
     let mut seen = HashSet::new();
     heard.retain(|sound| seen.insert(*sound));
 
-    Some(heard)
+    heard
 }
 
 /// What the request would do. The terrain stays as it is.

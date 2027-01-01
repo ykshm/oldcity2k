@@ -9,6 +9,7 @@ use crate::painter::ALL_ALTITUDES;
 use crate::query;
 use crate::save;
 use crate::tools::{self, Connection, Plan, Request, State};
+use sc2k_game::results::TickResult;
 use sc2k_game::session::Session;
 use sc2k_game::speed::{AFRICAN_SWALLOW, PAUSED};
 use sc2k_game::values::{ints, items};
@@ -19,6 +20,7 @@ use sc2k_sim::sim::ids::building_tile_ids::{DEVELOPED_FIRST, MAYOR_HOUSE};
 use sc2k_sim::sim::ids::city_calendar::{DAYS_PER_MONTH, DAYS_PER_YEAR};
 use sc2k_sim::sim::ids::sc2misc_layout;
 use sc2k_sim::sim::overlay;
+use sc2k_sim::sim::reports::news;
 use sc2k_sim::sim::tools::query::microsim;
 use sc2k_sim::sim::tools::rotation::rotate_point;
 use sc2k_sim::sim::value::ToValue;
@@ -89,7 +91,7 @@ impl Game {
         let before = self.session.city.age_in_days();
         let result = self.session.advance(delta_msec, now_msec as i64, false);
         self.events.months(before, &self.session.city);
-        self.events.record(&result, &self.session.city);
+        self.report(&result);
         self.steps = [result.base_ticks as usize, result.day_results.len(), result.disaster_results.len()];
 
         if self.steps[1..] != [0, 0] {
@@ -98,6 +100,34 @@ impl Game {
         }
 
         checked(result.ok, result.error)
+    }
+
+    /// Keep the events of a result for the page. The original counts the approval
+    /// anew each time a paper opens, before it shows the paper. The page shows no
+    /// paper, so the count remains.
+    fn report(&mut self, result: &TickResult) {
+        self.events.record(result, &self.session.city);
+
+        if result.newspaper_requested && news::available_paper_count(self.session.city.city_status()) > 0 {
+            self.count_approval();
+        }
+    }
+
+    /// Count the approval of the mayor, and tell when it rises to 80 percent.
+    fn count_approval(&mut self) {
+        let result = self.session.with_engine(|engine| engine.recalculate_mayor_house()).to_value();
+        let day = self.session.city.age_in_days();
+
+        for notice in ints(&result, "notice_ids") {
+            self.events.push(Kind::Notice, day, vec![i64::from(notice), 0]);
+        }
+
+        for sound in items(&result, "sound_events") {
+            self.events.sound(day, &sound);
+        }
+
+        // the count draws random numbers, and the undo needs the state after the edit
+        self.last_build = None;
     }
 
     /// Pause, Turtle, Llama, Cheetah or African Swallow: 1 to 5. The faster
@@ -181,7 +211,7 @@ impl Game {
                 Default::default()
             }
         });
-        self.events.record(&result, &self.session.city);
+        self.report(&result);
         self.changed();
         self.find_new_tools();
 
@@ -268,7 +298,7 @@ impl Game {
         };
         let day = self.session.city.age_in_days();
         self.events.push(Kind::DisasterStart, day, vec![disaster, point.x, point.y]);
-        self.events.record(&result, &self.session.city);
+        self.report(&result);
         self.changed();
 
         Ok(true)
@@ -433,18 +463,7 @@ impl Game {
     /// approval anew.
     pub fn query(&mut self, point: Vec2i) -> Result<Vec<f64>, String> {
         if self.is_mayor_house(point) {
-            let result = self.session.with_engine(|engine| engine.recalculate_mayor_house()).to_value();
-            let day = self.session.city.age_in_days();
-
-            for notice in ints(&result, "notice_ids") {
-                self.events.push(Kind::Notice, day, vec![i64::from(notice), 0]);
-            }
-
-            for sound in items(&result, "sound_events") {
-                self.events.sound(day, &sound);
-            }
-
-            self.last_build = None;
+            self.count_approval();
         }
 
         query::inspect(&self.session.city, point)

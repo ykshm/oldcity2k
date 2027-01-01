@@ -81,7 +81,7 @@
 
 | 文 | 出どころ |
 |---|---|
-| 始めに押したマスの高さに近づけます。1回でそろわないときは、もう一度使います | tools/commands/landscape/terrain.rs:71-75, 96-113, 214-227(1マスずつ順に、1段だけ動かす) |
+| 選んだマスを、始めに押したマスの高さにそろえます | native/web/src/tools.rs の level(1回分の計算を、そろうまでくり返す)、tools/commands/landscape/terrain.rs:71-75, 96-113, 214-227(1マスずつ順に、1段だけ動かす) |
 | 費用は、1マスを1段動かすごとにかかります | tools/commands/landscape/heights.rs:15-16, 138-150, 326-334 |
 | 隣のマスとの高さの差が大きくなるときは、周りのマスも動きます | tools/commands/landscape/heights.rs:224-254, 299-323 |
 | 動いたマスとその隣のマスの、建物、道路、木、水道管、地下鉄は無くなります。動いたマスの区画も消えます | tools/commands/landscape/terrain.rs:123, 137-141, 276-327、tools/terrain.rs:133-135 |
@@ -130,7 +130,7 @@
 
 | 文 | 出どころ |
 |---|---|
-| マスを水面にします。海に近い所と海だった所は、海水になることがあります。ほかは淡水です | tools/commands/landscape/mod.rs:190-227(海の印は消さない)、tools/new_terrain.rs:472-490、tools/terrain.rs:145-149 |
+| マスを水面にします。周り8マスに海水がある所は、海水になることがあります。ほかは淡水です | native/web/src/ground.rs の freshen、tools/commands/landscape/mod.rs:190-227(水の印を付ける)、tools/new_terrain.rs:472-490、tools/terrain.rs:145-149 |
 | 斜面のマスは滝になります | tools/terrain.rs:217-227、tools/commands/landscape/mod.rs:208-215 |
 | 周りの住宅、商業、工業の地価を上げます。1マスの値は12です | data_maps/coarse.rs:253-256, 325-344 |
 | ポンプは、周り3×3マスの淡水から水をくみます | infrastructure/water.rs:261-263, 286-301 |
@@ -641,7 +641,7 @@
 |---|---|
 | 人口が2,000人を超えると建てられます | civic/milestones.rs:11, 70-84 |
 | 1つだけ建てられます。壊すと、もう一度建てられます | tools/commands/building/mod.rs:379-382、tools/demolish.rs:425-428 |
-| 問い合わせに、市長の支持率が出ます | civic/annual.rs:775-777、native/web/src/game.rs:423-424 |
+| 問い合わせに、市長の支持率が出ます。値は、問い合わせるたびと、災害の終わりなどに計算し直します | native/web/src/game.rs の query、report、count_approval、native/core/game/src/engine.rs:344-345, 505-518、engine/month.rs:14, 51、reports/news.rs:316-320 |
 | 平らな土地に置けます。水、建物、道路、線路の上と、地図の外周のマスには置けません | tools/commands/building/mod.rs:91-135 |
 | 維持費はかかりません | economy/budget.rs:17-24, 188-242(維持費を数える物に無い) |
 
@@ -768,7 +768,7 @@
 
 | 文 | 出どころ |
 |---|---|
-| 始めに押したマスの高さに近づけます。1回でそろわないときは、もう一度使います | tools/commands/landscape/terrain.rs:71-75, 96-113, 214-227(1マスずつ順に、1段だけ動かす) |
+| 選んだマスを、始めに押したマスの高さにそろえます | native/web/src/landscape.rs の level(1回分の計算を、そろうまでくり返す)、tools/commands/landscape/terrain.rs:71-75, 96-113, 214-227(1マスずつ順に、1段だけ動かす) |
 | 隣のマスとの高さの差が大きくなるときは、周りのマスも動きます | tools/commands/landscape/heights.rs:224-254, 299-323 |
 | 動いたマスとその隣のマスの木は無くなります | tools/commands/landscape/terrain.rs:123, 141, 244-264, 309-315 |
 
@@ -793,7 +793,7 @@
 
 | 文 | 出どころ |
 |---|---|
-| 塗ったマスを水面にします。海に近い所と海だった所は、海水になることがあります。ほかは淡水です | tools/commands/landscape/mod.rs:190-227(海の印は消さない)、tools/new_terrain.rs:472-490、tools/terrain.rs:145-149 |
+| 塗ったマスを水面にします。周り8マスに海水がある所は、海水になることがあります。ほかは淡水です | native/web/src/ground.rs の freshen、tools/commands/landscape/mod.rs:190-227(水の印を付ける)、tools/new_terrain.rs:472-490、tools/terrain.rs:145-149 |
 | 斜面のマスは滝になります | tools/terrain.rs:217-227、tools/commands/landscape/mod.rs:208-215 |
 | 土地の高さは変わりません | tools/commands/landscape/mod.rs:221-226 |
 | そのマスの木は無くなります | tools/commands/landscape/mod.rs:216-219 |
