@@ -12,7 +12,8 @@ const cheaper = (who: People): string => `${who}の需要が上がります。�
 const NOT_BELOW = '計算の中の税率は、0%より低くなりません';
 /** The buildings of the zones count as a weak police or fire station. */
 const watched = (service: '警察' | '消防'): string => `区画に建った建物の1マスにつき、そこを含む4×4マスの区切りの${service}の強さが2上がります。上がるのは最大32です`;
-const station = (service: '警察' | '消防'): string => `${service}署が無くても効きます。${service}署は、予算の割合が100%のとき、置いた所の強さが250です`;
+const station = (service: '警察' | '消防'): string =>
+  `${service}署が無くても効きます。${service}署は、電気が届いていて、予算の割合が100%のとき、置いた所の強さが250です${service === '警察' ? '(刑務所の効果があると255)' : ''}`;
 const LONGER = ['病院か「無料の診療所」が受け持つ、毎月生まれる人の寿命が5年延びます。元は85年です', '病院が無く、「無料の診療所」も切のときは、寿命は変わりません'];
 
 /** The ordinances from this number on cost money, and the ones before it bring some. */
@@ -24,7 +25,7 @@ export const ORDINANCE_HELP: string[][] = [
   // 所得への税
   [amount('住宅', 75, '収入'), dearer('住宅')],
   // 賭博の許可
-  [amount('商業', 75, '収入', 2), '犯罪が増えます。犯罪の値は場所ごとに0〜255で、増える量は最大16です'],
+  [amount('商業', 75, '収入', 2), '犯罪が増えます。犯罪の値は場所ごとに0〜255で、1回の計算で足す量は最大16です'],
   // 駐車違反の罰金
   [amount('住宅', 150, '収入')],
   // 住民の消防団
@@ -46,7 +47,7 @@ export const ORDINANCE_HELP: string[][] = [
   // 心肺蘇生の講習
   [amount('住宅', 450, '費用'), ...LONGER],
   // 近所の見回り
-  [amount('住宅', 225, '費用'), '犯罪が減ります。犯罪の値は場所ごとに0〜255で、減る量は最大16です', watched('警察'), station('警察')],
+  [amount('住宅', 225, '費用'), '犯罪が減ります。犯罪の値は場所ごとに0〜255で、1回の計算で引く量は最大16です', watched('警察'), station('警察')],
   // 観光の宣伝
   [amount('商業', 75, '費用'), cheaper('商業'), NOT_BELOW],
   // 企業の誘致

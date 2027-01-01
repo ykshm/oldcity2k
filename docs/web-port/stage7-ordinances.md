@@ -97,7 +97,7 @@
 | 文 | 出どころ |
 |---|---|
 | 入れている間、商業の人口(居住塔の人口の12分の1を含む)75人につき、年に$2の収入です | economy/ordinances.rs:30、economy/ordinances.rs:23、economy/ordinances.rs:69-71、growth/demand.rs:225-233 |
-| 犯罪が増えます。犯罪の値は場所ごとに0〜255で、増える量は最大16です | data_maps/mod.rs:20、data_maps/coarse.rs:465-467、data_maps/coarse.rs:480-506 |
+| 犯罪が増えます。犯罪の値は場所ごとに0〜255で、1回の計算で足す量は最大16です | data_maps/mod.rs:20、data_maps/coarse.rs:465-467、data_maps/coarse.rs:480-506 |
 
 ### 駐車違反の罰金(3)
 
@@ -114,7 +114,7 @@
 | 入れている間、住宅の人口(居住塔の人口の6分の1を含む)225人につき、年に$1の費用です | economy/ordinances.rs:32、economy/ordinances.rs:22、economy/ordinances.rs:69-71、growth/demand.rs:225-233 |
 | 火災の火が、消えやすくなります | disasters/map.rs:584-590 |
 | 区画に建った建物の1マスにつき、そこを含む4×4マスの区切りの消防の強さが2上がります。上がるのは最大32です | data_maps/coarse.rs:392-407、data_maps/coarse.rs:404-406 |
-| 消防署が無くても効きます。消防署は、予算の割合が100%のとき、置いた所の強さが250です | data_maps/coarse.rs:392-407、data_maps/mod.rs:163 |
+| 消防署が無くても効きます。消防署は、電気が届いていて、予算の割合が100%のとき、置いた所の強さが250です | data_maps/coarse.rs:392-407、data_maps/mod.rs:163 |
 
 ### 公共の場所の禁煙(5)
 
@@ -169,9 +169,9 @@
 | 文 | 出どころ |
 |---|---|
 | 入れている間、住宅の人口(居住塔の人口の6分の1を含む)225人につき、年に$1の費用です | economy/ordinances.rs:39、economy/ordinances.rs:22、economy/ordinances.rs:69-71、growth/demand.rs:225-233 |
-| 犯罪が減ります。犯罪の値は場所ごとに0〜255で、減る量は最大16です | data_maps/coarse.rs:400-402、data_maps/coarse.rs:461-463、data_maps/coarse.rs:480-506 |
+| 犯罪が減ります。犯罪の値は場所ごとに0〜255で、1回の計算で引く量は最大16です | data_maps/coarse.rs:400-402、data_maps/coarse.rs:461-463、data_maps/coarse.rs:480-506 |
 | 区画に建った建物の1マスにつき、そこを含む4×4マスの区切りの警察の強さが2上がります。上がるのは最大32です | data_maps/coarse.rs:392-407、data_maps/coarse.rs:400-402 |
-| 警察署が無くても効きます。警察署は、予算の割合が100%のとき、置いた所の強さが250です | data_maps/coarse.rs:392-407、data_maps/mod.rs:162 |
+| 警察署が無くても効きます。警察署は、電気が届いていて、予算の割合が100%のとき、置いた所の強さが250です(刑務所の効果があると255) | data_maps/coarse.rs:392-407、data_maps/mod.rs:162 |
 
 ### 観光の宣伝(12)
 
@@ -237,3 +237,7 @@
 | 公害が減ります。1回の計算で、場所ごとの値がおよそ7分の1から11分の1小さくなります | data_maps/mod.rs:139-153、data_maps/coarse.rs:169-203 |
 | 工業の需要が下がります。需要の計算で、工業の税率を1%高いものとして扱います | growth/demand.rs:131-133、growth/demand.rs:204-215、growth/demand.rs:23-25 |
 | 「鉄鋼・鉱業」「繊維」「石油・化学」「自動車」の需要を、計算の中で10%低くします。この4つの産業は増えにくくなります | growth/demand.rs:363-365、growth/demand.rs:260、growth/demand.rs:409-420 |
+
+## 照合の後に直した行(2027-01-01)
+
+別の作業役の照合(`stage7-ordinances-verify.md`)で合っていないとされた4行を、その案のとおりに直した(主の会話)。「合っているが、抜けている条件」の5つは足していない(持ち主は説明を短くしたい)。
