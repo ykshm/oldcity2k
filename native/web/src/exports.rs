@@ -38,6 +38,8 @@ struct State {
     draft: Option<Draft>,
     /// The open screens by graphics size.
     screens: [Option<Screen>; 3],
+    /// The graphics size that took the changes of the city last: the page shows it.
+    synced: usize,
     /// The screens show the pipes, subways and tunnels instead of the ground.
     underground: bool,
     export: Option<Painter>,
@@ -85,6 +87,12 @@ impl State {
             .get_mut(view)
             .and_then(Option::as_mut)
             .ok_or_else(|| "This graphics size is not open".into())
+    }
+
+    /// The screen whose land the player sees. The other open ones keep the land of
+    /// their last `rs_view_sync`.
+    fn seen(&self) -> Option<&Screen> {
+        self.screens[self.synced].as_ref().or_else(|| self.screens.iter().flatten().next())
     }
 }
 
@@ -807,7 +815,7 @@ pub extern "C" fn rs_tiles_len() -> usize {
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_tiles_corners() -> i32 {
     run(|state| {
-        let screen = state.screens.iter().flatten().next().ok_or("No graphics size is open")?;
+        let screen = state.seen().ok_or("No graphics size is open")?;
         state.numbers = state
             .tiles
             .iter()
@@ -861,7 +869,7 @@ pub extern "C" fn rs_query(x: i32, y: i32) -> i32 {
 pub extern "C" fn rs_signs() -> i32 {
     run(|state| {
         let game = state.game.as_ref().ok_or("No city is open")?;
-        let screen = state.screens.iter().flatten().next().ok_or("No graphics size is open")?;
+        let screen = state.seen().ok_or("No graphics size is open")?;
         let mut numbers = Vec::new();
 
         for sign in names::signs(&game.session.city, &game.names) {
@@ -1115,6 +1123,7 @@ pub extern "C" fn rs_view_sync(view: usize, region: i32, phase: f64, vehicles: i
             .and_then(Option::as_mut)
             .ok_or("This graphics size is not open")?;
         let rects = screen.sync(&game.session.city, art, phase as i64, vehicles != 0)?;
+        state.synced = view;
         state.regions = screen::regions(&rects, region, (screen.width, screen.height));
 
         Ok(())
@@ -1219,7 +1228,7 @@ pub extern "C" fn rs_pixels_len() -> usize {
 pub extern "C" fn rs_tile_at(x: f64, y: f64) -> i32 {
     STATE
         .with_borrow(|state| {
-            let screen = state.screens.iter().flatten().next()?;
+            let screen = state.seen()?;
             let (tile_x, tile_y) = picking::tile_at(screen.surface(), (x, y))?;
 
             Some(tile_x * screen.surface().edge + tile_y)
@@ -1232,7 +1241,7 @@ pub extern "C" fn rs_tile_at(x: f64, y: f64) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn rs_tile_corners(x: i32, y: i32) -> i32 {
     run(|state| {
-        let screen = state.screens.iter().flatten().next().ok_or("No graphics size is open")?;
+        let screen = state.seen().ok_or("No graphics size is open")?;
         let edge = screen.surface().edge;
 
         if !(0..edge).contains(&x) || !(0..edge).contains(&y) {
@@ -1411,7 +1420,7 @@ pub extern "C" fn rs_hide(parts: i32) {
 pub extern "C" fn rs_connections() -> i32 {
     run(|state| {
         let game = state.game.as_ref().ok_or("No city is open")?;
-        let screen = state.screens.iter().flatten().next().ok_or("No graphics size is open")?;
+        let screen = state.seen().ok_or("No graphics size is open")?;
         let mut numbers = Vec::new();
 
         for sign in connections::connections(&game.session.city) {
