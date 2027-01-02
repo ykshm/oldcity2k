@@ -25,13 +25,20 @@ node "$D/check_land.cjs" "$O/start.sc2" "$D/land.txt" "$O/land.log" "$O/land.sc2
 node "$D/check_land.cjs" "$O/start.sc2" "$D/hide.txt" "$O/hide.log" "$O/hide.sc2" --time | tee "$O/timing.txt"
 
 if [ -n "$GODOT" ] && [ -n "$UPSTREAM" ]; then
+  # sc2k_web changes the colors of the mark without electricity (../nopower.md), so Godot
+  # reads a copy of the pack in which that sprite, and no other file, has the same colors
+  rm -rf "$O/graphics"
+  cp -r "$G" "$O/graphics"
+  python3 "$D/../nopower/mark_art.py" "$O/graphics" 1
+  (diff -rq "$G" "$O/graphics" || true) | awk '!/\/(masters\/1386|animation\/1386\/[0-7])\.png differ$/ { print; bad = 1 } END { exit bad || NR != 9 }'
+
   # the end of hide.txt has connections; the test city has no turn
   for city in "$CITY" "$O/hide.sc2"; do
     name=$(basename "$city" | cut -d. -f1)
     rm -rf "$O/godot-$name" "$O/native-$name"
     mkdir "$O/godot-$name" "$O/native-$name"
     parts=(0 1 2 4 8 16 17 6 31)
-    "$GODOT" --headless --path "$UPSTREAM/game" --script "$D/godot_hidden.gd" -- "$G" "$city" "$O/godot-$name" "${parts[@]}" > "$O/godot-$name.log" 2>&1
+    "$GODOT" --headless --path "$UPSTREAM/game" --script "$D/godot_hidden.gd" -- "$O/graphics" "$city" "$O/godot-$name" "${parts[@]}" > "$O/godot-$name.log" 2>&1
     "$B/land_city" --hide "$G" "$city" "$O/native-$name" "${parts[@]}"
     "$B/land_city" --connections "$city" > "$O/native-$name/connections.txt"
     diff -rq "$O/godot-$name" "$O/native-$name"

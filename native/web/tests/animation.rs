@@ -10,7 +10,7 @@ use sc2k_view::moving::{marker_cells, moving_draws, things_of};
 use sc2k_view::snapshot::painter_city;
 use sc2k_web::files;
 use sc2k_web::game::Game;
-use sc2k_web::graphics::{Animations, FRAMES_PER_SECOND};
+use sc2k_web::graphics::{Animations, FRAMES_PER_SECOND, POWER_MARK, POWER_MARK_COLORS};
 use sc2k_web::painter::{self, ALL_ALTITUDES, BACKGROUND, UNDERGROUND_BACKGROUND, Use};
 use sc2k_web::screen::Screen;
 use std::path::{Path, PathBuf};
@@ -82,6 +82,59 @@ fn the_first_frame_is_the_still_picture() {
         assert_eq!(animation.frames.len(), 8);
         assert!(animation.frames[0].pixels == master.image.pixels, "sprite {id}");
     }
+}
+
+/// The pictures against the files of the pack: the 23 pixels of the bolt have
+/// their new color, and no other pixel of any animation differs.
+#[test]
+fn only_the_bolt_of_the_power_mark_has_other_colors() {
+    let masters = files::masters(&graphics()).unwrap();
+    let animations = files::animations(&graphics()).unwrap();
+    let pack = |name: String| {
+        let bytes = files::read(&graphics().join(name)).unwrap();
+        sc2k_formats::png::decode_rgba(&bytes).unwrap().pixels
+    };
+    let compare = |id: i64, half: usize, name: String, loaded: &Image| {
+        let original = pack(name.clone());
+        assert_eq!(original.len(), loaded.pixels.len(), "{name}");
+
+        if id != POWER_MARK {
+            assert!(original == loaded.pixels, "{name}");
+            return;
+        }
+
+        let changes: Vec<_> = original
+            .chunks_exact(4)
+            .zip(loaded.pixels.chunks_exact(4))
+            .filter(|(old, new)| old != new)
+            .collect();
+        let (from, to) = POWER_MARK_COLORS[half];
+        assert_eq!(changes.len(), 23, "{name}");
+        assert!(changes.iter().all(|(old, new)| *old == from && *new == to), "{name}");
+    };
+
+    for master in &masters.masters {
+        compare(master.id, 0, format!("masters/{}.png", master.id), &master.image);
+    }
+
+    for (id, animation) in &animations {
+        for (frame, image) in animation.frames.iter().enumerate() {
+            compare(*id, frame / 4, format!("animation/{id}/{frame}.png"), image);
+        }
+    }
+
+    // every graphics size shares the picture of the large one
+    let art = files::masters(&graphics()).unwrap().into_art();
+    let sprites = &art.hd.as_ref().unwrap().sprites;
+    let yellow = [386, 886, 1386].map(|id| {
+        sprites[&id]
+            .image
+            .pixels
+            .chunks_exact(4)
+            .filter(|pixel| **pixel == POWER_MARK_COLORS[0].1)
+            .count()
+    });
+    assert_eq!(yellow, [23; 3]);
 }
 
 #[test]

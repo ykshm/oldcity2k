@@ -183,6 +183,7 @@ export const LICENSES: [string, string[]][] = [
     [
       `作者 Daniel Gimmer(Realm667)。${link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0')}(${link('licenses/CC-BY-4.0.txt', '全文')})。${link(UPSTREAM, '配布元')}`,
       `絵は、縮小したものを作り、重ねて表示しています(${link('licenses/graphics.txt', '絵の権利表記')})。`,
+      '電気が来ていない印(稲妻の形)は、色を変えたものです。点滅の前半を暗い茶から黄に、後半をほぼ黒から暗い茶に変えました。',
       `効果音は、元の音を1チャンネル(モノラル)、22,050Hz に変換したものです。一部の音は CC0 またはパブリックドメインです(${link('licenses/provenance.json', '音ごとの出どころと権利(英語)')}。元の一覧から効果音の項目だけを写しました)。`,
       '音楽(BGM)は含めていません。',
     ],

@@ -9,6 +9,8 @@
 //! with another part fails. Lightmaps are not read. The first frame of each
 //! animation is its master image; `Animations` holds the others, which the page
 //! can load later.
+//!
+//! One sprite gets other colors than in the pack: refer to `recolor_power_mark`.
 
 use sc2k_assets::packs::graphics::{GraphicsPack, SpriteImage};
 use sc2k_assets::packs::hd::{HdPack, HdSprite, Image};
@@ -25,6 +27,13 @@ const VIEW_SPRITES: i64 = 500;
 const MAX_EDGE: usize = 4096;
 /// The parts of a master record that change the picture and that this loader lacks.
 const UNSUPPORTED_FIELDS: [&str; 4] = ["artwork_rgba", "parcel", "traffic_mask", "visual_registration"];
+
+/// The mark of a building without electricity. Its bolt is dark brown for half a
+/// second, then almost black, and the eye cannot tell them apart on a roof. Here
+/// the bolt is yellow, then dark brown. Refer to `docs/web-port/nopower.md`.
+pub const POWER_MARK: i64 = 1386;
+/// The color in the pack, and the color on the page.
+pub const POWER_MARK_COLORS: [([u8; 4], [u8; 4]); 2] = [([64, 16, 3, 255], [255, 249, 6, 255]), ([13, 3, 1, 255], [64, 16, 3, 255])];
 
 /// The decoded master of one sprite.
 pub struct Master {
@@ -78,6 +87,19 @@ fn read_image<'a>(file: &impl Fn(&str) -> Option<&'a [u8]>, path: &str) -> Resul
     })
 }
 
+/// Change the bolt in the picture of sprite `id`, when it is the mark.
+fn recolor_power_mark(id: i64, image: &mut Image) {
+    if id != POWER_MARK {
+        return;
+    }
+
+    for pixel in image.pixels.chunks_exact_mut(4) {
+        if let Some((_, color)) = POWER_MARK_COLORS.iter().find(|(from, _)| pixel == from) {
+            pixel.copy_from_slice(color);
+        }
+    }
+}
+
 fn master_id(record: &Object) -> i64 {
     record.get("id").and_then(Value::as_whole).unwrap_or(-1.0) as i64
 }
@@ -113,7 +135,11 @@ pub fn decode_animations<'a>(
         let paths = spec.get("frames").and_then(Value::as_array).unwrap_or_default();
         let frames = paths
             .iter()
-            .map(|path| read_image(&file, path.as_str().unwrap_or_default()))
+            .map(|path| {
+                let mut frame = read_image(&file, path.as_str().unwrap_or_default())?;
+                recolor_power_mark(*id, &mut frame);
+                Ok::<_, String>(frame)
+            })
             .collect::<Result<Vec<_>, _>>()?;
 
         if !(2..=MOST_FRAMES).contains(&frames.len())
@@ -222,7 +248,8 @@ fn decode_master(record: &Object, semantics: Option<&Object>, image: &impl Fn(&s
         .get("png")
         .and_then(Value::as_str)
         .ok_or_else(|| format!("Sprite {id} has no image"))?;
-    let art = image(path)?;
+    let mut art = image(path)?;
+    recolor_power_mark(id, &mut art);
     let (width, height) = (art.width as usize, art.height as usize);
     let logical: Vec<f64> = record
         .get("logical_size")

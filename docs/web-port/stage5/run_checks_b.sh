@@ -19,6 +19,13 @@ O=$(mkdir -p "$1" && cd "$1" && pwd)
 node "$D/check_turn.cjs" "$O/start.sc2" "$D/turn.txt" "$O/turn.log" "$O/end.sc2" "$CITY" | tee "$O/timing.txt"
 
 if [ -n "$GODOT" ] && [ -n "$UPSTREAM" ]; then
+  # sc2k_web changes the colors of the mark without electricity (../nopower.md), so Godot
+  # reads a copy of the pack in which that sprite, and no other file, has the same colors
+  rm -rf "$O/graphics"
+  cp -r "$G" "$O/graphics"
+  python3 "$D/../nopower/mark_art.py" "$O/graphics" 1
+  (diff -rq "$G" "$O/graphics" || true) | awk '!/\/(masters\/1386|animation\/1386\/[0-7])\.png differ$/ { print; bad = 1 } END { exit bad || NR != 9 }'
+
   city=$CITY
 
   for turns in 1 2 3; do
@@ -27,7 +34,7 @@ if [ -n "$GODOT" ] && [ -n "$UPSTREAM" ]; then
     city=$O/turned-$turns.sc2
     mkdir -p "$O/godot-$turns"
     rm -f "$O/godot-$turns"/*
-    "$GODOT" --headless --path "$UPSTREAM/game" --script "$D/../stage1/godot_reference.gd" -- "$G" "$city" "$O/godot-$turns" > "$O/godot-$turns.log" 2>&1
+    "$GODOT" --headless --path "$UPSTREAM/game" --script "$D/../stage1/godot_reference.gd" -- "$O/graphics" "$city" "$O/godot-$turns" > "$O/godot-$turns.log" 2>&1
 
     for view in 0 1 2; do
       "$B/render_city" "$G" "$city" "$O/turned.rgba" "$view" > /dev/null

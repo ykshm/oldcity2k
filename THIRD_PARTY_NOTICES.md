@@ -192,6 +192,21 @@ PixelMplus12 (version 2013.0602), not the original fonts.
   reduced, two glyph substitutions, converted to WOFF2. The modified files and
   the scripts that made them come from https://github.com/ykshm/oldcity
 
+## Graphics of the web version
+
+Added in this derived repository. The web version changes the colors of one
+sprite, the mark of a building without electricity (the bolt), when it loads
+`packs/standalone-graphics`. The files in that folder are the original ones.
+
+- Attribution: Reticulating Splines assets — Daniel Gimmer (Realm667), CC BY 4.0
+  (`game/assets/licenses/CC-BY-4.0.txt`).
+- Source: https://github.com/Realm667/Reticulating-Splines
+- Changes: in the still picture and in frames 0 to 3 of sprite 1386
+  (`masters/1386.png`, `animation/1386/`), the 23 pixels of the bolt are
+  RGB 255,249,6 (yellow) instead of 64,16,3 (dark brown). In frames 4 to 7 they
+  are 64,16,3 instead of 13,3,1. The small and medium sizes (sprites 386 and
+  886) are made from the same pictures. Shape and size are unchanged.
+
 ## Sound effects of the web version
 
 Added in this derived repository. The build of `web/` converts the 30 sound
