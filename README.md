@@ -2,7 +2,7 @@
 
 [Reticulating Splines](https://github.com/Realm667/Reticulating-Splines)(Daniel Gimmer / Realm667 が公開している、1990年代の都市づくりゲームの再実装)から派生したリポジトリです。その計算の部分(Rust)を WebAssembly にして、iPhone の Safari と PC のブラウザで遊べる Web版を作る実験をしています。
 
-- 遊べる場所: https://oldcity2k.pages.dev
+- 遊べる場所: https://oldcity2k.ykshm.com (https://oldcity2k.pages.dev でも同じものが開きます。保存した都市は、アドレスごとに別に入ります)
 - 状態: 実験中です。動作を確かめた範囲と、まだ確かめていない点は `docs/web-port/PROGRESS.md` にあります。
 
 This repository is derived from Reticulating Splines by Daniel Gimmer (Realm667). It adds an experimental web version for iPhone Safari and desktop browsers, built from the Rust simulation core as WebAssembly with a new screen in TypeScript.
