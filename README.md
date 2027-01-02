@@ -90,11 +90,11 @@ Cloudflare Pages では、ビルドコマンドを `bash web/pages-build.sh`、�
 ## ライセンスと表記 / License and notices
 
 - コードは [MIT license](LICENSE) です。
-- 絵と音は、Daniel Gimmer (Realm667) による Reticulating Splines の素材で、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) です([範囲と表記](game/assets/licenses/Reticulating-Splines-assets.txt))。CC0 またはパブリックドメインと記録されている音は、その条件のままです。Web版は、効果音を1チャンネル・22,050Hz に変換して使っています。BGM と音源ファイルは Web版に含めていません。
+- 絵と音は、Daniel Gimmer (Realm667) による Reticulating Splines の素材で、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) です([範囲と表記](game/assets/licenses/Reticulating-Splines-assets.txt))。CC0 またはパブリックドメインと記録されている音は、その条件のままです。Web版は、効果音を1チャンネル・22,050Hz に変換して使っています。電気が来ていない建物に出る印(稲妻の形)は、読み込むときに色を変えています(暗い茶とほぼ黒の点滅を、黄と暗い茶の点滅に)。`packs/` のファイルは元のままです。BGM と音源ファイルは Web版に含めていません。
 - Web版のドットの字体は、PixelMplus12 を加工したものです(M+ FONT LICENSE)。
 - そのほかの第三者の著作物は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。Web版の画面では、メニューの「ライセンス」から読めます。
 
-Code is under the [MIT license](LICENSE). The graphics and sounds are the Reticulating Splines assets by Daniel Gimmer (Realm667) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the web version converts the sound effects to one channel at 22,050 Hz and ships no music and no sound fonts. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the other works and for the list of changes.
+Code is under the [MIT license](LICENSE). The graphics and sounds are the Reticulating Splines assets by Daniel Gimmer (Realm667) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the web version converts the sound effects to one channel at 22,050 Hz, changes the colors of the mark of buildings without electricity when it loads the graphics, and ships no music and no sound fonts. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the other works and for the list of changes.
 
 The MIT license does not grant rights to the original game or its assets. No data of the original game is included in this repository.
 
