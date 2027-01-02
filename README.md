@@ -1,11 +1,11 @@
 # oldcity2k
 
-[Reticulating Splines](https://github.com/Realm667/Reticulating-Splines)(Daniel Gimmer / Realm667 が公開している、1990年代の都市づくりゲームの再実装)から派生したリポジトリです。その計算の部分(Rust)を WebAssembly にして、iPhone の Safari で遊べる Web版を作る実験をしています。
+[Reticulating Splines](https://github.com/Realm667/Reticulating-Splines)(Daniel Gimmer / Realm667 が公開している、1990年代の都市づくりゲームの再実装)から派生したリポジトリです。その計算の部分(Rust)を WebAssembly にして、iPhone の Safari と PC のブラウザで遊べる Web版を作る実験をしています。
 
 - 遊べる場所: https://oldcity2k.pages.dev
 - 状態: 実験中です。動作を確かめた範囲と、まだ確かめていない点は `docs/web-port/PROGRESS.md` にあります。
 
-This repository is derived from Reticulating Splines by Daniel Gimmer (Realm667). It adds an experimental web version for iPhone Safari, built from the Rust simulation core as WebAssembly with a new screen in TypeScript.
+This repository is derived from Reticulating Splines by Daniel Gimmer (Realm667). It adds an experimental web version for iPhone Safari and desktop browsers, built from the Rust simulation core as WebAssembly with a new screen in TypeScript.
 
 ## Web版にあるもの
 
@@ -13,6 +13,7 @@ This repository is derived from Reticulating Splines by Daniel Gimmer (Realm667)
 - 新しい都市の作成、始める前の地形の編集、ブラウザ内への保存と再開、`.sc2` ファイルの読み込みと書き出し
 - 予算、条例、公債、グラフ、地図、人口、産業、隣の街、災害、知らせ
 - 地図の回転、動く絵、看板、効果音
+- 画面は2つ。スマホ向け(縦持ち、指で操作)と、PC向け(窓の幅が1100px以上でマウスのとき。上にメニュー、左に道具、下に状態、情報は動かせる窓)。「設定」の「画面」で選べます
 
 対戦、BGM、上流の拡張機能、スクリプト、クラウド保存は、Web版にはありません。表示は日本語です。
 
@@ -26,7 +27,10 @@ This repository is derived from Reticulating Splines by Daniel Gimmer (Realm667)
 - `web/`: 画面(TypeScript と canvas)
 - `docs/web-port/`: 実験の記録
 
-既存の Rust の部品への変更は2か所(時刻の取得、地図の回転のスレッド)で、対象が wasm32 以外のときの動きは変わりません。
+既存の Rust の部品(`native/core`)への変更は2種類で、デスクトップ版と Android 版の動きは変わりません。
+
+- 対象が wasm32 のときだけ効く変更(時刻の取得、地図の回転のスレッド)
+- 上流の不具合を直すための切り替えの値(`City.fixes`。初期値は上流の動きのままで、値を入れるのは `native/web` だけ)。直した内容は `docs/web-port/upstream-bugs.md` にあります
 
 作業ツリーから削除したもの(履歴には残っています):
 
@@ -44,6 +48,41 @@ Rust 1.94(`native/rust-toolchain.toml`。ターゲット `wasm32-unknown-unknown
 cd web
 npm ci
 npm run build   # web/dist に出力します
+```
+
+### 開発環境の準備
+
+rustup と Node.js 22 が入っている Debian か Ubuntu で、次の1つを root で実行します(10秒から数分)。
+
+```sh
+bash docs/web-port/setup.sh
+```
+
+入れるもの:
+
+- `libasound2-dev`(apt。ネイティブのビルドとテストに要ります。Web版のビルドだけなら要りません)
+- Rust のターゲット `wasm32-unknown-unknown`
+- `web/` の npm の部品(`npm ci`)
+
+確認の台本(`docs/web-port/stage2`〜`stage7` と `docs/web-port/pc` の `run_checks*.sh`)は、Chromium と Playwright を使います(`require('playwright')` が動く環境。`NODE_PATH=$(npm root -g)` を付けます)。実行の例:
+
+```sh
+export NODE_PATH=$(npm root -g)
+bash docs/web-port/pc/run_checks.sh /tmp/out   # 引数は、結果を書くフォルダ
+```
+
+Godot 4.7.2 は、Godot 版の出力との比較をやり直すときだけ要ります(`docs/web-port/stage0-tools.md`)。
+
+Claude Code のクラウドのセッションでは、環境のセットアップスクリプトに次を入れると、セッションの始まりに同じ準備が済みます(スクリプトは、リポジトリの1つ上のフォルダで動きます)。
+
+```sh
+#!/bin/bash
+set -e
+export PATH="$HOME/.cargo/bin:$PATH"
+apt-get update
+apt-get install -y libasound2-dev
+if [ -d oldcity2k/native ]; then (cd oldcity2k/native && rustup target add wasm32-unknown-unknown); fi
+if [ -d oldcity2k/web ]; then (cd oldcity2k/web && npm ci); fi
 ```
 
 Cloudflare Pages では、ビルドコマンドを `bash web/pages-build.sh`、出力フォルダを `web/dist` にします。
